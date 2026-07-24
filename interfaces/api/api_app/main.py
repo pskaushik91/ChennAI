@@ -1,0 +1,392 @@
+"""Public ChennAI query API. Thin transport/validation layer over the NSE/Stress agent.
+
+Phase 1 (root §4): routes chat turns directly to the NSE/Stress agent behind the chat
+contract; the orchestrator replaces that route in Phase 2 with no contract change. No agent
+logic, no direct tool/LLM calls beyond invoking the agent, no secrets in responses/logs.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+# Repo root on sys.path so `agents` and `data` are importable (installed: chennai_platform).
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from fastapi import FastAPI, Request  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
+
+from chennai_platform.contracts import (  # noqa: E402
+    ChatProgressEvent,
+    ChatRequest,
+    ChatResponse,
+    DataQuality,
+    ErrorState,
+    HealthResponse,
+    ProvenanceItem,
+    ReadyResponse,
+)
+from chennai_platform.contracts.agent_result import AgentResult, AgentStatus  # noqa: E402
+from chennai_platform.observability import get_logger  # noqa: E402
+from chennai_platform.shared import CORRELATION_HEADER, new_correlation_id  # noqa: E402
+from chennai_platform.shared.config import ALLOWED_MODELS, load_config  # noqa: E402
+from chennai_platform.shared.llm import get_llm_client  # noqa: E402
+
+import json  # noqa: E402
+import queue  # noqa: E402
+import threading  # noqa: E402
+
+from agents.load import load_agent_module  # noqa: E402
+from agents._runtime import GatewayToolClient, RegistryResolver, make_gateway_client  # noqa: E402
+from agents._runtime.retrieval_client import RetrievalClient  # noqa: E402
+from agents.orchestrator.orchestrator import run_orchestrator  # noqa: E402
+from memory import ConversationMemory  # noqa: E402
+
+logger = get_logger("chennai-api")
+
+# Loaded lazily/once at startup so import never triggers a live LLM handshake.
+_STATE: dict = {}
+
+
+def _ensure_ready() -> dict:
+    if "resolver" not in _STATE:
+        _STATE["resolver"] = RegistryResolver()
+        _STATE["gateway"] = make_gateway_client()
+        _STATE["retrieval"] = RetrievalClient()
+        _STATE["memory"] = ConversationMemory()
+    if "config" not in _STATE:
+        cfg = load_config()
+        _STATE["config"] = cfg
+        _STATE["model"] = cfg.openai_model
+        _STATE["llm"] = get_llm_client(cfg)
+    return _STATE
+
+
+_FACT_SYSTEM = (
+    "Extract only DURABLE facts the user explicitly states about THEMSELVES from their message "
+    "(not about counterparties or data). Return strict JSON: "
+    '{"user_name": string|null, "interests": string[], "note": string|null}. '
+    "interests = topics/metrics they say they care about. If nothing is stated, use null/[]."
+)
+
+
+# First-person cues that indicate the user is stating something about themselves. Fact extraction
+# (an LLM call) runs ONLY when a cue is present, so ordinary data queries add no latency.
+_PERSONAL_CUE = re.compile(
+    r"\b(my name|i am|i'm|im |call me|i prefer|i like|i care about|i'm interested|i work|"
+    r"i want to focus|address me)\b",
+    re.IGNORECASE,
+)
+
+
+def _extract_facts(llm, model: str, message: str) -> list[dict]:
+    """Light LLM fact extraction (hybrid KG). Best-effort; never blocks the answer on failure."""
+    if not _PERSONAL_CUE.search(message):
+        return []  # no personal cue -> skip the extraction call entirely
+    try:
+        resp = llm.chat.completions.create(
+            model=model,
+            temperature=0,
+            response_format={"type": "json_object"},
+            messages=[
+                {"role": "system", "content": _FACT_SYSTEM},
+                {"role": "user", "content": message[:1000]},
+            ],
+        )
+        data = json.loads(resp.choices[0].message.content or "{}")
+    except Exception:
+        return []
+    facts: list[dict] = []
+    if isinstance(data.get("user_name"), str) and data["user_name"].strip():
+        facts.append({"key": "user_name", "value": data["user_name"].strip()})
+    for interest in data.get("interests") or []:
+        if isinstance(interest, str) and interest.strip():
+            facts.append({"key": f"interest:{interest.strip().lower()}", "value": interest.strip()})
+    if isinstance(data.get("note"), str) and data["note"].strip():
+        facts.append({"key": f"note:{data['note'].strip()[:40]}", "value": data["note"].strip()})
+    return facts
+
+
+def _linked_entities(resolver: RegistryResolver, message: str) -> list[dict]:
+    """Deterministic entity-linking against the canonical registry (grounded, no LLM)."""
+    out: list[dict] = []
+    for res in resolver.scan_message(message):
+        if res.status == "resolved" and res.counterparty_id:
+            out.append(
+                {"counterparty_id": res.counterparty_id, "display_name": resolver.display_name(res.counterparty_id)}
+            )
+    return out
+
+
+def _severity_from_claims(result: AgentResult) -> str | None:
+    """Highest risk flag across grounded utilization figures (thresholds match the agent).
+
+    Computed from claim VALUES (never from free-text warnings), so a summary line that merely
+    mentions the word 'BREACH' can't produce a false breach signal.
+    """
+    pct_values = [c.value for c in result.claims if c.unit == "%" and c.value is not None]
+    if not pct_values:
+        return None
+    if any(v > 100.0 for v in pct_values):
+        return "BREACH"
+    if any(v > 85.0 for v in pct_values):
+        return "WARNING"
+    return "OK"
+
+
+def _worst_quality(qualities: list[DataQuality]) -> DataQuality | None:
+    if not qualities:
+        return None
+    order = {DataQuality.STALE: 0, DataQuality.PARTIAL: 1, DataQuality.COMPLETE: 2}
+    return min(qualities, key=lambda q: order[q])
+
+
+def _result_to_chat(result: AgentResult) -> ChatResponse:
+    provenance = [
+        ProvenanceItem(
+            text=c.text, source_system=c.source_system, tool=c.tool,
+            as_of_date=c.as_of_date, data_quality=c.data_quality,
+        )
+        for c in result.claims
+    ]
+    source_systems = sorted({c.source_system for c in result.claims})
+    tools_used = sorted({c.tool for c in result.claims})
+    as_of = result.claims[0].as_of_date if result.claims else None
+    data_quality = _worst_quality([c.data_quality for c in result.claims])
+
+    if result.status == AgentStatus.OK:
+        message = result.narrative or _facts_markdown(result)
+        error_state = None
+    else:
+        # Honest but friendly limitation — never a fake factual answer, never a blunt "no".
+        lim = " ".join(result.limitations) or (
+            "I couldn't ground that with live data just now. I can help with NSE utilization vs. "
+            "limits for a counterparty, product-level exposure, or the list of counterparties I "
+            "have data on."
+        )
+        message = lim
+        error_state = ErrorState(
+            code="NO_GROUNDED_DATA" if result.status != AgentStatus.REFUSED else "OUT_OF_SCOPE",
+            message=lim,
+        )
+
+    return ChatResponse(
+        message_markdown=message,
+        provenance=provenance,
+        source_systems=source_systems,
+        tools_used=tools_used,
+        as_of_date=as_of,
+        data_quality=data_quality,
+        correlation_id=result.correlation_id,
+        severity=_severity_from_claims(result),
+        warnings=result.warnings,
+        limitations=result.limitations,
+        error_state=error_state,
+    )
+
+
+def _facts_markdown(result: AgentResult) -> str:
+    return "\n".join(f"- {c.text}" for c in result.claims)
+
+
+# Agents whose model may be overridden per request (orchestrator + the six specialists, P29).
+_MODEL_AGENTS = {"orchestrator", "nse-stress", "limmon", "jira", "capital-rwa", "gsst-hvar", "release-notes"}
+
+
+class _AgentModelsError(ValueError):
+    pass
+
+
+def _validate_agent_models(agent_models: dict[str, str] | None) -> dict[str, str]:
+    """P29: reject any model outside the fixed allowlist (and unknown agent names)."""
+    if not agent_models:
+        return {}
+    for agent, model in agent_models.items():
+        if agent not in _MODEL_AGENTS:
+            raise _AgentModelsError(f"Unknown agent '{agent}' in agent_models.")
+        if model not in ALLOWED_MODELS:
+            raise _AgentModelsError(
+                f"Model '{model}' for agent '{agent}' is not in the allowed set "
+                f"{sorted(ALLOWED_MODELS)}."
+            )
+    return dict(agent_models)
+
+
+def _agent_models_error_response(exc: _AgentModelsError, cid: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={"error": {"code": "VALIDATION_ERROR", "message": str(exc),
+                           "correlation_id": cid, "details": None}},
+        headers={CORRELATION_HEADER: cid},
+    )
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="ChennAI Query API", version="0.1.0")
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:5173", "http://127.0.0.1:5173",
+        ],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.middleware("http")
+    async def correlation_mw(request: Request, call_next):
+        cid = request.headers.get(CORRELATION_HEADER) or new_correlation_id()
+        request.state.correlation_id = cid
+        response = await call_next(request)
+        response.headers[CORRELATION_HEADER] = cid
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_handler(request: Request, exc: RequestValidationError):
+        cid = getattr(request.state, "correlation_id", new_correlation_id())
+        return JSONResponse(
+            status_code=422,
+            content={"error": {"code": "VALIDATION_ERROR", "message": "Invalid chat request.",
+                                "correlation_id": cid, "details": None}},
+            headers={CORRELATION_HEADER: cid},
+        )
+
+    @app.get("/health", response_model=HealthResponse)
+    async def health():
+        return HealthResponse(status="ok", service="chennai-api")
+
+    @app.get("/ready", response_model=ReadyResponse)
+    async def ready():
+        checks = {"agent_loaded": False, "config": False, "gateway": False}
+        try:
+            load_agent_module("nse-stress")
+            checks["agent_loaded"] = True
+        except Exception:
+            pass
+        try:
+            load_config()
+            checks["config"] = True
+        except Exception:
+            pass
+        try:
+            make_gateway_client().list_tools("nse-stress")
+            checks["gateway"] = True
+        except Exception:
+            pass
+        ok = all(checks.values())
+        return JSONResponse(
+            status_code=200 if ok else 503,
+            content=ReadyResponse(ready=ok, service="chennai-api", checks=checks).model_dump(),
+        )
+
+    def _handle_chat(body: ChatRequest, cid: str, agent_models: dict[str, str],
+                     progress=None) -> ChatResponse:
+        """Shared chat core for the JSON and SSE endpoints. Sanitized on failure."""
+        try:
+            state = _ensure_ready()
+            history = [{"role": t.role, "content": t.content} for t in (body.history or [])]
+
+            # Per-conversation memory (libSQL KG): record the user turn (entities + light facts),
+            # then retrieve a compact context for the agent. Memory never blocks the answer.
+            conversation_id = body.conversation_id or cid
+            memory = state.get("memory")
+            memory_context = None
+            if memory is not None:
+                try:
+                    entities = _linked_entities(state["resolver"], body.message)
+                    facts = _extract_facts(state["llm"], state["model"], body.message)
+                    memory.add_turn(conversation_id, "user", body.message, entities, facts)
+                    memory_context = memory.context(conversation_id) or None
+                except Exception as me:  # memory is enhancement, not correctness
+                    logger.info("memory skipped: %s", type(me).__name__, extra={"correlation_id": cid})
+
+            result = run_orchestrator(
+                question=body.message,
+                history=history,
+                llm=state["llm"],
+                model=state["model"],
+                correlation_id=cid,
+                gateway=state.get("gateway"),
+                resolver=state.get("resolver"),
+                retrieval=state.get("retrieval"),
+                memory_context=memory_context,
+                agent_models=agent_models,
+                progress=progress,
+            )
+            response = _result_to_chat(result)
+            if memory is not None:
+                try:
+                    memory.add_turn(conversation_id, "assistant", response.message_markdown)
+                except Exception:
+                    pass
+            return response
+        except Exception as e:  # sanitized — never leak internals/secrets
+            logger.info("chat internal error: %s", type(e).__name__, extra={"correlation_id": cid})
+            return ChatResponse(
+                message_markdown=(
+                    "⚠️ The service hit an internal error handling this request. "
+                    "No grounded answer was produced."
+                ),
+                correlation_id=cid,
+                error_state=ErrorState(code="INTERNAL_ERROR", message="Internal error; see server logs."),
+            )
+
+    @app.post("/api/v1/chat", response_model=ChatResponse)
+    async def chat(request: Request, body: ChatRequest):
+        cid = getattr(request.state, "correlation_id", new_correlation_id())
+        logger.info("chat request len=%d", len(body.message), extra={"correlation_id": cid})
+        try:
+            agent_models = _validate_agent_models(body.agent_models)
+        except _AgentModelsError as exc:
+            return _agent_models_error_response(exc, cid)
+        return _handle_chat(body, cid, agent_models)
+
+    @app.post("/api/v1/chat/stream")
+    async def chat_stream(request: Request, body: ChatRequest):
+        """SSE progress events (P28): classifying → resolving_entities → agent_running:<name>
+        → synthesizing → final; the final event's data is the complete ChatResponse."""
+        cid = getattr(request.state, "correlation_id", new_correlation_id())
+        logger.info("chat stream request len=%d", len(body.message), extra={"correlation_id": cid})
+        try:
+            agent_models = _validate_agent_models(body.agent_models)
+        except _AgentModelsError as exc:
+            return _agent_models_error_response(exc, cid)
+
+        events: "queue.Queue[tuple[str, str] | None]" = queue.Queue()
+
+        def _progress(stage: str, agent: str | None) -> None:
+            ev = ChatProgressEvent(stage=stage, agent=agent, correlation_id=cid)
+            events.put(("progress", ev.model_dump_json()))
+
+        def _worker() -> None:
+            response = _handle_chat(body, cid, agent_models, progress=_progress)
+            final = ChatProgressEvent(stage="final", correlation_id=cid).model_dump()
+            final["response"] = response.model_dump()
+            events.put(("final", json.dumps(final)))
+            events.put(None)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+        def _sse():
+            while True:
+                item = events.get()
+                if item is None:
+                    break
+                event_name, data = item
+                yield f"event: {event_name}\ndata: {data}\n\n"
+
+        return StreamingResponse(
+            _sse(),
+            media_type="text/event-stream",
+            headers={CORRELATION_HEADER: cid, "Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    return app
+
+
+app = create_app()

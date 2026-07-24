@@ -1,0 +1,1521 @@
+{
+  "anchor_as_of_date": "2026-07-01",
+  "daily_history_days": 90,
+  "calendar": {
+    "daily_dates": [
+      "2026-04-03",
+      "2026-04-04",
+      "2026-04-05",
+      "2026-04-06",
+      "2026-04-07",
+      "2026-04-08",
+      "2026-04-09",
+      "2026-04-10",
+      "2026-04-11",
+      "2026-04-12",
+      "2026-04-13",
+      "2026-04-14",
+      "2026-04-15",
+      "2026-04-16",
+      "2026-04-17",
+      "2026-04-18",
+      "2026-04-19",
+      "2026-04-20",
+      "2026-04-21",
+      "2026-04-22",
+      "2026-04-23",
+      "2026-04-24",
+      "2026-04-25",
+      "2026-04-26",
+      "2026-04-27",
+      "2026-04-28",
+      "2026-04-29",
+      "2026-04-30",
+      "2026-05-01",
+      "2026-05-02",
+      "2026-05-03",
+      "2026-05-04",
+      "2026-05-05",
+      "2026-05-06",
+      "2026-05-07",
+      "2026-05-08",
+      "2026-05-09",
+      "2026-05-10",
+      "2026-05-11",
+      "2026-05-12",
+      "2026-05-13",
+      "2026-05-14",
+      "2026-05-15",
+      "2026-05-16",
+      "2026-05-17",
+      "2026-05-18",
+      "2026-05-19",
+      "2026-05-20",
+      "2026-05-21",
+      "2026-05-22",
+      "2026-05-23",
+      "2026-05-24",
+      "2026-05-25",
+      "2026-05-26",
+      "2026-05-27",
+      "2026-05-28",
+      "2026-05-29",
+      "2026-05-30",
+      "2026-05-31",
+      "2026-06-01",
+      "2026-06-02",
+      "2026-06-03",
+      "2026-06-04",
+      "2026-06-05",
+      "2026-06-06",
+      "2026-06-07",
+      "2026-06-08",
+      "2026-06-09",
+      "2026-06-10",
+      "2026-06-11",
+      "2026-06-12",
+      "2026-06-13",
+      "2026-06-14",
+      "2026-06-15",
+      "2026-06-16",
+      "2026-06-17",
+      "2026-06-18",
+      "2026-06-19",
+      "2026-06-20",
+      "2026-06-21",
+      "2026-06-22",
+      "2026-06-23",
+      "2026-06-24",
+      "2026-06-25",
+      "2026-06-26",
+      "2026-06-27",
+      "2026-06-28",
+      "2026-06-29",
+      "2026-06-30",
+      "2026-07-01"
+    ],
+    "quarters": [
+      "2025-Q1",
+      "2025-Q2",
+      "2025-Q3",
+      "2025-Q4",
+      "2026-Q1",
+      "2026-Q2"
+    ],
+    "anchor": "2026-07-01"
+  },
+  "counterparties": [
+    {
+      "counterparty_id": "GS_001_NYC",
+      "display_name": "Golden State Securities (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "Goldman",
+        "Goldman Sachs",
+        "GS"
+      ],
+      "domicile": "US",
+      "legal_entities": [
+        {
+          "legal_entity_id": "GS_001_NYC-LE1",
+          "display_name": "Golden State Securities Intl (demo)",
+          "counterparty_id": "GS_001_NYC"
+        },
+        {
+          "legal_entity_id": "GS_001_NYC-LE2",
+          "display_name": "Golden State Securities Securities (demo)",
+          "counterparty_id": "GS_001_NYC"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "DB_002_FRA",
+      "display_name": "Danube Bank AG (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "Deutsche",
+        "Deutsche Bank",
+        "DB"
+      ],
+      "domicile": "DE",
+      "legal_entities": [
+        {
+          "legal_entity_id": "DB_002_FRA-LE1",
+          "display_name": "Danube Bank AG Intl (demo)",
+          "counterparty_id": "DB_002_FRA"
+        },
+        {
+          "legal_entity_id": "DB_002_FRA-LE2",
+          "display_name": "Danube Bank AG Securities (demo)",
+          "counterparty_id": "DB_002_FRA"
+        },
+        {
+          "legal_entity_id": "DB_002_FRA-LE3",
+          "display_name": "Danube Bank AG AG (demo)",
+          "counterparty_id": "DB_002_FRA"
+        }
+      ],
+      "booking_currency": "EUR"
+    },
+    {
+      "counterparty_id": "BARC_003_LON",
+      "display_name": "Barrow Capital (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "Barclays",
+        "Barrow"
+      ],
+      "domicile": "GB",
+      "legal_entities": [
+        {
+          "legal_entity_id": "BARC_003_LON-LE1",
+          "display_name": "Barrow Capital Intl (demo)",
+          "counterparty_id": "BARC_003_LON"
+        },
+        {
+          "legal_entity_id": "BARC_003_LON-LE2",
+          "display_name": "Barrow Capital Securities (demo)",
+          "counterparty_id": "BARC_003_LON"
+        },
+        {
+          "legal_entity_id": "BARC_003_LON-LE3",
+          "display_name": "Barrow Capital AG (demo)",
+          "counterparty_id": "BARC_003_LON"
+        },
+        {
+          "legal_entity_id": "BARC_003_LON-LE4",
+          "display_name": "Barrow Capital Ltd (demo)",
+          "counterparty_id": "BARC_003_LON"
+        }
+      ],
+      "booking_currency": "GBP"
+    },
+    {
+      "counterparty_id": "JPM_004_NYC",
+      "display_name": "Jamesport Mercantile (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "JP Morgan",
+        "JPMorgan",
+        "JPM"
+      ],
+      "domicile": "US",
+      "legal_entities": [
+        {
+          "legal_entity_id": "JPM_004_NYC-LE1",
+          "display_name": "Jamesport Mercantile Intl (demo)",
+          "counterparty_id": "JPM_004_NYC"
+        },
+        {
+          "legal_entity_id": "JPM_004_NYC-LE2",
+          "display_name": "Jamesport Mercantile Securities (demo)",
+          "counterparty_id": "JPM_004_NYC"
+        },
+        {
+          "legal_entity_id": "JPM_004_NYC-LE3",
+          "display_name": "Jamesport Mercantile AG (demo)",
+          "counterparty_id": "JPM_004_NYC"
+        },
+        {
+          "legal_entity_id": "JPM_004_NYC-LE4",
+          "display_name": "Jamesport Mercantile Ltd (demo)",
+          "counterparty_id": "JPM_004_NYC"
+        },
+        {
+          "legal_entity_id": "JPM_004_NYC-LE5",
+          "display_name": "Jamesport Mercantile LLC (demo)",
+          "counterparty_id": "JPM_004_NYC"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "MS_005_NYC",
+      "display_name": "Marlow & Stone (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "Morgan Stanley",
+        "Marlow"
+      ],
+      "domicile": "US",
+      "legal_entities": [
+        {
+          "legal_entity_id": "MS_005_NYC-LE1",
+          "display_name": "Marlow & Stone Intl (demo)",
+          "counterparty_id": "MS_005_NYC"
+        },
+        {
+          "legal_entity_id": "MS_005_NYC-LE2",
+          "display_name": "Marlow & Stone Securities (demo)",
+          "counterparty_id": "MS_005_NYC"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "HSBC_006_HKG",
+      "display_name": "Harbour & Straits Banking Corp (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "HSBC",
+        "Harbour"
+      ],
+      "domicile": "HK",
+      "legal_entities": [
+        {
+          "legal_entity_id": "HSBC_006_HKG-LE1",
+          "display_name": "Harbour & Straits Banking Corp Intl (demo)",
+          "counterparty_id": "HSBC_006_HKG"
+        },
+        {
+          "legal_entity_id": "HSBC_006_HKG-LE2",
+          "display_name": "Harbour & Straits Banking Corp Securities (demo)",
+          "counterparty_id": "HSBC_006_HKG"
+        },
+        {
+          "legal_entity_id": "HSBC_006_HKG-LE3",
+          "display_name": "Harbour & Straits Banking Corp AG (demo)",
+          "counterparty_id": "HSBC_006_HKG"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "CS_007_ZRH",
+      "display_name": "Crestline Suisse (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "Credit Suisse",
+        "Crestline"
+      ],
+      "domicile": "CH",
+      "legal_entities": [
+        {
+          "legal_entity_id": "CS_007_ZRH-LE1",
+          "display_name": "Crestline Suisse Intl (demo)",
+          "counterparty_id": "CS_007_ZRH"
+        },
+        {
+          "legal_entity_id": "CS_007_ZRH-LE2",
+          "display_name": "Crestline Suisse Securities (demo)",
+          "counterparty_id": "CS_007_ZRH"
+        },
+        {
+          "legal_entity_id": "CS_007_ZRH-LE3",
+          "display_name": "Crestline Suisse AG (demo)",
+          "counterparty_id": "CS_007_ZRH"
+        },
+        {
+          "legal_entity_id": "CS_007_ZRH-LE4",
+          "display_name": "Crestline Suisse Ltd (demo)",
+          "counterparty_id": "CS_007_ZRH"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "BNP_008_PAR",
+      "display_name": "Banque Nord Paris (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "BNP",
+        "BNP Paribas"
+      ],
+      "domicile": "FR",
+      "legal_entities": [
+        {
+          "legal_entity_id": "BNP_008_PAR-LE1",
+          "display_name": "Banque Nord Paris Intl (demo)",
+          "counterparty_id": "BNP_008_PAR"
+        },
+        {
+          "legal_entity_id": "BNP_008_PAR-LE2",
+          "display_name": "Banque Nord Paris Securities (demo)",
+          "counterparty_id": "BNP_008_PAR"
+        },
+        {
+          "legal_entity_id": "BNP_008_PAR-LE3",
+          "display_name": "Banque Nord Paris AG (demo)",
+          "counterparty_id": "BNP_008_PAR"
+        },
+        {
+          "legal_entity_id": "BNP_008_PAR-LE4",
+          "display_name": "Banque Nord Paris Ltd (demo)",
+          "counterparty_id": "BNP_008_PAR"
+        },
+        {
+          "legal_entity_id": "BNP_008_PAR-LE5",
+          "display_name": "Banque Nord Paris LLC (demo)",
+          "counterparty_id": "BNP_008_PAR"
+        }
+      ],
+      "booking_currency": "EUR"
+    },
+    {
+      "counterparty_id": "CITI_009_NYC",
+      "display_name": "Citadel Trust Group (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "Citi",
+        "Citigroup"
+      ],
+      "domicile": "US",
+      "legal_entities": [
+        {
+          "legal_entity_id": "CITI_009_NYC-LE1",
+          "display_name": "Citadel Trust Group Intl (demo)",
+          "counterparty_id": "CITI_009_NYC"
+        },
+        {
+          "legal_entity_id": "CITI_009_NYC-LE2",
+          "display_name": "Citadel Trust Group Securities (demo)",
+          "counterparty_id": "CITI_009_NYC"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "UBS_010_ZRH",
+      "display_name": "Union Basel Securities (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "UBS",
+        "Union Basel"
+      ],
+      "domicile": "CH",
+      "legal_entities": [
+        {
+          "legal_entity_id": "UBS_010_ZRH-LE1",
+          "display_name": "Union Basel Securities Intl (demo)",
+          "counterparty_id": "UBS_010_ZRH"
+        },
+        {
+          "legal_entity_id": "UBS_010_ZRH-LE2",
+          "display_name": "Union Basel Securities Securities (demo)",
+          "counterparty_id": "UBS_010_ZRH"
+        },
+        {
+          "legal_entity_id": "UBS_010_ZRH-LE3",
+          "display_name": "Union Basel Securities AG (demo)",
+          "counterparty_id": "UBS_010_ZRH"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "MGM_011_LON",
+      "display_name": "Meridian Global Markets (demo)",
+      "entity_type": "FUND",
+      "aliases": [
+        "Meridian",
+        "Meridian Global",
+        "MGM"
+      ],
+      "domicile": "GB",
+      "legal_entities": [
+        {
+          "legal_entity_id": "MGM_011_LON-LE1",
+          "display_name": "Meridian Global Markets Intl (demo)",
+          "counterparty_id": "MGM_011_LON"
+        },
+        {
+          "legal_entity_id": "MGM_011_LON-LE2",
+          "display_name": "Meridian Global Markets Securities (demo)",
+          "counterparty_id": "MGM_011_LON"
+        },
+        {
+          "legal_entity_id": "MGM_011_LON-LE3",
+          "display_name": "Meridian Global Markets AG (demo)",
+          "counterparty_id": "MGM_011_LON"
+        },
+        {
+          "legal_entity_id": "MGM_011_LON-LE4",
+          "display_name": "Meridian Global Markets Ltd (demo)",
+          "counterparty_id": "MGM_011_LON"
+        }
+      ],
+      "booking_currency": "GBP"
+    },
+    {
+      "counterparty_id": "MRF_012_SGP",
+      "display_name": "Meridian Reserve Funds (demo)",
+      "entity_type": "FUND",
+      "aliases": [
+        "Meridian",
+        "Meridian Reserve",
+        "MRF"
+      ],
+      "domicile": "SG",
+      "legal_entities": [
+        {
+          "legal_entity_id": "MRF_012_SGP-LE1",
+          "display_name": "Meridian Reserve Funds Intl (demo)",
+          "counterparty_id": "MRF_012_SGP"
+        },
+        {
+          "legal_entity_id": "MRF_012_SGP-LE2",
+          "display_name": "Meridian Reserve Funds Securities (demo)",
+          "counterparty_id": "MRF_012_SGP"
+        },
+        {
+          "legal_entity_id": "MRF_012_SGP-LE3",
+          "display_name": "Meridian Reserve Funds AG (demo)",
+          "counterparty_id": "MRF_012_SGP"
+        },
+        {
+          "legal_entity_id": "MRF_012_SGP-LE4",
+          "display_name": "Meridian Reserve Funds Ltd (demo)",
+          "counterparty_id": "MRF_012_SGP"
+        },
+        {
+          "legal_entity_id": "MRF_012_SGP-LE5",
+          "display_name": "Meridian Reserve Funds LLC (demo)",
+          "counterparty_id": "MRF_012_SGP"
+        }
+      ],
+      "booking_currency": "SGD"
+    },
+    {
+      "counterparty_id": "BLK_013_NYC",
+      "display_name": "Blackfield Asset Mgmt (demo)",
+      "entity_type": "FUND",
+      "aliases": [
+        "Blackfield",
+        "BLK"
+      ],
+      "domicile": "US",
+      "legal_entities": [
+        {
+          "legal_entity_id": "BLK_013_NYC-LE1",
+          "display_name": "Blackfield Asset Mgmt Intl (demo)",
+          "counterparty_id": "BLK_013_NYC"
+        },
+        {
+          "legal_entity_id": "BLK_013_NYC-LE2",
+          "display_name": "Blackfield Asset Mgmt Securities (demo)",
+          "counterparty_id": "BLK_013_NYC"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "PIM_014_LAX",
+      "display_name": "Pacific Income Managers (demo)",
+      "entity_type": "FUND",
+      "aliases": [
+        "Pacific Income",
+        "PIM"
+      ],
+      "domicile": "US",
+      "legal_entities": [
+        {
+          "legal_entity_id": "PIM_014_LAX-LE1",
+          "display_name": "Pacific Income Managers Intl (demo)",
+          "counterparty_id": "PIM_014_LAX"
+        },
+        {
+          "legal_entity_id": "PIM_014_LAX-LE2",
+          "display_name": "Pacific Income Managers Securities (demo)",
+          "counterparty_id": "PIM_014_LAX"
+        },
+        {
+          "legal_entity_id": "PIM_014_LAX-LE3",
+          "display_name": "Pacific Income Managers AG (demo)",
+          "counterparty_id": "PIM_014_LAX"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "SOV_015_JPN",
+      "display_name": "Sovereign of Nihonbashi (demo)",
+      "entity_type": "SOVEREIGN",
+      "aliases": [
+        "Nihonbashi",
+        "Japan Sov (demo)"
+      ],
+      "domicile": "JP",
+      "legal_entities": [
+        {
+          "legal_entity_id": "SOV_015_JPN-LE1",
+          "display_name": "Sovereign of Nihonbashi Intl (demo)",
+          "counterparty_id": "SOV_015_JPN"
+        },
+        {
+          "legal_entity_id": "SOV_015_JPN-LE2",
+          "display_name": "Sovereign of Nihonbashi Securities (demo)",
+          "counterparty_id": "SOV_015_JPN"
+        },
+        {
+          "legal_entity_id": "SOV_015_JPN-LE3",
+          "display_name": "Sovereign of Nihonbashi AG (demo)",
+          "counterparty_id": "SOV_015_JPN"
+        },
+        {
+          "legal_entity_id": "SOV_015_JPN-LE4",
+          "display_name": "Sovereign of Nihonbashi Ltd (demo)",
+          "counterparty_id": "SOV_015_JPN"
+        }
+      ],
+      "booking_currency": "JPY"
+    },
+    {
+      "counterparty_id": "SOV_016_DEU",
+      "display_name": "Federal Treasury of Rhineland (demo)",
+      "entity_type": "SOVEREIGN",
+      "aliases": [
+        "Rhineland",
+        "Germany Sov (demo)"
+      ],
+      "domicile": "DE",
+      "legal_entities": [
+        {
+          "legal_entity_id": "SOV_016_DEU-LE1",
+          "display_name": "Federal Treasury of Rhineland Intl (demo)",
+          "counterparty_id": "SOV_016_DEU"
+        },
+        {
+          "legal_entity_id": "SOV_016_DEU-LE2",
+          "display_name": "Federal Treasury of Rhineland Securities (demo)",
+          "counterparty_id": "SOV_016_DEU"
+        },
+        {
+          "legal_entity_id": "SOV_016_DEU-LE3",
+          "display_name": "Federal Treasury of Rhineland AG (demo)",
+          "counterparty_id": "SOV_016_DEU"
+        },
+        {
+          "legal_entity_id": "SOV_016_DEU-LE4",
+          "display_name": "Federal Treasury of Rhineland Ltd (demo)",
+          "counterparty_id": "SOV_016_DEU"
+        },
+        {
+          "legal_entity_id": "SOV_016_DEU-LE5",
+          "display_name": "Federal Treasury of Rhineland LLC (demo)",
+          "counterparty_id": "SOV_016_DEU"
+        }
+      ],
+      "booking_currency": "EUR"
+    },
+    {
+      "counterparty_id": "COR_017_NYC",
+      "display_name": "Northwind Manufacturing (demo)",
+      "entity_type": "CORPORATE",
+      "aliases": [
+        "Northwind"
+      ],
+      "domicile": "US",
+      "legal_entities": [
+        {
+          "legal_entity_id": "COR_017_NYC-LE1",
+          "display_name": "Northwind Manufacturing Intl (demo)",
+          "counterparty_id": "COR_017_NYC"
+        },
+        {
+          "legal_entity_id": "COR_017_NYC-LE2",
+          "display_name": "Northwind Manufacturing Securities (demo)",
+          "counterparty_id": "COR_017_NYC"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "COR_018_LON",
+      "display_name": "Thames Energy PLC (demo)",
+      "entity_type": "CORPORATE",
+      "aliases": [
+        "Thames Energy"
+      ],
+      "domicile": "GB",
+      "legal_entities": [
+        {
+          "legal_entity_id": "COR_018_LON-LE1",
+          "display_name": "Thames Energy PLC Intl (demo)",
+          "counterparty_id": "COR_018_LON"
+        },
+        {
+          "legal_entity_id": "COR_018_LON-LE2",
+          "display_name": "Thames Energy PLC Securities (demo)",
+          "counterparty_id": "COR_018_LON"
+        },
+        {
+          "legal_entity_id": "COR_018_LON-LE3",
+          "display_name": "Thames Energy PLC AG (demo)",
+          "counterparty_id": "COR_018_LON"
+        }
+      ],
+      "booking_currency": "GBP"
+    },
+    {
+      "counterparty_id": "ACME_019_NYC",
+      "display_name": "Acme Holdings (demo)",
+      "entity_type": "CORPORATE",
+      "aliases": [
+        "Acme"
+      ],
+      "domicile": "NY",
+      "legal_entities": [
+        {
+          "legal_entity_id": "ACME_019_NYC-LE1",
+          "display_name": "Acme Holdings Intl (demo)",
+          "counterparty_id": "ACME_019_NYC"
+        },
+        {
+          "legal_entity_id": "ACME_019_NYC-LE2",
+          "display_name": "Acme Holdings Securities (demo)",
+          "counterparty_id": "ACME_019_NYC"
+        },
+        {
+          "legal_entity_id": "ACME_019_NYC-LE3",
+          "display_name": "Acme Holdings AG (demo)",
+          "counterparty_id": "ACME_019_NYC"
+        },
+        {
+          "legal_entity_id": "ACME_019_NYC-LE4",
+          "display_name": "Acme Holdings Ltd (demo)",
+          "counterparty_id": "ACME_019_NYC"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "ORION_020_LON",
+      "display_name": "Orion Partners (demo)",
+      "entity_type": "FUND",
+      "aliases": [
+        "Orion"
+      ],
+      "domicile": "LO",
+      "legal_entities": [
+        {
+          "legal_entity_id": "ORION_020_LON-LE1",
+          "display_name": "Orion Partners Intl (demo)",
+          "counterparty_id": "ORION_020_LON"
+        },
+        {
+          "legal_entity_id": "ORION_020_LON-LE2",
+          "display_name": "Orion Partners Securities (demo)",
+          "counterparty_id": "ORION_020_LON"
+        },
+        {
+          "legal_entity_id": "ORION_020_LON-LE3",
+          "display_name": "Orion Partners AG (demo)",
+          "counterparty_id": "ORION_020_LON"
+        },
+        {
+          "legal_entity_id": "ORION_020_LON-LE4",
+          "display_name": "Orion Partners Ltd (demo)",
+          "counterparty_id": "ORION_020_LON"
+        },
+        {
+          "legal_entity_id": "ORION_020_LON-LE5",
+          "display_name": "Orion Partners LLC (demo)",
+          "counterparty_id": "ORION_020_LON"
+        }
+      ],
+      "booking_currency": "GBP"
+    },
+    {
+      "counterparty_id": "VERTEX_021_FRA",
+      "display_name": "Vertex Capital (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "Vertex"
+      ],
+      "domicile": "FR",
+      "legal_entities": [
+        {
+          "legal_entity_id": "VERTEX_021_FRA-LE1",
+          "display_name": "Vertex Capital Intl (demo)",
+          "counterparty_id": "VERTEX_021_FRA"
+        },
+        {
+          "legal_entity_id": "VERTEX_021_FRA-LE2",
+          "display_name": "Vertex Capital Securities (demo)",
+          "counterparty_id": "VERTEX_021_FRA"
+        }
+      ],
+      "booking_currency": "EUR"
+    },
+    {
+      "counterparty_id": "SUMMIT_022_SGP",
+      "display_name": "Summit Group (demo)",
+      "entity_type": "SOVEREIGN",
+      "aliases": [
+        "Summit"
+      ],
+      "domicile": "SG",
+      "legal_entities": [
+        {
+          "legal_entity_id": "SUMMIT_022_SGP-LE1",
+          "display_name": "Summit Group Intl (demo)",
+          "counterparty_id": "SUMMIT_022_SGP"
+        },
+        {
+          "legal_entity_id": "SUMMIT_022_SGP-LE2",
+          "display_name": "Summit Group Securities (demo)",
+          "counterparty_id": "SUMMIT_022_SGP"
+        },
+        {
+          "legal_entity_id": "SUMMIT_022_SGP-LE3",
+          "display_name": "Summit Group AG (demo)",
+          "counterparty_id": "SUMMIT_022_SGP"
+        }
+      ],
+      "booking_currency": "SGD"
+    },
+    {
+      "counterparty_id": "ATLAS_023_HKG",
+      "display_name": "Atlas Holdings (demo)",
+      "entity_type": "CORPORATE",
+      "aliases": [
+        "Atlas"
+      ],
+      "domicile": "HK",
+      "legal_entities": [
+        {
+          "legal_entity_id": "ATLAS_023_HKG-LE1",
+          "display_name": "Atlas Holdings Intl (demo)",
+          "counterparty_id": "ATLAS_023_HKG"
+        },
+        {
+          "legal_entity_id": "ATLAS_023_HKG-LE2",
+          "display_name": "Atlas Holdings Securities (demo)",
+          "counterparty_id": "ATLAS_023_HKG"
+        },
+        {
+          "legal_entity_id": "ATLAS_023_HKG-LE3",
+          "display_name": "Atlas Holdings AG (demo)",
+          "counterparty_id": "ATLAS_023_HKG"
+        },
+        {
+          "legal_entity_id": "ATLAS_023_HKG-LE4",
+          "display_name": "Atlas Holdings Ltd (demo)",
+          "counterparty_id": "ATLAS_023_HKG"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "NOVA_024_TOK",
+      "display_name": "Nova Partners (demo)",
+      "entity_type": "FUND",
+      "aliases": [
+        "Nova"
+      ],
+      "domicile": "TO",
+      "legal_entities": [
+        {
+          "legal_entity_id": "NOVA_024_TOK-LE1",
+          "display_name": "Nova Partners Intl (demo)",
+          "counterparty_id": "NOVA_024_TOK"
+        },
+        {
+          "legal_entity_id": "NOVA_024_TOK-LE2",
+          "display_name": "Nova Partners Securities (demo)",
+          "counterparty_id": "NOVA_024_TOK"
+        },
+        {
+          "legal_entity_id": "NOVA_024_TOK-LE3",
+          "display_name": "Nova Partners AG (demo)",
+          "counterparty_id": "NOVA_024_TOK"
+        },
+        {
+          "legal_entity_id": "NOVA_024_TOK-LE4",
+          "display_name": "Nova Partners Ltd (demo)",
+          "counterparty_id": "NOVA_024_TOK"
+        },
+        {
+          "legal_entity_id": "NOVA_024_TOK-LE5",
+          "display_name": "Nova Partners LLC (demo)",
+          "counterparty_id": "NOVA_024_TOK"
+        }
+      ],
+      "booking_currency": "JPY"
+    },
+    {
+      "counterparty_id": "PIONEER_025_SYD",
+      "display_name": "Pioneer Capital (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "Pioneer"
+      ],
+      "domicile": "SY",
+      "legal_entities": [
+        {
+          "legal_entity_id": "PIONEER_025_SYD-LE1",
+          "display_name": "Pioneer Capital Intl (demo)",
+          "counterparty_id": "PIONEER_025_SYD"
+        },
+        {
+          "legal_entity_id": "PIONEER_025_SYD-LE2",
+          "display_name": "Pioneer Capital Securities (demo)",
+          "counterparty_id": "PIONEER_025_SYD"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "KESTREL_026_TOR",
+      "display_name": "Kestrel Group (demo)",
+      "entity_type": "SOVEREIGN",
+      "aliases": [
+        "Kestrel"
+      ],
+      "domicile": "TO",
+      "legal_entities": [
+        {
+          "legal_entity_id": "KESTREL_026_TOR-LE1",
+          "display_name": "Kestrel Group Intl (demo)",
+          "counterparty_id": "KESTREL_026_TOR"
+        },
+        {
+          "legal_entity_id": "KESTREL_026_TOR-LE2",
+          "display_name": "Kestrel Group Securities (demo)",
+          "counterparty_id": "KESTREL_026_TOR"
+        },
+        {
+          "legal_entity_id": "KESTREL_026_TOR-LE3",
+          "display_name": "Kestrel Group AG (demo)",
+          "counterparty_id": "KESTREL_026_TOR"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "HALCYON_027_NYC",
+      "display_name": "Halcyon Holdings (demo)",
+      "entity_type": "CORPORATE",
+      "aliases": [
+        "Halcyon"
+      ],
+      "domicile": "NY",
+      "legal_entities": [
+        {
+          "legal_entity_id": "HALCYON_027_NYC-LE1",
+          "display_name": "Halcyon Holdings Intl (demo)",
+          "counterparty_id": "HALCYON_027_NYC"
+        },
+        {
+          "legal_entity_id": "HALCYON_027_NYC-LE2",
+          "display_name": "Halcyon Holdings Securities (demo)",
+          "counterparty_id": "HALCYON_027_NYC"
+        },
+        {
+          "legal_entity_id": "HALCYON_027_NYC-LE3",
+          "display_name": "Halcyon Holdings AG (demo)",
+          "counterparty_id": "HALCYON_027_NYC"
+        },
+        {
+          "legal_entity_id": "HALCYON_027_NYC-LE4",
+          "display_name": "Halcyon Holdings Ltd (demo)",
+          "counterparty_id": "HALCYON_027_NYC"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "MERIDN_028_LON",
+      "display_name": "Meridn Partners (demo)",
+      "entity_type": "FUND",
+      "aliases": [
+        "Meridn"
+      ],
+      "domicile": "LO",
+      "legal_entities": [
+        {
+          "legal_entity_id": "MERIDN_028_LON-LE1",
+          "display_name": "Meridn Partners Intl (demo)",
+          "counterparty_id": "MERIDN_028_LON"
+        },
+        {
+          "legal_entity_id": "MERIDN_028_LON-LE2",
+          "display_name": "Meridn Partners Securities (demo)",
+          "counterparty_id": "MERIDN_028_LON"
+        },
+        {
+          "legal_entity_id": "MERIDN_028_LON-LE3",
+          "display_name": "Meridn Partners AG (demo)",
+          "counterparty_id": "MERIDN_028_LON"
+        },
+        {
+          "legal_entity_id": "MERIDN_028_LON-LE4",
+          "display_name": "Meridn Partners Ltd (demo)",
+          "counterparty_id": "MERIDN_028_LON"
+        },
+        {
+          "legal_entity_id": "MERIDN_028_LON-LE5",
+          "display_name": "Meridn Partners LLC (demo)",
+          "counterparty_id": "MERIDN_028_LON"
+        }
+      ],
+      "booking_currency": "GBP"
+    },
+    {
+      "counterparty_id": "CALYPSO_029_FRA",
+      "display_name": "Calypso Capital (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "Calypso"
+      ],
+      "domicile": "FR",
+      "legal_entities": [
+        {
+          "legal_entity_id": "CALYPSO_029_FRA-LE1",
+          "display_name": "Calypso Capital Intl (demo)",
+          "counterparty_id": "CALYPSO_029_FRA"
+        },
+        {
+          "legal_entity_id": "CALYPSO_029_FRA-LE2",
+          "display_name": "Calypso Capital Securities (demo)",
+          "counterparty_id": "CALYPSO_029_FRA"
+        }
+      ],
+      "booking_currency": "EUR"
+    },
+    {
+      "counterparty_id": "ZEPHYR_030_SGP",
+      "display_name": "Zephyr Group (demo)",
+      "entity_type": "SOVEREIGN",
+      "aliases": [
+        "Zephyr"
+      ],
+      "domicile": "SG",
+      "legal_entities": [
+        {
+          "legal_entity_id": "ZEPHYR_030_SGP-LE1",
+          "display_name": "Zephyr Group Intl (demo)",
+          "counterparty_id": "ZEPHYR_030_SGP"
+        },
+        {
+          "legal_entity_id": "ZEPHYR_030_SGP-LE2",
+          "display_name": "Zephyr Group Securities (demo)",
+          "counterparty_id": "ZEPHYR_030_SGP"
+        },
+        {
+          "legal_entity_id": "ZEPHYR_030_SGP-LE3",
+          "display_name": "Zephyr Group AG (demo)",
+          "counterparty_id": "ZEPHYR_030_SGP"
+        }
+      ],
+      "booking_currency": "SGD"
+    },
+    {
+      "counterparty_id": "ACME_031_HKG",
+      "display_name": "Acme Holdings (demo)",
+      "entity_type": "CORPORATE",
+      "aliases": [
+        "Acme"
+      ],
+      "domicile": "HK",
+      "legal_entities": [
+        {
+          "legal_entity_id": "ACME_031_HKG-LE1",
+          "display_name": "Acme Holdings Intl (demo)",
+          "counterparty_id": "ACME_031_HKG"
+        },
+        {
+          "legal_entity_id": "ACME_031_HKG-LE2",
+          "display_name": "Acme Holdings Securities (demo)",
+          "counterparty_id": "ACME_031_HKG"
+        },
+        {
+          "legal_entity_id": "ACME_031_HKG-LE3",
+          "display_name": "Acme Holdings AG (demo)",
+          "counterparty_id": "ACME_031_HKG"
+        },
+        {
+          "legal_entity_id": "ACME_031_HKG-LE4",
+          "display_name": "Acme Holdings Ltd (demo)",
+          "counterparty_id": "ACME_031_HKG"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "ORION_032_TOK",
+      "display_name": "Orion Partners (demo)",
+      "entity_type": "FUND",
+      "aliases": [
+        "Orion"
+      ],
+      "domicile": "TO",
+      "legal_entities": [
+        {
+          "legal_entity_id": "ORION_032_TOK-LE1",
+          "display_name": "Orion Partners Intl (demo)",
+          "counterparty_id": "ORION_032_TOK"
+        },
+        {
+          "legal_entity_id": "ORION_032_TOK-LE2",
+          "display_name": "Orion Partners Securities (demo)",
+          "counterparty_id": "ORION_032_TOK"
+        },
+        {
+          "legal_entity_id": "ORION_032_TOK-LE3",
+          "display_name": "Orion Partners AG (demo)",
+          "counterparty_id": "ORION_032_TOK"
+        },
+        {
+          "legal_entity_id": "ORION_032_TOK-LE4",
+          "display_name": "Orion Partners Ltd (demo)",
+          "counterparty_id": "ORION_032_TOK"
+        },
+        {
+          "legal_entity_id": "ORION_032_TOK-LE5",
+          "display_name": "Orion Partners LLC (demo)",
+          "counterparty_id": "ORION_032_TOK"
+        }
+      ],
+      "booking_currency": "JPY"
+    },
+    {
+      "counterparty_id": "VERTEX_033_SYD",
+      "display_name": "Vertex Capital (demo)",
+      "entity_type": "BANK",
+      "aliases": [
+        "Vertex"
+      ],
+      "domicile": "SY",
+      "legal_entities": [
+        {
+          "legal_entity_id": "VERTEX_033_SYD-LE1",
+          "display_name": "Vertex Capital Intl (demo)",
+          "counterparty_id": "VERTEX_033_SYD"
+        },
+        {
+          "legal_entity_id": "VERTEX_033_SYD-LE2",
+          "display_name": "Vertex Capital Securities (demo)",
+          "counterparty_id": "VERTEX_033_SYD"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "SUMMIT_034_TOR",
+      "display_name": "Summit Group (demo)",
+      "entity_type": "SOVEREIGN",
+      "aliases": [
+        "Summit"
+      ],
+      "domicile": "TO",
+      "legal_entities": [
+        {
+          "legal_entity_id": "SUMMIT_034_TOR-LE1",
+          "display_name": "Summit Group Intl (demo)",
+          "counterparty_id": "SUMMIT_034_TOR"
+        },
+        {
+          "legal_entity_id": "SUMMIT_034_TOR-LE2",
+          "display_name": "Summit Group Securities (demo)",
+          "counterparty_id": "SUMMIT_034_TOR"
+        },
+        {
+          "legal_entity_id": "SUMMIT_034_TOR-LE3",
+          "display_name": "Summit Group AG (demo)",
+          "counterparty_id": "SUMMIT_034_TOR"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "ATLAS_035_NYC",
+      "display_name": "Atlas Holdings (demo)",
+      "entity_type": "CORPORATE",
+      "aliases": [
+        "Atlas"
+      ],
+      "domicile": "NY",
+      "legal_entities": [
+        {
+          "legal_entity_id": "ATLAS_035_NYC-LE1",
+          "display_name": "Atlas Holdings Intl (demo)",
+          "counterparty_id": "ATLAS_035_NYC"
+        },
+        {
+          "legal_entity_id": "ATLAS_035_NYC-LE2",
+          "display_name": "Atlas Holdings Securities (demo)",
+          "counterparty_id": "ATLAS_035_NYC"
+        },
+        {
+          "legal_entity_id": "ATLAS_035_NYC-LE3",
+          "display_name": "Atlas Holdings AG (demo)",
+          "counterparty_id": "ATLAS_035_NYC"
+        },
+        {
+          "legal_entity_id": "ATLAS_035_NYC-LE4",
+          "display_name": "Atlas Holdings Ltd (demo)",
+          "counterparty_id": "ATLAS_035_NYC"
+        }
+      ],
+      "booking_currency": "USD"
+    },
+    {
+      "counterparty_id": "NOVA_036_LON",
+      "display_name": "Nova Partners (demo)",
+      "entity_type": "FUND",
+      "aliases": [
+        "Nova"
+      ],
+      "domicile": "LO",
+      "legal_entities": [
+        {
+          "legal_entity_id": "NOVA_036_LON-LE1",
+          "display_name": "Nova Partners Intl (demo)",
+          "counterparty_id": "NOVA_036_LON"
+        },
+        {
+          "legal_entity_id": "NOVA_036_LON-LE2",
+          "display_name": "Nova Partners Securities (demo)",
+          "counterparty_id": "NOVA_036_LON"
+        },
+        {
+          "legal_entity_id": "NOVA_036_LON-LE3",
+          "display_name": "Nova Partners AG (demo)",
+          "counterparty_id": "NOVA_036_LON"
+        },
+        {
+          "legal_entity_id": "NOVA_036_LON-LE4",
+          "display_name": "Nova Partners Ltd (demo)",
+          "counterparty_id": "NOVA_036_LON"
+        },
+        {
+          "legal_entity_id": "NOVA_036_LON-LE5",
+          "display_name": "Nova Partners LLC (demo)",
+          "counterparty_id": "NOVA_036_LON"
+        }
+      ],
+      "booking_currency": "GBP"
+    }
+  ],
+  "currencies": [
+    {
+      "code": "USD",
+      "display_name": "US Dollar",
+      "minor_units": 2,
+      "is_base": true
+    },
+    {
+      "code": "EUR",
+      "display_name": "Euro",
+      "minor_units": 2,
+      "is_base": false
+    },
+    {
+      "code": "GBP",
+      "display_name": "Pound Sterling",
+      "minor_units": 2,
+      "is_base": false
+    },
+    {
+      "code": "JPY",
+      "display_name": "Japanese Yen",
+      "minor_units": 0,
+      "is_base": false
+    },
+    {
+      "code": "SGD",
+      "display_name": "Singapore Dollar",
+      "minor_units": 2,
+      "is_base": false
+    }
+  ],
+  "products": [
+    {
+      "product_id": "PRD-FXD",
+      "product_name": "FX Derivatives"
+    },
+    {
+      "product_id": "PRD-IRD",
+      "product_name": "Interest Rate Derivatives"
+    },
+    {
+      "product_id": "PRD-CDS",
+      "product_name": "Credit Default Swaps"
+    },
+    {
+      "product_id": "PRD-BND",
+      "product_name": "Bonds / Fixed Income"
+    },
+    {
+      "product_id": "PRD-LON",
+      "product_name": "Loans"
+    },
+    {
+      "product_id": "PRD-REPO",
+      "product_name": "Repo / SFT"
+    },
+    {
+      "product_id": "PRD-EQD",
+      "product_name": "Equity Derivatives"
+    },
+    {
+      "product_id": "PRD-COMM",
+      "product_name": "Commodities"
+    },
+    {
+      "product_id": "PRD-FXSPOT",
+      "product_name": "FX Spot & Forwards"
+    },
+    {
+      "product_id": "PRD-STRUCT",
+      "product_name": "Structured Products"
+    }
+  ],
+  "business_lines": [
+    {
+      "business_line_id": "BL-GFI",
+      "name": "Global Fixed Income"
+    },
+    {
+      "business_line_id": "BL-CORP",
+      "name": "Corporate Banking"
+    },
+    {
+      "business_line_id": "BL-MKTS",
+      "name": "Global Markets"
+    },
+    {
+      "business_line_id": "BL-FX",
+      "name": "FX & Rates"
+    },
+    {
+      "business_line_id": "BL-EQ",
+      "name": "Equities"
+    },
+    {
+      "business_line_id": "BL-CMDTY",
+      "name": "Commodities"
+    },
+    {
+      "business_line_id": "BL-FIN",
+      "name": "Financing / SFT"
+    }
+  ],
+  "desks": [
+    {
+      "desk_id": "DSK-GFI-FLOW",
+      "name": "Global Fixed Income \u2014 Flow Desk",
+      "business_line_id": "BL-GFI"
+    },
+    {
+      "desk_id": "DSK-GFI-STRUCT",
+      "name": "Global Fixed Income \u2014 Structured Desk",
+      "business_line_id": "BL-GFI"
+    },
+    {
+      "desk_id": "DSK-CORP-FLOW",
+      "name": "Corporate Banking \u2014 Flow Desk",
+      "business_line_id": "BL-CORP"
+    },
+    {
+      "desk_id": "DSK-CORP-STRUCT",
+      "name": "Corporate Banking \u2014 Structured Desk",
+      "business_line_id": "BL-CORP"
+    },
+    {
+      "desk_id": "DSK-MKTS-FLOW",
+      "name": "Global Markets \u2014 Flow Desk",
+      "business_line_id": "BL-MKTS"
+    },
+    {
+      "desk_id": "DSK-MKTS-STRUCT",
+      "name": "Global Markets \u2014 Structured Desk",
+      "business_line_id": "BL-MKTS"
+    },
+    {
+      "desk_id": "DSK-FX-FLOW",
+      "name": "FX & Rates \u2014 Flow Desk",
+      "business_line_id": "BL-FX"
+    },
+    {
+      "desk_id": "DSK-FX-STRUCT",
+      "name": "FX & Rates \u2014 Structured Desk",
+      "business_line_id": "BL-FX"
+    },
+    {
+      "desk_id": "DSK-EQ-FLOW",
+      "name": "Equities \u2014 Flow Desk",
+      "business_line_id": "BL-EQ"
+    },
+    {
+      "desk_id": "DSK-EQ-STRUCT",
+      "name": "Equities \u2014 Structured Desk",
+      "business_line_id": "BL-EQ"
+    },
+    {
+      "desk_id": "DSK-CMDTY-FLOW",
+      "name": "Commodities \u2014 Flow Desk",
+      "business_line_id": "BL-CMDTY"
+    },
+    {
+      "desk_id": "DSK-CMDTY-STRUCT",
+      "name": "Commodities \u2014 Structured Desk",
+      "business_line_id": "BL-CMDTY"
+    },
+    {
+      "desk_id": "DSK-FIN-FLOW",
+      "name": "Financing / SFT \u2014 Flow Desk",
+      "business_line_id": "BL-FIN"
+    },
+    {
+      "desk_id": "DSK-FIN-STRUCT",
+      "name": "Financing / SFT \u2014 Structured Desk",
+      "business_line_id": "BL-FIN"
+    }
+  ],
+  "portfolios": [
+    {
+      "portfolio_id": "PF-01",
+      "name": "FI Trading Book",
+      "business_line_id": "BL-GFI"
+    },
+    {
+      "portfolio_id": "PF-02",
+      "name": "Rates Flow",
+      "business_line_id": "BL-FX"
+    },
+    {
+      "portfolio_id": "PF-03",
+      "name": "Credit Trading",
+      "business_line_id": "BL-GFI"
+    },
+    {
+      "portfolio_id": "PF-04",
+      "name": "FX Trading Book",
+      "business_line_id": "BL-FX"
+    },
+    {
+      "portfolio_id": "PF-05",
+      "name": "Equity Derivatives Book",
+      "business_line_id": "BL-EQ"
+    },
+    {
+      "portfolio_id": "PF-06",
+      "name": "Commodities Book",
+      "business_line_id": "BL-CMDTY"
+    },
+    {
+      "portfolio_id": "PF-07",
+      "name": "Corporate Loan Book",
+      "business_line_id": "BL-CORP"
+    },
+    {
+      "portfolio_id": "PF-08",
+      "name": "Financing Book",
+      "business_line_id": "BL-FIN"
+    },
+    {
+      "portfolio_id": "PF-09",
+      "name": "Structured Credit",
+      "business_line_id": "BL-GFI"
+    },
+    {
+      "portfolio_id": "PF-10",
+      "name": "Cross-Asset Macro",
+      "business_line_id": "BL-MKTS"
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario_id": "SCN-2008-REPLAY",
+      "name": "2008 Crisis Replay",
+      "kind": "HISTORICAL",
+      "vintage": "2026-Q2",
+      "assumptions": "Historical replay of 2008 GFC shocks."
+    },
+    {
+      "scenario_id": "SCN-RATE-300BP",
+      "name": "Rate Shock +300bps",
+      "kind": "RATE_SHOCK",
+      "vintage": "2026-Q2",
+      "assumptions": "Parallel +300bps rate shock."
+    },
+    {
+      "scenario_id": "SCN-RATE-200BP",
+      "name": "Rate Shock +200bps",
+      "kind": "RATE_SHOCK",
+      "vintage": "2026-Q2",
+      "assumptions": "Parallel +200bps rate shock."
+    },
+    {
+      "scenario_id": "SCN-EQ-30",
+      "name": "Equity -30%",
+      "kind": "EQUITY_SHOCK",
+      "vintage": "2026-Q1",
+      "assumptions": "Broad equity market -30%."
+    },
+    {
+      "scenario_id": "SCN-FX-15",
+      "name": "USD +15%",
+      "kind": "FX_SHOCK",
+      "vintage": "2026-Q1",
+      "assumptions": "USD appreciates 15% vs G10."
+    },
+    {
+      "scenario_id": "SCN-EM-STRESS",
+      "name": "EM Sell-off",
+      "kind": "HISTORICAL",
+      "vintage": "2025-Q4",
+      "assumptions": "Emerging-market credit sell-off replay."
+    },
+    {
+      "scenario_id": "SCN-COVID-REPLAY",
+      "name": "2020 Liquidity Shock Replay",
+      "kind": "HISTORICAL",
+      "vintage": "2025-Q4",
+      "assumptions": "March 2020 liquidity shock replay."
+    },
+    {
+      "scenario_id": "SCN-CREDIT-WIDEN",
+      "name": "Credit Spread +150bps",
+      "kind": "CREDIT_SHOCK",
+      "vintage": "2026-Q2",
+      "assumptions": "Credit spreads widen 150bps."
+    }
+  ],
+  "source_systems": [
+    {
+      "source_system_id": "madrisk-credit",
+      "display_name": "MadRisk Credit",
+      "port": 8101
+    },
+    {
+      "source_system_id": "stress-analyzer",
+      "display_name": "Stress Analyzer",
+      "port": 8102
+    },
+    {
+      "source_system_id": "lms",
+      "display_name": "LimMon",
+      "port": 8103
+    },
+    {
+      "source_system_id": "marina",
+      "display_name": "Marina Data",
+      "port": 8104
+    },
+    {
+      "source_system_id": "atlas-lineage",
+      "display_name": "Atlas / Lineage",
+      "port": 8105
+    },
+    {
+      "source_system_id": "work-management",
+      "display_name": "JIRA / Confluence (Quill)",
+      "port": 8106
+    }
+  ],
+  "ticket_prefix": "CHEN",
+  "releases": [
+    {
+      "release_id": "REL-2026.05",
+      "name": "ChennAI 2026.05"
+    },
+    {
+      "release_id": "REL-2026.06",
+      "name": "ChennAI 2026.06"
+    }
+  ]
+}

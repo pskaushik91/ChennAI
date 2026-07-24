@@ -1,0 +1,142 @@
+"""Registry loader + alias resolution + ID-format validators.
+
+The registry is the referential backbone: every cross-system record must use these IDs.
+Alias resolution returns one of: resolved (single id), ambiguous (>=2 candidates,
+never auto-picked), or not-found.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional
+
+REGISTRY_PATH = Path(__file__).resolve().parent / "registry.json"
+
+# ID-format patterns (documented, reused by contracts/tests).
+COUNTERPARTY_ID_RE = re.compile(r"^[A-Z0-9]{2,8}_\d{3}_[A-Z]{2,3}$")
+PRODUCT_ID_RE = re.compile(r"^PRD-[A-Z]+$")
+SCENARIO_ID_RE = re.compile(r"^SCN-[A-Z0-9\-]+$")
+PORTFOLIO_ID_RE = re.compile(r"^PF-\d{2}$")
+
+
+@dataclass
+class Resolution:
+    """Result of resolving a business name/alias to a canonical counterparty."""
+
+    status: str  # "resolved" | "ambiguous" | "not_found"
+    counterparty_id: Optional[str] = None
+    candidates: Optional[list[str]] = None
+
+
+class Registry:
+    """In-memory view over registry.json with lookup and validation helpers."""
+
+    def __init__(self, data: dict) -> None:
+        self._data = data
+        self.anchor_as_of_date: str = data["anchor_as_of_date"]
+        self.counterparties: list[dict] = data["counterparties"]
+        self.currencies: list[dict] = data.get("currencies", [])
+        self.products: list[dict] = data["products"]
+        self.scenarios: list[dict] = data["scenarios"]
+        self.portfolios: list[dict] = data["portfolios"]
+        self.business_lines: list[dict] = data["business_lines"]
+        self.desks: list[dict] = data.get("desks", [])
+        self.source_systems: list[dict] = data["source_systems"]
+        self.calendar: dict = data["calendar"]
+
+        self._by_id = {cp["counterparty_id"]: cp for cp in self.counterparties}
+        # alias (normalized) -> set of counterparty ids
+        self._alias_map: dict[str, list[str]] = {}
+        for cp in self.counterparties:
+            for alias in cp.get("aliases", []):
+                key = self._norm(alias)
+                self._alias_map.setdefault(key, [])
+                if cp["counterparty_id"] not in self._alias_map[key]:
+                    self._alias_map[key].append(cp["counterparty_id"])
+
+    # ---- lookup ----
+    @staticmethod
+    def _norm(text: str) -> str:
+        return re.sub(r"\s+", " ", text).strip().lower()
+
+    def counterparty(self, counterparty_id: str) -> Optional[dict]:
+        return self._by_id.get(counterparty_id)
+
+    def display_name(self, counterparty_id: str) -> Optional[str]:
+        cp = self._by_id.get(counterparty_id)
+        return cp["display_name"] if cp else None
+
+    def booking_currency(self, counterparty_id: str) -> str:
+        """Booking currency for a counterparty (default USD)."""
+        cp = self._by_id.get(counterparty_id)
+        return (cp or {}).get("booking_currency", "USD")
+
+    def minor_units(self, currency_code: str) -> int:
+        for c in self.currencies:
+            if c["code"] == currency_code:
+                return c["minor_units"]
+        return 2
+
+    def resolve(self, name_or_id: str) -> Resolution:
+        """Resolve a canonical ID or a business alias to a counterparty.
+
+        Exact ID match wins; otherwise the alias map is consulted. Two or more
+        candidates -> ambiguous (never auto-resolved).
+        """
+        if name_or_id in self._by_id:
+            return Resolution(status="resolved", counterparty_id=name_or_id)
+        key = self._norm(name_or_id)
+        ids = self._alias_map.get(key)
+        if not ids:
+            return Resolution(status="not_found")
+        if len(ids) == 1:
+            return Resolution(status="resolved", counterparty_id=ids[0])
+        return Resolution(status="ambiguous", candidates=sorted(ids))
+
+    # ---- validation ----
+    def validate(self) -> None:
+        """Raise ValueError on any structural or ID-format problem."""
+        n = len(self.counterparties)
+        if not (25 <= n <= 40):
+            raise ValueError(f"counterparty count {n} out of spec band 25-40")
+        for cp in self.counterparties:
+            cid = cp["counterparty_id"]
+            if not COUNTERPARTY_ID_RE.match(cid):
+                raise ValueError(f"bad counterparty_id format: {cid}")
+            le = cp.get("legal_entities", [])
+            if not (2 <= len(le) <= 5):
+                raise ValueError(f"{cid} has {len(le)} legal entities (need 2-5)")
+        for p in self.products:
+            if not PRODUCT_ID_RE.match(p["product_id"]):
+                raise ValueError(f"bad product_id: {p['product_id']}")
+        for s in self.scenarios:
+            if not SCENARIO_ID_RE.match(s["scenario_id"]):
+                raise ValueError(f"bad scenario_id: {s['scenario_id']}")
+        if not (8 <= len(self.scenarios) <= 12):
+            raise ValueError(f"scenario count {len(self.scenarios)} out of band 8-12")
+        quarters = self.calendar.get("quarters", [])
+        if not (4 <= len(quarters) <= 6):
+            raise ValueError(f"quarter count {len(quarters)} out of band 4-6")
+        # Every desk must reference a real business line (Phase 3 desk-level RWA).
+        bl_ids = {bl["business_line_id"] for bl in self.business_lines}
+        for d in self.desks:
+            if d["business_line_id"] not in bl_ids:
+                raise ValueError(f"desk {d['desk_id']} references unknown business line")
+        # There must be at least one deliberately ambiguous alias.
+        if not any(len(ids) >= 2 for ids in self._alias_map.values()):
+            raise ValueError("registry has no ambiguous alias (F2 requires one)")
+
+
+def load_registry(path: Optional[Path] = None) -> Registry:
+    """Load and validate the registry from registry.json."""
+    p = path or REGISTRY_PATH
+    if not p.exists():
+        raise FileNotFoundError(
+            f"registry.json not found at {p}. Run `python -m data.canonical.build` first."
+        )
+    reg = Registry(json.loads(p.read_text()))
+    reg.validate()
+    return reg

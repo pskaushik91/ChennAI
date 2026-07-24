@@ -1,0 +1,311 @@
+"""WS3 (P28) + WS5 API surface (P29): SSE progress streaming, LLM-classifier routing with
+deterministic fallback, per-agent model application, and agent_models validation.
+
+Orchestrator-level tests fake the specialists (no stack needed); the API SSE test drives
+the real nse-stress agent through the gateway and so needs `make dev-up` (skips cleanly).
+All LLMs are deterministic doubles — no live calls.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "interfaces" / "api"))
+
+from agents._runtime import RegistryResolver  # noqa: E402
+from agents.orchestrator import orchestrator as orch  # noqa: E402
+from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality  # noqa: E402
+
+
+class OrchestratorLLM:
+    """A double for the orchestrator's three LLM uses, dispatched by system-prompt marker:
+    the router (triage), the conversational reply, and cross-domain synthesis."""
+
+    def __init__(self, route=None, greeting="Hi! I'm ChennAI — ask me about exposure or limits.",
+                 synthesis="Synthesized grounded answer."):
+        self.route = route or {"kind": "conversational"}
+        self._greeting = greeting
+        self._synthesis = synthesis
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+        self.calls = 0
+
+    def _create(self, messages=None, **kwargs):
+        self.calls += 1
+        system = messages[0]["content"] if messages else ""
+        if "triage" in system:
+            content = json.dumps(self.route)
+        elif "orchestrating assistant" in system:  # _CONVERSATION_SYSTEM
+            content = self._greeting
+        elif "single answer the user sees" in system:  # _SYNTHESIS_SYSTEM
+            content = self._synthesis
+        else:
+            content = "ok"
+        return SimpleNamespace(choices=[SimpleNamespace(
+            message=SimpleNamespace(content=content, tool_calls=None))])
+
+
+class BoomLLM:
+    """Every model call raises — proves safe fallback."""
+
+    def __init__(self):
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    def _create(self, **kwargs):
+        raise RuntimeError("model unavailable")
+
+
+@pytest.fixture()
+def fake_agents(monkeypatch):
+    """Replace specialists with recorders so routing/model threading is testable stack-free."""
+    calls: list[tuple[str, str]] = []
+
+    def fake_load(name):
+        def answer(question, history, llm, model, correlation_id, gateway=None,
+                   resolver=None, memory_context=None, **kw):
+            calls.append((name, model))
+            return AgentResult(agent=name, status=AgentStatus.OK, claims=[], warnings=[],
+                               limitations=[], correlation_id=correlation_id,
+                               narrative=f"{name} ok")
+        return SimpleNamespace(answer=answer)
+
+    monkeypatch.setattr(orch, "load_agent_module", fake_load)
+    return calls
+
+
+def _run(question, llm, *, agent_models=None, progress=None):
+    return orch.run_orchestrator(
+        question=question, history=None, llm=llm, model="default-model",
+        correlation_id="ws3-test", gateway=SimpleNamespace(), resolver=RegistryResolver(),
+        retrieval=None, memory_context=None, agent_models=agent_models, progress=progress,
+    )
+
+
+def test_deterministic_single_domain_skips_router(fake_agents):
+    llm = OrchestratorLLM(route={"kind": "data", "agents": ["jira"]})  # would mis-route if consulted
+    _run("What is Goldman Sachs NSE utilization?", llm)
+    assert llm.calls == 0  # clear single-domain turn never reaches the router (fast path)
+    assert [a for a, _ in fake_agents] == ["nse-stress"]
+
+
+def test_greeting_routes_to_single_conversational_reply(fake_agents):
+    """A greeting is answered once by the orchestrator — NEVER fanned out to specialists."""
+    llm = OrchestratorLLM(route={"kind": "conversational"}, greeting="Hi there! How can I help?")
+    result = _run("Hi", llm)
+    assert fake_agents == []  # no specialist ran
+    assert result.agent == "orchestrator" and result.claims == []
+    assert result.narrative == "Hi there! How can I help?"
+
+
+def test_router_routes_zero_match_data_turn(fake_agents):
+    llm = OrchestratorLLM(route={"kind": "data", "agents": ["capital-rwa"]})
+    _run("How healthy is the bank's balance sheet this quarter?", llm)
+    assert [a for a, _ in fake_agents] == ["capital-rwa"]
+
+
+def test_router_error_on_zero_match_falls_back_to_conversational(fake_agents):
+    result = _run("How healthy is the bank's balance sheet this quarter?", BoomLLM())
+    assert fake_agents == []  # honest single-voice nudge, no specialist invented
+    assert result.agent == "orchestrator" and result.claims == []
+    assert result.narrative  # static fallback greeting/nudge
+
+
+def test_router_invalid_agent_names_fall_back_to_conversational(fake_agents):
+    llm = OrchestratorLLM(route={"kind": "data", "agents": ["made-up-agent"]})
+    result = _run("How healthy is the bank's balance sheet this quarter?", llm)
+    assert fake_agents == [] and result.claims == []
+
+
+def test_progress_events_fire_in_order(fake_agents):
+    stages: list[tuple[str, str | None]] = []
+    llm = OrchestratorLLM(route={"kind": "data", "agents": ["nse-stress", "limmon"]})
+    _run("Show NSE and limit status for Thames Energy", llm,
+         progress=lambda s, a: stages.append((s, a)))
+    assert stages == [
+        ("classifying", None),
+        ("resolving_entities", None),
+        ("agent_running", "nse-stress"),
+        ("agent_running", "limmon"),
+        ("synthesizing", None),
+    ]
+
+
+def test_per_agent_models_applied(fake_agents):
+    llm = OrchestratorLLM(route={"kind": "data", "agents": ["nse-stress", "limmon"]})
+    _run("Show NSE and limit status for Thames Energy", llm,
+         agent_models={"nse-stress": "gpt-5.4-mini"})
+    assert dict(fake_agents) == {"nse-stress": "gpt-5.4-mini", "limmon": "default-model"}
+
+
+def test_f2_clarification_unchanged(fake_agents):
+    result = _run("What is Meridian's NSE utilization?",
+                  OrchestratorLLM(route={"kind": "data", "agents": ["nse-stress"]}))
+    assert result.claims == [] and "Meridian".lower() in (result.narrative or "").lower()
+    assert fake_agents == []  # no specialist ran
+
+
+# ---- Cross-domain synthesis (orchestrator composes ONE grounded narrative) ------------------
+
+def _claim(text, source, tool):
+    return Claim(text=text, value=None, unit=None, source_system=source, tool=tool,
+                 as_of_date="2026-07-01", data_quality=DataQuality.COMPLETE)
+
+
+def _cross_domain_results():
+    return [
+        AgentResult(agent="nse-stress", status=AgentStatus.OK,
+                    claims=[_claim("Golden State Securities (demo) NSE is $2.37B as of 2026-07-01.",
+                                   "madrisk-credit", "credit_risk.get_nse")],
+                    warnings=[], limitations=[], correlation_id="c", narrative="nse section"),
+        AgentResult(agent="limmon", status=AgentStatus.OK,
+                    claims=[_claim("FX Derivatives sub-limit in HARD breach: utilized $0.31B vs limit $0.30B.",
+                                   "lms", "limits.get_status")],
+                    warnings=[], limitations=[], correlation_id="c", narrative="limmon section"),
+    ]
+
+
+def test_synthesize_restates_grounded_figures():
+    narrative = ("For Goldman, NSE is $2.37B as of 2026-07-01, and the FX Derivatives sub-limit "
+                 "is in HARD breach ($0.31B vs $0.30B).")
+    llm = OrchestratorLLM(synthesis=narrative)
+    merged = orch._merge(_cross_domain_results(), "Goldman NSE and limit breaches?",
+                         "c", ["nse-stress", "limmon"], llm, "default-model")
+    assert merged.narrative == narrative
+    # Provenance is code-derived: both specialists' claims are preserved for the API layer.
+    assert {c.source_system for c in merged.claims} == {"madrisk-credit", "lms"}
+    assert "---" not in merged.narrative  # one flowing answer, not stitched sections
+
+
+def test_synthesize_falls_back_to_sections_on_llm_error():
+    merged = orch._merge(_cross_domain_results(), "Goldman NSE and limit breaches?",
+                         "c", ["nse-stress", "limmon"], BoomLLM(), "default-model")
+    # Deterministic sectioned fallback (source-labelled) still produces a grounded, traceable answer.
+    assert merged.narrative and "---" in merged.narrative
+    assert "MadRisk Credit" in merged.narrative and "LimMon" in merged.narrative
+    assert {c.source_system for c in merged.claims} == {"madrisk-credit", "lms"}
+
+
+# ---- API surface: SSE + agent_models validation ----------------------------
+
+def _stack_up() -> bool:
+    try:
+        return (httpx.get("http://127.0.0.1:8101/health", timeout=2.0).status_code == 200
+                and httpx.get("http://127.0.0.1:8300/health", timeout=2.0).status_code == 200)
+    except httpx.HTTPError:
+        return False
+
+
+needs_stack = pytest.mark.skipif(not _stack_up(), reason="stack not running; run `make dev-up`.")
+
+
+def _parse_sse(text: str) -> list[tuple[str, dict]]:
+    events = []
+    for block in text.strip().split("\n\n"):
+        name, data = None, None
+        for line in block.splitlines():
+            if line.startswith("event: "):
+                name = line[len("event: "):]
+            elif line.startswith("data: "):
+                data = json.loads(line[len("data: "):])
+        if name:
+            events.append((name, data))
+    return events
+
+
+def _api_client_with_scripted_llm():
+    from fastapi.testclient import TestClient
+    from api_app.main import app, _STATE
+    from agents._runtime import GatewayToolClient
+
+    def _tc(cid, name, args):
+        return SimpleNamespace(id=cid, type="function",
+                               function=SimpleNamespace(name=name, arguments=json.dumps(args)))
+
+    def _msg(content=None, tool_calls=None):
+        return SimpleNamespace(content=content, tool_calls=tool_calls)
+
+    class ScriptedLLM:
+        def __init__(self, script):
+            self._script = list(script)
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+        def _create(self, **kwargs):
+            if not self._script:
+                return SimpleNamespace(choices=[SimpleNamespace(
+                    message=_msg(content="Grounded narrative."))])
+            return SimpleNamespace(choices=[SimpleNamespace(message=self._script.pop(0))])
+
+    _STATE["resolver"] = RegistryResolver()
+    _STATE["gateway"] = GatewayToolClient()
+    _STATE["config"] = SimpleNamespace(openai_model="scripted")
+    _STATE["model"] = "scripted"
+    _STATE["llm"] = ScriptedLLM([
+        _msg(tool_calls=[_tc("c1", "credit_risk.get_nse",
+                             {"counterparty_id": "GS_001_NYC", "as_of_date": "2026-07-01"})]),
+        _msg(content="I have the data."),
+    ])
+    return TestClient(app)
+
+
+@needs_stack
+def test_sse_stream_ordered_events_then_final():
+    client = _api_client_with_scripted_llm()
+    with client.stream("POST", "/api/v1/chat/stream",
+                       json={"message": "What is our Goldman Sachs NSE utilization?"}) as r:
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("text/event-stream")
+        text = r.read().decode()
+    events = _parse_sse(text)
+    names = [n for n, _ in events]
+    stages = [d["stage"] for _, d in events]
+    assert names[-1] == "final" and stages[-1] == "final"
+    assert stages[:3] == ["classifying", "resolving_entities", "agent_running"]
+    assert events[2][1]["agent"] == "nse-stress"
+    final = events[-1][1]["response"]
+    assert final["provenance"] and final["source_systems"] == ["madrisk-credit"]
+    # No secrets in the stream (redaction is a no-op on clean text).
+    from chennai_platform.security import redact_text
+
+    assert redact_text(text) == text
+    assert "OPENAI_API_KEY" not in text
+
+
+@needs_stack
+def test_disallowed_model_rejected_on_both_endpoints():
+    client = _api_client_with_scripted_llm()
+    bad = {"message": "hello", "agent_models": {"nse-stress": "gpt-o3-max"}}
+    r = client.post("/api/v1/chat", json=bad)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "VALIDATION_ERROR"
+    r = client.post("/api/v1/chat/stream", json=bad)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "VALIDATION_ERROR"
+    r = client.post("/api/v1/chat", json={"message": "hello",
+                                          "agent_models": {"not-an-agent": "gpt-5.4-mini"}})
+    assert r.status_code == 422
+
+
+@needs_stack
+def test_agent_models_reach_orchestrator(monkeypatch):
+    import api_app.main as api_main
+
+    captured: dict = {}
+
+    def fake_orchestrator(**kwargs):
+        captured.update(kwargs)
+        return AgentResult(agent="orchestrator", status=AgentStatus.OK, claims=[], warnings=[],
+                           limitations=[], correlation_id=kwargs["correlation_id"], narrative="ok")
+
+    monkeypatch.setattr(api_main, "run_orchestrator", fake_orchestrator)
+    client = _api_client_with_scripted_llm()
+    r = client.post("/api/v1/chat", json={
+        "message": "What is our Goldman Sachs NSE utilization?",
+        "agent_models": {"nse-stress": "gpt-5.4-mini", "orchestrator": "gpt-5.4-nano"},
+    })
+    assert r.status_code == 200
+    assert captured["agent_models"] == {"nse-stress": "gpt-5.4-mini", "orchestrator": "gpt-5.4-nano"}

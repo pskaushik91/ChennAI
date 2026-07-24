@@ -1,0 +1,138 @@
+"""Failure-mode evaluation F1–F5 (deterministic; no live model).
+
+F1 unavailable service, F2 ambiguous alias, F3 stale data, F4 malformed upstream, F5 conflict.
+Also proves the tool-first guard blocks synthesis without a grounded result (agents rule 1).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "services" / "madrisk-credit"))
+sys.path.insert(0, str(ROOT / "services" / "marina"))
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from chennai_platform.contracts import NseResponse, HvarResponse  # noqa: E402
+from chennai_platform.contracts.faults import FAULT_ENV_FLAG, FAULT_HEADER  # noqa: E402
+from chennai_platform.contracts.agent_result import AgentResult, AgentStatus, Claim  # noqa: E402
+
+import madrisk_app.main as madrisk_main  # noqa: E402
+from madrisk_app import db as madrisk_db  # noqa: E402
+import marina_app.main as marina_main  # noqa: E402
+from marina_app import db as marina_db  # noqa: E402
+
+from agents._runtime import RegistryResolver, ToolFirstGuard  # noqa: E402
+from agents._runtime.gateway import ToolInvocation  # noqa: E402
+from agents.orchestrator.orchestrator import _detect_ambiguous, _detect_conflicts  # noqa: E402
+from agents.load import load_agent_module  # noqa: E402
+
+MANIFEST = ROOT / "data" / "seeds" / "_out" / "manifest.json"
+pytestmark = pytest.mark.skipif(
+    not (madrisk_db.db_ready() and marina_db.db_ready() and MANIFEST.exists()),
+    reason="DBs not seeded; run `make seeds`.",
+)
+
+madrisk = TestClient(madrisk_main.app)
+marina = TestClient(marina_main.app)
+
+
+# ---- F1: unavailable service ----------------------------------------------
+def test_f1_unavailable_via_fault_hook():
+    os.environ[FAULT_ENV_FLAG] = "1"
+    try:
+        r = madrisk.get("/api/v1/nse", params={"counterparty_id": "GS_001_NYC"},
+                        headers={FAULT_HEADER: "unavailable"})
+        assert r.status_code == 503
+        assert r.json()["error"]["code"] == "UPSTREAM_UNAVAILABLE"
+    finally:
+        os.environ.pop(FAULT_ENV_FLAG, None)
+
+
+def test_f1_fault_hook_off_by_default():
+    # Without the env flag, the fault header is ignored (normal 200).
+    os.environ.pop(FAULT_ENV_FLAG, None)
+    r = madrisk.get("/api/v1/nse", params={"counterparty_id": "GS_001_NYC"},
+                    headers={FAULT_HEADER: "unavailable"})
+    assert r.status_code == 200
+
+
+# ---- F2: ambiguous alias --------------------------------------------------
+def test_f2_ambiguous_alias_not_autopicked():
+    amb = _detect_ambiguous("How exposed are we to Meridian?", RegistryResolver(), retrieval=None)
+    assert amb is not None and len(amb[1]) >= 2
+
+
+# ---- F3: stale data -------------------------------------------------------
+def test_f3_hvar_marked_stale():
+    body = marina.get("/api/v1/hvar").json()
+    HvarResponse.model_validate(body)
+    assert body["data_quality"] == "STALE"
+
+
+# ---- F4: malformed upstream -----------------------------------------------
+def test_f4_malformed_body_fails_schema_validation():
+    os.environ[FAULT_ENV_FLAG] = "1"
+    try:
+        r = madrisk.get("/api/v1/nse", params={"counterparty_id": "GS_001_NYC"},
+                        headers={FAULT_HEADER: "malformed"})
+        assert r.status_code == 200  # 200 but schema-invalid
+        with pytest.raises(Exception):
+            NseResponse.model_validate(r.json())  # gateway would surface MALFORMED_UPSTREAM
+    finally:
+        os.environ.pop(FAULT_ENV_FLAG, None)
+
+
+# ---- F5: cross-system conflict --------------------------------------------
+def test_f5_conflict_detected_and_flagged():
+    f5 = json.loads(MANIFEST.read_text())["scenarios"]["F5"]
+    nse = f5["expected"]["madrisk_nse_usd"]
+    util = f5["expected"]["lms_utilized_usd"]
+    name = "Thames Energy PLC (demo)"
+    nse_result = AgentResult(agent="nse-stress", status=AgentStatus.OK, correlation_id="c",
+                             claims=[Claim(text=f"{name} NSE is $0.23B as of 2026-07-01.", value=nse,
+                                           unit="USD", source_system="madrisk-credit",
+                                           tool="credit_risk.get_nse", as_of_date="2026-07-01",
+                                           data_quality="COMPLETE")])
+    limmon_result = AgentResult(agent="limmon", status=AgentStatus.OK, correlation_id="c",
+                             claims=[Claim(text=f"{name} — Entity limit [ENTITY] — limit $0.50B, "
+                                                f"utilized ${util/1e9:.2f}B (X%).", value=100.0,
+                                           unit="%", source_system="lms", tool="limits.get_status",
+                                           as_of_date="2026-07-01", data_quality="COMPLETE")])
+    conflicts = _detect_conflicts([nse_result, limmon_result])
+    assert conflicts and "conflict" in conflicts[0].lower()
+
+
+# ---- tool-first guard (agents rule 1) -------------------------------------
+def test_guard_blocks_synthesis_without_tool_result():
+    """An LLM that tries to answer without calling any data tool yields FAILED, no claims."""
+    from types import SimpleNamespace
+
+    class NoToolLLM:
+        def __init__(self):
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+        def _create(self, **kwargs):
+            # Never emits a tool call — just tries to answer directly.
+            msg = SimpleNamespace(content="Goldman utilization is 87%.", tool_calls=None)
+            return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
+
+    class DeadGateway:
+        def list_tools(self, agent=None):
+            return []
+
+        def invoke(self, *a, **k):
+            return ToolInvocation(tool="x", ok=False, error_code="UPSTREAM_UNAVAILABLE")
+
+    mod = load_agent_module("nse-stress")
+    result = mod.answer(question="What is Goldman utilization?", history=None, llm=NoToolLLM(),
+                        model="none", correlation_id="c", gateway=DeadGateway(),
+                        resolver=RegistryResolver(), guard=ToolFirstGuard())
+    # No tool result recorded -> no grounded claims (conversational OK, never a fabricated figure).
+    assert result.claims == []

@@ -1,0 +1,2293 @@
+{
+  "source_system": "marina",
+  "anchor_as_of_date": "2026-07-01",
+  "base_currency": "USD",
+  "quote_currencies": [
+    "EUR",
+    "GBP",
+    "JPY",
+    "SGD"
+  ],
+  "rates": [
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 0.79246,
+      "as_of_date": "2025-03-31"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.367472,
+      "as_of_date": "2025-03-31"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006592,
+      "as_of_date": "2025-03-31"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.707099,
+      "as_of_date": "2025-03-31"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 0.823106,
+      "as_of_date": "2025-06-30"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.344144,
+      "as_of_date": "2025-06-30"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006569,
+      "as_of_date": "2025-06-30"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.711899,
+      "as_of_date": "2025-06-30"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 0.908532,
+      "as_of_date": "2025-09-30"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.347669,
+      "as_of_date": "2025-09-30"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006562,
+      "as_of_date": "2025-09-30"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.717981,
+      "as_of_date": "2025-09-30"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 0.967285,
+      "as_of_date": "2025-12-31"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.306461,
+      "as_of_date": "2025-12-31"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006593,
+      "as_of_date": "2025-12-31"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.725912,
+      "as_of_date": "2025-12-31"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.01068,
+      "as_of_date": "2026-03-31"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.279106,
+      "as_of_date": "2026-03-31"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006649,
+      "as_of_date": "2026-03-31"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.733362,
+      "as_of_date": "2026-03-31"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.009946,
+      "as_of_date": "2026-04-03"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.281417,
+      "as_of_date": "2026-04-03"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006664,
+      "as_of_date": "2026-04-03"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.736027,
+      "as_of_date": "2026-04-03"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.010062,
+      "as_of_date": "2026-04-04"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.282347,
+      "as_of_date": "2026-04-04"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.00667,
+      "as_of_date": "2026-04-04"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.736939,
+      "as_of_date": "2026-04-04"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.010373,
+      "as_of_date": "2026-04-05"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.283341,
+      "as_of_date": "2026-04-05"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006675,
+      "as_of_date": "2026-04-05"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.737834,
+      "as_of_date": "2026-04-05"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.010883,
+      "as_of_date": "2026-04-06"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.284388,
+      "as_of_date": "2026-04-06"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.00668,
+      "as_of_date": "2026-04-06"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.738696,
+      "as_of_date": "2026-04-06"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.011593,
+      "as_of_date": "2026-04-07"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.28548,
+      "as_of_date": "2026-04-07"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006686,
+      "as_of_date": "2026-04-07"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.739509,
+      "as_of_date": "2026-04-07"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.012503,
+      "as_of_date": "2026-04-08"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.286604,
+      "as_of_date": "2026-04-08"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006691,
+      "as_of_date": "2026-04-08"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.740256,
+      "as_of_date": "2026-04-08"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.01361,
+      "as_of_date": "2026-04-09"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.287749,
+      "as_of_date": "2026-04-09"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006696,
+      "as_of_date": "2026-04-09"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.740925,
+      "as_of_date": "2026-04-09"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.014909,
+      "as_of_date": "2026-04-10"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.288905,
+      "as_of_date": "2026-04-10"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006702,
+      "as_of_date": "2026-04-10"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.741503,
+      "as_of_date": "2026-04-10"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.016393,
+      "as_of_date": "2026-04-11"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.290059,
+      "as_of_date": "2026-04-11"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006707,
+      "as_of_date": "2026-04-11"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.741979,
+      "as_of_date": "2026-04-11"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.01805,
+      "as_of_date": "2026-04-12"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.2912,
+      "as_of_date": "2026-04-12"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006711,
+      "as_of_date": "2026-04-12"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.742345,
+      "as_of_date": "2026-04-12"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.01987,
+      "as_of_date": "2026-04-13"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.292318,
+      "as_of_date": "2026-04-13"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006716,
+      "as_of_date": "2026-04-13"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.742596,
+      "as_of_date": "2026-04-13"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.021837,
+      "as_of_date": "2026-04-14"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.2934,
+      "as_of_date": "2026-04-14"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006721,
+      "as_of_date": "2026-04-14"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.742727,
+      "as_of_date": "2026-04-14"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.023936,
+      "as_of_date": "2026-04-15"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.294436,
+      "as_of_date": "2026-04-15"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006725,
+      "as_of_date": "2026-04-15"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.742737,
+      "as_of_date": "2026-04-15"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.026149,
+      "as_of_date": "2026-04-16"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.295416,
+      "as_of_date": "2026-04-16"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006729,
+      "as_of_date": "2026-04-16"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.742627,
+      "as_of_date": "2026-04-16"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.028458,
+      "as_of_date": "2026-04-17"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.296329,
+      "as_of_date": "2026-04-17"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006732,
+      "as_of_date": "2026-04-17"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.742402,
+      "as_of_date": "2026-04-17"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.030842,
+      "as_of_date": "2026-04-18"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.297167,
+      "as_of_date": "2026-04-18"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006736,
+      "as_of_date": "2026-04-18"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.742065,
+      "as_of_date": "2026-04-18"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.03328,
+      "as_of_date": "2026-04-19"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.29792,
+      "as_of_date": "2026-04-19"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006739,
+      "as_of_date": "2026-04-19"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.741627,
+      "as_of_date": "2026-04-19"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.03575,
+      "as_of_date": "2026-04-20"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.29858,
+      "as_of_date": "2026-04-20"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006741,
+      "as_of_date": "2026-04-20"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.741097,
+      "as_of_date": "2026-04-20"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.03823,
+      "as_of_date": "2026-04-21"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.29914,
+      "as_of_date": "2026-04-21"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006744,
+      "as_of_date": "2026-04-21"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.740488,
+      "as_of_date": "2026-04-21"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.040698,
+      "as_of_date": "2026-04-22"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.299593,
+      "as_of_date": "2026-04-22"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006745,
+      "as_of_date": "2026-04-22"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.739813,
+      "as_of_date": "2026-04-22"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.043131,
+      "as_of_date": "2026-04-23"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.299935,
+      "as_of_date": "2026-04-23"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006747,
+      "as_of_date": "2026-04-23"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.739087,
+      "as_of_date": "2026-04-23"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.045509,
+      "as_of_date": "2026-04-24"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.300159,
+      "as_of_date": "2026-04-24"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006748,
+      "as_of_date": "2026-04-24"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.738326,
+      "as_of_date": "2026-04-24"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.047809,
+      "as_of_date": "2026-04-25"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.300262,
+      "as_of_date": "2026-04-25"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006749,
+      "as_of_date": "2026-04-25"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.737548,
+      "as_of_date": "2026-04-25"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.050012,
+      "as_of_date": "2026-04-26"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.300242,
+      "as_of_date": "2026-04-26"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006749,
+      "as_of_date": "2026-04-26"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.73677,
+      "as_of_date": "2026-04-26"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.052099,
+      "as_of_date": "2026-04-27"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.300097,
+      "as_of_date": "2026-04-27"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006749,
+      "as_of_date": "2026-04-27"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.736008,
+      "as_of_date": "2026-04-27"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.054053,
+      "as_of_date": "2026-04-28"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.299826,
+      "as_of_date": "2026-04-28"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006749,
+      "as_of_date": "2026-04-28"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.73528,
+      "as_of_date": "2026-04-28"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.055857,
+      "as_of_date": "2026-04-29"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.29943,
+      "as_of_date": "2026-04-29"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006748,
+      "as_of_date": "2026-04-29"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.734601,
+      "as_of_date": "2026-04-29"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.057498,
+      "as_of_date": "2026-04-30"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.298909,
+      "as_of_date": "2026-04-30"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006747,
+      "as_of_date": "2026-04-30"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.733988,
+      "as_of_date": "2026-04-30"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.058964,
+      "as_of_date": "2026-05-01"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.298267,
+      "as_of_date": "2026-05-01"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006745,
+      "as_of_date": "2026-05-01"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.733454,
+      "as_of_date": "2026-05-01"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.060244,
+      "as_of_date": "2026-05-02"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.297507,
+      "as_of_date": "2026-05-02"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006743,
+      "as_of_date": "2026-05-02"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.73301,
+      "as_of_date": "2026-05-02"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.061333,
+      "as_of_date": "2026-05-03"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.296632,
+      "as_of_date": "2026-05-03"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006741,
+      "as_of_date": "2026-05-03"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.732669,
+      "as_of_date": "2026-05-03"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.062224,
+      "as_of_date": "2026-05-04"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.295649,
+      "as_of_date": "2026-05-04"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006738,
+      "as_of_date": "2026-05-04"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.732437,
+      "as_of_date": "2026-05-04"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.062914,
+      "as_of_date": "2026-05-05"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.294564,
+      "as_of_date": "2026-05-05"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006735,
+      "as_of_date": "2026-05-05"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.732321,
+      "as_of_date": "2026-05-05"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.063404,
+      "as_of_date": "2026-05-06"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.293383,
+      "as_of_date": "2026-05-06"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006732,
+      "as_of_date": "2026-05-06"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.732324,
+      "as_of_date": "2026-05-06"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.063696,
+      "as_of_date": "2026-05-07"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.292115,
+      "as_of_date": "2026-05-07"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006729,
+      "as_of_date": "2026-05-07"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.732449,
+      "as_of_date": "2026-05-07"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.063794,
+      "as_of_date": "2026-05-08"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.290769,
+      "as_of_date": "2026-05-08"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006725,
+      "as_of_date": "2026-05-08"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.732693,
+      "as_of_date": "2026-05-08"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.063706,
+      "as_of_date": "2026-05-09"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.289352,
+      "as_of_date": "2026-05-09"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006721,
+      "as_of_date": "2026-05-09"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.733054,
+      "as_of_date": "2026-05-09"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.06344,
+      "as_of_date": "2026-05-10"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.287876,
+      "as_of_date": "2026-05-10"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006717,
+      "as_of_date": "2026-05-10"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.733524,
+      "as_of_date": "2026-05-10"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.063009,
+      "as_of_date": "2026-05-11"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.286351,
+      "as_of_date": "2026-05-11"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006712,
+      "as_of_date": "2026-05-11"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.734097,
+      "as_of_date": "2026-05-11"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.062426,
+      "as_of_date": "2026-05-12"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.284786,
+      "as_of_date": "2026-05-12"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006708,
+      "as_of_date": "2026-05-12"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.734761,
+      "as_of_date": "2026-05-12"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.061707,
+      "as_of_date": "2026-05-13"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.283194,
+      "as_of_date": "2026-05-13"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006703,
+      "as_of_date": "2026-05-13"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.735505,
+      "as_of_date": "2026-05-13"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.060869,
+      "as_of_date": "2026-05-14"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.281586,
+      "as_of_date": "2026-05-14"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006698,
+      "as_of_date": "2026-05-14"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.736314,
+      "as_of_date": "2026-05-14"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.05993,
+      "as_of_date": "2026-05-15"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.279972,
+      "as_of_date": "2026-05-15"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006693,
+      "as_of_date": "2026-05-15"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.737174,
+      "as_of_date": "2026-05-15"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.05891,
+      "as_of_date": "2026-05-16"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.278365,
+      "as_of_date": "2026-05-16"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006688,
+      "as_of_date": "2026-05-16"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.738068,
+      "as_of_date": "2026-05-16"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.05783,
+      "as_of_date": "2026-05-17"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.276776,
+      "as_of_date": "2026-05-17"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006684,
+      "as_of_date": "2026-05-17"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.73898,
+      "as_of_date": "2026-05-17"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.056712,
+      "as_of_date": "2026-05-18"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.275215,
+      "as_of_date": "2026-05-18"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006679,
+      "as_of_date": "2026-05-18"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.739892,
+      "as_of_date": "2026-05-18"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.055578,
+      "as_of_date": "2026-05-19"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.273695,
+      "as_of_date": "2026-05-19"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006674,
+      "as_of_date": "2026-05-19"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.740787,
+      "as_of_date": "2026-05-19"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.05445,
+      "as_of_date": "2026-05-20"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.272225,
+      "as_of_date": "2026-05-20"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006669,
+      "as_of_date": "2026-05-20"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.741648,
+      "as_of_date": "2026-05-20"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.05335,
+      "as_of_date": "2026-05-21"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.270816,
+      "as_of_date": "2026-05-21"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006665,
+      "as_of_date": "2026-05-21"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.74246,
+      "as_of_date": "2026-05-21"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.052301,
+      "as_of_date": "2026-05-22"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.269478,
+      "as_of_date": "2026-05-22"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.00666,
+      "as_of_date": "2026-05-22"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.743206,
+      "as_of_date": "2026-05-22"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.051323,
+      "as_of_date": "2026-05-23"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.26822,
+      "as_of_date": "2026-05-23"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006656,
+      "as_of_date": "2026-05-23"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.743873,
+      "as_of_date": "2026-05-23"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.050436,
+      "as_of_date": "2026-05-24"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.26705,
+      "as_of_date": "2026-05-24"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006652,
+      "as_of_date": "2026-05-24"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.744449,
+      "as_of_date": "2026-05-24"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.049661,
+      "as_of_date": "2026-05-25"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.265976,
+      "as_of_date": "2026-05-25"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006648,
+      "as_of_date": "2026-05-25"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.744924,
+      "as_of_date": "2026-05-25"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.049015,
+      "as_of_date": "2026-05-26"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.265005,
+      "as_of_date": "2026-05-26"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006644,
+      "as_of_date": "2026-05-26"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.745288,
+      "as_of_date": "2026-05-26"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.048513,
+      "as_of_date": "2026-05-27"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.264143,
+      "as_of_date": "2026-05-27"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006641,
+      "as_of_date": "2026-05-27"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.745537,
+      "as_of_date": "2026-05-27"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.048172,
+      "as_of_date": "2026-05-28"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.263396,
+      "as_of_date": "2026-05-28"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006638,
+      "as_of_date": "2026-05-28"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.745665,
+      "as_of_date": "2026-05-28"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.048002,
+      "as_of_date": "2026-05-29"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.262768,
+      "as_of_date": "2026-05-29"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006635,
+      "as_of_date": "2026-05-29"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.745673,
+      "as_of_date": "2026-05-29"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.048015,
+      "as_of_date": "2026-05-30"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.262261,
+      "as_of_date": "2026-05-30"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006633,
+      "as_of_date": "2026-05-30"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.745562,
+      "as_of_date": "2026-05-30"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.048219,
+      "as_of_date": "2026-05-31"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.261879,
+      "as_of_date": "2026-05-31"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006631,
+      "as_of_date": "2026-05-31"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.745334,
+      "as_of_date": "2026-05-31"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.048619,
+      "as_of_date": "2026-06-01"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.261623,
+      "as_of_date": "2026-06-01"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006629,
+      "as_of_date": "2026-06-01"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.744996,
+      "as_of_date": "2026-06-01"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.049219,
+      "as_of_date": "2026-06-02"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.261492,
+      "as_of_date": "2026-06-02"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006628,
+      "as_of_date": "2026-06-02"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.744556,
+      "as_of_date": "2026-06-02"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.050019,
+      "as_of_date": "2026-06-03"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.261487,
+      "as_of_date": "2026-06-03"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006627,
+      "as_of_date": "2026-06-03"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.744024,
+      "as_of_date": "2026-06-03"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.051019,
+      "as_of_date": "2026-06-04"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.261604,
+      "as_of_date": "2026-06-04"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006626,
+      "as_of_date": "2026-06-04"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.743414,
+      "as_of_date": "2026-06-04"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.052214,
+      "as_of_date": "2026-06-05"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.261842,
+      "as_of_date": "2026-06-05"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006626,
+      "as_of_date": "2026-06-05"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.742737,
+      "as_of_date": "2026-06-05"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.053597,
+      "as_of_date": "2026-06-06"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.262196,
+      "as_of_date": "2026-06-06"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006626,
+      "as_of_date": "2026-06-06"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.742011,
+      "as_of_date": "2026-06-06"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.05516,
+      "as_of_date": "2026-06-07"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.262662,
+      "as_of_date": "2026-06-07"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006627,
+      "as_of_date": "2026-06-07"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.74125,
+      "as_of_date": "2026-06-07"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.056892,
+      "as_of_date": "2026-06-08"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.263234,
+      "as_of_date": "2026-06-08"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006628,
+      "as_of_date": "2026-06-08"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.740472,
+      "as_of_date": "2026-06-08"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.05878,
+      "as_of_date": "2026-06-09"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.263905,
+      "as_of_date": "2026-06-09"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006629,
+      "as_of_date": "2026-06-09"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.739693,
+      "as_of_date": "2026-06-09"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.060809,
+      "as_of_date": "2026-06-10"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.264669,
+      "as_of_date": "2026-06-10"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006631,
+      "as_of_date": "2026-06-10"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.738932,
+      "as_of_date": "2026-06-10"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.062962,
+      "as_of_date": "2026-06-11"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.265515,
+      "as_of_date": "2026-06-11"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006633,
+      "as_of_date": "2026-06-11"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.738204,
+      "as_of_date": "2026-06-11"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.065221,
+      "as_of_date": "2026-06-12"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.266437,
+      "as_of_date": "2026-06-12"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006636,
+      "as_of_date": "2026-06-12"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.737527,
+      "as_of_date": "2026-06-12"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.067566,
+      "as_of_date": "2026-06-13"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.267424,
+      "as_of_date": "2026-06-13"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006639,
+      "as_of_date": "2026-06-13"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.736915,
+      "as_of_date": "2026-06-13"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.069977,
+      "as_of_date": "2026-06-14"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.268466,
+      "as_of_date": "2026-06-14"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006642,
+      "as_of_date": "2026-06-14"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.736382,
+      "as_of_date": "2026-06-14"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.072432,
+      "as_of_date": "2026-06-15"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.269553,
+      "as_of_date": "2026-06-15"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006646,
+      "as_of_date": "2026-06-15"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.735941,
+      "as_of_date": "2026-06-15"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.074909,
+      "as_of_date": "2026-06-16"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.270673,
+      "as_of_date": "2026-06-16"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006649,
+      "as_of_date": "2026-06-16"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.735601,
+      "as_of_date": "2026-06-16"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.077387,
+      "as_of_date": "2026-06-17"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.271817,
+      "as_of_date": "2026-06-17"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006653,
+      "as_of_date": "2026-06-17"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.735371,
+      "as_of_date": "2026-06-17"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.079842,
+      "as_of_date": "2026-06-18"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.272972,
+      "as_of_date": "2026-06-18"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006658,
+      "as_of_date": "2026-06-18"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.735257,
+      "as_of_date": "2026-06-18"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.082253,
+      "as_of_date": "2026-06-19"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.274127,
+      "as_of_date": "2026-06-19"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006662,
+      "as_of_date": "2026-06-19"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.735263,
+      "as_of_date": "2026-06-19"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.084598,
+      "as_of_date": "2026-06-20"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.27527,
+      "as_of_date": "2026-06-20"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006667,
+      "as_of_date": "2026-06-20"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.735389,
+      "as_of_date": "2026-06-20"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.086857,
+      "as_of_date": "2026-06-21"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.276391,
+      "as_of_date": "2026-06-21"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006672,
+      "as_of_date": "2026-06-21"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.735636,
+      "as_of_date": "2026-06-21"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.08901,
+      "as_of_date": "2026-06-22"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.277478,
+      "as_of_date": "2026-06-22"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006677,
+      "as_of_date": "2026-06-22"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.735998,
+      "as_of_date": "2026-06-22"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.091039,
+      "as_of_date": "2026-06-23"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.27852,
+      "as_of_date": "2026-06-23"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006683,
+      "as_of_date": "2026-06-23"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.736471,
+      "as_of_date": "2026-06-23"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.092927,
+      "as_of_date": "2026-06-24"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.279507,
+      "as_of_date": "2026-06-24"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006688,
+      "as_of_date": "2026-06-24"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.737045,
+      "as_of_date": "2026-06-24"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.094659,
+      "as_of_date": "2026-06-25"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.280428,
+      "as_of_date": "2026-06-25"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006693,
+      "as_of_date": "2026-06-25"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.737711,
+      "as_of_date": "2026-06-25"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.096222,
+      "as_of_date": "2026-06-26"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.281275,
+      "as_of_date": "2026-06-26"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006699,
+      "as_of_date": "2026-06-26"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.738456,
+      "as_of_date": "2026-06-26"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.097605,
+      "as_of_date": "2026-06-27"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.282038,
+      "as_of_date": "2026-06-27"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006704,
+      "as_of_date": "2026-06-27"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.739266,
+      "as_of_date": "2026-06-27"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.0988,
+      "as_of_date": "2026-06-28"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.282709,
+      "as_of_date": "2026-06-28"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006709,
+      "as_of_date": "2026-06-28"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.740127,
+      "as_of_date": "2026-06-28"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.0998,
+      "as_of_date": "2026-06-29"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.283281,
+      "as_of_date": "2026-06-29"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006715,
+      "as_of_date": "2026-06-29"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.741021,
+      "as_of_date": "2026-06-29"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.1006,
+      "as_of_date": "2026-06-30"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.283747,
+      "as_of_date": "2026-06-30"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.00672,
+      "as_of_date": "2026-06-30"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.741933,
+      "as_of_date": "2026-06-30"
+    },
+    {
+      "quote_currency": "EUR",
+      "base_currency": "USD",
+      "rate": 1.1012,
+      "as_of_date": "2026-07-01"
+    },
+    {
+      "quote_currency": "GBP",
+      "base_currency": "USD",
+      "rate": 1.284102,
+      "as_of_date": "2026-07-01"
+    },
+    {
+      "quote_currency": "JPY",
+      "base_currency": "USD",
+      "rate": 0.006725,
+      "as_of_date": "2026-07-01"
+    },
+    {
+      "quote_currency": "SGD",
+      "base_currency": "USD",
+      "rate": 0.742845,
+      "as_of_date": "2026-07-01"
+    }
+  ]
+}

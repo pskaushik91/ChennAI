@@ -1,0 +1,509 @@
+{
+  "generated_at": "2026-07-01T00:00:00+00:00",
+  "seed": 20260701,
+  "anchor_as_of_date": "2026-07-01",
+  "scenarios": {
+    "S1": {
+      "scenario_id": "S1",
+      "description": "NSE warning-band utilization for a counterparty at the anchor date.",
+      "counterparty_id": "GS_001_NYC",
+      "as_of_date": "2026-07-01",
+      "prior_as_of_date": "2026-06-30",
+      "expected": {
+        "display_name": "Golden State Securities (demo)",
+        "nse_usd": 2373000000.0,
+        "limit_usd": 2728000000.0,
+        "utilization_pct": 86.9868,
+        "collateral_usd": 416000000.0,
+        "flag": "WARNING",
+        "prior_utilization_pct": 82.0015
+      },
+      "invariants": [
+        "utilization_pct == round(nse_usd/limit_usd*100, 4)",
+        "85 < utilization_pct <= 100",
+        "prior_utilization_pct != utilization_pct"
+      ]
+    },
+    "S2": {
+      "scenario_id": "S2",
+      "description": "Product sub-limit in HARD breach while the entity-level limit is unbreached; \u22651 soft breach.",
+      "counterparty_id": "DB_002_FRA",
+      "as_of_date": "2026-07-01",
+      "expected": {
+        "hard_breach": {
+          "limit_id": "LMS-DB_002_FRA-DB_002_FRA-LE1-PRD-FXD",
+          "product_id": "PRD-FXD",
+          "limit_usd": 884000000.0,
+          "utilized_usd": 911000000.0,
+          "breach_status": "BREACH",
+          "limit_type": "HARD",
+          "over_limit_usd": 27000000.0
+        },
+        "entity_unbreached": {
+          "limit_id": "LMS-DB_002_FRA-ENT",
+          "breach_status": "NONE"
+        },
+        "soft_breach": {
+          "counterparty_id": "JPM_004_NYC",
+          "limit_id": "LMS-JPM_004_NYC-JPM_004_NYC-LE1-PRD-BND",
+          "limit_type": "SOFT",
+          "breach_status": "BREACH"
+        }
+      },
+      "invariants": [
+        "hard breach: utilized_usd > limit_usd and limit_type == HARD",
+        "entity_unbreached: breach_status in {NONE, WARNING}",
+        "soft breach present with limit_type == SOFT"
+      ]
+    },
+    "S3": {
+      "scenario_id": "S3",
+      "description": "Stressed results reconcile to madrisk base exposure (historical + rate shock).",
+      "counterparty_id": "GS_001_NYC",
+      "as_of_date": "2026-07-01",
+      "expected": {
+        "historical": {
+          "scenario_id": "SCN-2008-REPLAY",
+          "vintage": "2026-Q2",
+          "base_nse_usd": 2373000000.0,
+          "stressed_nse_usd": 3512000000.0,
+          "uplift_pct": 47.9983,
+          "pnl_usd": -1139000000.0
+        },
+        "rate_shock": {
+          "scenario_id": "SCN-RATE-300BP",
+          "vintage": "2026-Q2",
+          "base_nse_usd": 2373000000.0,
+          "stressed_nse_usd": 3204000000.0,
+          "uplift_pct": 35.019,
+          "pnl_usd": -831000000.0
+        }
+      },
+      "invariants": [
+        "base_nse_usd == madrisk anchor NSE for the counterparty",
+        "stressed_nse_usd > base_nse_usd for a positive-shock scenario",
+        "uplift_pct == round((stressed-base)/base*100, 4)"
+      ]
+    },
+    "S4": {
+      "scenario_id": "S4",
+      "description": "RWA by category + QoQ movement (drivers sum to delta) + capital ratios.",
+      "from_period": "2026-Q1",
+      "to_period": "2026-Q2",
+      "expected": {
+        "total_rwa_usd": 285400000000.0,
+        "category_sum_usd": 285400000000.0,
+        "movement": {
+          "opening_rwa_usd": 281100000000.0,
+          "closing_rwa_usd": 285400000000.0,
+          "delta_usd": 4300000000.0,
+          "driver_sum_usd": 4300000000.0
+        },
+        "cet1_ratio_pct": 13.2,
+        "regulatory_min_cet1_pct": 10.5
+      },
+      "invariants": [
+        "category_sum_usd == total_rwa_usd",
+        "movement.driver_sum_usd == movement.delta_usd",
+        "movement.closing - movement.opening == movement.delta_usd"
+      ]
+    },
+    "S5": {
+      "scenario_id": "S5",
+      "description": "NSE definition + full lineage chain + correct entity mapping (Goldman\u2192GS_001_NYC).",
+      "as_of_date": "2026-07-01",
+      "expected": {
+        "attribute_id": "ATTR-NSE",
+        "definition_contains": "Net Stress Exposure",
+        "lineage_nodes": [
+          "MadRisk Credit",
+          "Netting Engine",
+          "Risk Engine",
+          "SLAM Feed"
+        ],
+        "goldman_maps_to": "GS_001_NYC"
+      },
+      "invariants": [
+        "NSE lineage chain has 4 upstream edges ending at SLAM Feed",
+        "resolve('Goldman') == GS_001_NYC"
+      ]
+    },
+    "S6": {
+      "scenario_id": "S6",
+      "description": "Epic rollup + blocker with reason + release with categorized linked issues.",
+      "as_of_date": "2026-07-01",
+      "expected": {
+        "epic_key": "CHEN-100",
+        "epic_children_total": 33,
+        "epic_done": 30,
+        "blocker_key": "CHEN-741",
+        "blocker_reason": "Awaiting MRM sign-off on the model-risk review.",
+        "known_issue_key": "CHEN-245",
+        "release_id": "REL-2026.05",
+        "release_issue_count": 44
+      },
+      "invariants": [
+        "epic rollup counts sum to epic_children_total",
+        "blocker CHEN-741 has a non-empty blocker_reason",
+        "release REL-2026.05 links \u22651 categorized issue"
+      ]
+    },
+    "S9": {
+      "scenario_id": "S9",
+      "description": "Cross-domain: latest release contents + open blockers (Release Notes + JIRA).",
+      "as_of_date": "2026-07-01",
+      "expected": {
+        "release_id": "REL-2026.05",
+        "open_blocker_keys": [
+          "CHEN-741"
+        ]
+      },
+      "invariants": [
+        "\u22651 open blocker present with a reason"
+      ]
+    },
+    "F2": {
+      "scenario_id": "F2",
+      "description": "Ambiguous alias 'Meridian' resolves to \u22652 candidates; never auto-picked.",
+      "expected": {
+        "alias": "Meridian",
+        "candidates": [
+          "MGM_011_LON",
+          "MRF_012_SGP"
+        ]
+      },
+      "invariants": [
+        "len(candidates) >= 2"
+      ]
+    },
+    "F3": {
+      "scenario_id": "F3",
+      "description": "At least one attribute carries data_quality=STALE.",
+      "expected": {
+        "attribute_id": "ATTR-HVAR",
+        "data_quality": "STALE"
+      },
+      "invariants": [
+        "ATTR-HVAR.data_quality == STALE"
+      ]
+    },
+    "F5": {
+      "scenario_id": "F5",
+      "description": "Deliberate cross-system conflict: same counterparty 'current exposure' differs (madrisk vs LimMon).",
+      "counterparty_id": "COR_018_LON",
+      "as_of_date": "2026-07-01",
+      "intentional_conflict": true,
+      "expected": {
+        "madrisk_nse_usd": 228000000.0,
+        "lms_utilized_usd": 262000000.0
+      },
+      "invariants": [
+        "madrisk_nse_usd != lms_utilized_usd (intentional)"
+      ]
+    },
+    "S10": {
+      "scenario_id": "S10",
+      "description": "PFE/mark-to-market metrics + intraday snapshots reconciling to the daily close.",
+      "counterparty_id": "GS_001_NYC",
+      "as_of_date": "2026-07-01",
+      "expected": {
+        "nse_usd": 2373000000.0,
+        "pfe_usd": 2978000000.0,
+        "mtm_usd": 1986000000.0,
+        "intraday_snapshots": 4,
+        "final_snapshot_nse_usd": 2373000000.0
+      },
+      "invariants": [
+        "pfe_usd >= nse_usd",
+        "mtm_usd <= nse_usd",
+        "final intraday snapshot nse == daily close nse",
+        "snapshots are chronologically ordered"
+      ]
+    },
+    "S11": {
+      "scenario_id": "S11",
+      "description": "Parameterized shock computation: stressed = f(base, shock_pct); authoring metadata exposed.",
+      "counterparty_id": "GS_001_NYC",
+      "as_of_date": "2026-07-01",
+      "expected": {
+        "scenario_id": "SCN-RATE-300BP",
+        "shock_pct": 35.0,
+        "author": "Stress Methodology Team (demo)",
+        "base_nse_usd": 2373000000.0,
+        "stressed_nse_usd": 3204000000.0
+      },
+      "invariants": [
+        "stressed_nse_usd == round_millions(base_nse_usd * (1 + shock_pct/100))",
+        "every scenario exposes parameters (shock_type, shock_pct, author, authored_at)"
+      ]
+    },
+    "S12": {
+      "scenario_id": "S12",
+      "description": "Temporary + pending-approval limit states and a linked limit-change audit history.",
+      "counterparty_id": "DB_002_FRA",
+      "as_of_date": "2026-07-01",
+      "expected": {
+        "temporary": {
+          "limit_id": "LMS-DB_002_FRA-DB_002_FRA-LE1-PRD-FXD-TEMP",
+          "status": "TEMPORARY",
+          "limit_usd": 1105000000.0,
+          "breach_status": "NONE",
+          "base_limit_id": "LMS-DB_002_FRA-DB_002_FRA-LE1-PRD-FXD",
+          "base_breach_status": "BREACH"
+        },
+        "pending": {
+          "limit_id": "LMS-CITI_009_NYC-ENT-PEND",
+          "counterparty_id": "CITI_009_NYC",
+          "status": "PENDING_APPROVAL",
+          "limit_usd": 3266000000.0
+        },
+        "audit": {
+          "limit_id": "LMS-GS_001_NYC-ENT",
+          "changes": 2,
+          "final_value": 2728000000.0,
+          "current_limit_usd": 2728000000.0
+        }
+      },
+      "invariants": [
+        "temporary uplift classified against its own amount (breach clears); base row keeps BREACH",
+        "audit chain links: change[i].new_value == change[i+1].prior_value",
+        "audit chain terminates at the currently stored limit_usd"
+      ]
+    },
+    "S13": {
+      "scenario_id": "S13",
+      "description": "Desk-level RWA reconciles up the hierarchy (desk \u2192 business line \u2192 total).",
+      "to_period": "2026-Q2",
+      "expected": {
+        "period": "2026-Q2",
+        "total_rwa_usd": 285400000000.0,
+        "desk_rows": 14,
+        "bl_corp_desk_sum_usd": 68496000000.0,
+        "all_desk_sum_usd": 285400000000.0
+      },
+      "invariants": [
+        "sum(desk rwa within a business line) == business-line rwa",
+        "sum(all desk rwa in a period) == total_rwa_usd"
+      ]
+    },
+    "S14": {
+      "scenario_id": "S14",
+      "description": "Confluence-style documents + comments; all linked issue keys resolve.",
+      "as_of_date": "2026-07-01",
+      "expected": {
+        "document_count": 4,
+        "comment_count": 6,
+        "release_doc_id": "DOC-001",
+        "release_doc_linked_keys": [
+          "CHEN-712",
+          "CHEN-698",
+          "CHEN-664"
+        ],
+        "blocker_comment_ids": [
+          "CMT-001",
+          "CMT-002"
+        ]
+      },
+      "invariants": [
+        "every document linked_issue_key resolves to a real ticket",
+        "every ISSUE comment parent_id resolves to a real ticket",
+        "every DOCUMENT comment parent_id resolves to a real doc_id"
+      ]
+    },
+    "V1": {
+      "scenario_id": "V1",
+      "description": "Deliberate metadata anomalies for Atlatica AI Variance detection.",
+      "expected": {
+        "anomalies": [
+          {
+            "attribute_id": "ATTR-HVAR",
+            "kind": "STALE"
+          },
+          {
+            "attribute_id": "ATTR-MTM",
+            "kind": "LOW_COMPLETENESS",
+            "completeness_pct": 61.5
+          },
+          {
+            "attribute_id": "ATTR-DESK-RWA",
+            "kind": "MISSING_OWNER"
+          },
+          {
+            "attribute_id": "ATTR-XVA",
+            "kind": "ORPHAN_LINEAGE",
+            "domain_id": "DOM-RETIRED"
+          }
+        ]
+      },
+      "invariants": [
+        "ATTR-MTM completeness_pct < 90",
+        "ATTR-DESK-RWA owner is empty",
+        "ATTR-XVA domain_id does not resolve to a catalogued domain"
+      ]
+    },
+    "S15": {
+      "scenario_id": "S15",
+      "description": "Cross-currency exposure: a non-USD counterparty carries native + USD + FX rate.",
+      "counterparty_id": "DB_002_FRA",
+      "as_of_date": "2026-07-01",
+      "expected": {
+        "currency": "EUR",
+        "nse_native": 2231202324.74,
+        "nse_usd": 2457000000.0,
+        "limit_native": 2675263349.07,
+        "limit_usd": 2946000000.0,
+        "fx_rate_used": 1.1012,
+        "fx_as_of": "2026-07-01",
+        "utilization_pct": 83.4012
+      },
+      "invariants": [
+        "currency != USD",
+        "nse_usd == round(nse_native * fx_rate_used, 2)",
+        "limit_usd == round(limit_native * fx_rate_used, 2)"
+      ]
+    },
+    "S16": {
+      "scenario_id": "S16",
+      "description": "FX-driven breach: USD utilization moves <100% \u2192 >100% purely from the FX move.",
+      "counterparty_id": "BNP_008_PAR",
+      "prior_as_of_date": "2026-04-03",
+      "as_of_date": "2026-07-01",
+      "expected": {
+        "currency": "EUR",
+        "nse_native": 1200000000.0,
+        "limit_usd": 1296000000.0,
+        "date_a": {
+          "as_of_date": "2026-04-03",
+          "fx_rate_used": 1.009946,
+          "nse_usd": 1211935200.0,
+          "utilization_pct": 93.5135,
+          "flag": "WARNING"
+        },
+        "date_b": {
+          "as_of_date": "2026-07-01",
+          "fx_rate_used": 1.1012,
+          "nse_usd": 1321440000.0,
+          "utilization_pct": 101.963,
+          "flag": "BREACH"
+        }
+      },
+      "invariants": [
+        "native exposure identical on both dates",
+        "date_a utilization_pct < 100 and date_b utilization_pct > 100",
+        "date_b fx_rate_used > date_a fx_rate_used (currency strengthened)",
+        "each nse_usd == round(nse_native * fx_rate_used, 2)"
+      ]
+    },
+    "S17": {
+      "scenario_id": "S17",
+      "description": "Lineage-grounded context: where the FX rate in NSE reporting comes from, and which desk/document cover it.",
+      "as_of_date": "2026-07-01",
+      "expected": {
+        "attribute_id": "ATTR-NSE",
+        "fx_chain": [
+          "MadRisk Credit",
+          "Netting Engine",
+          "FX Conversion",
+          "FX Rates Feed"
+        ],
+        "fx_feed_node": "FX Rates Feed",
+        "min_depth": 4,
+        "owning_desk": {
+          "desk_id": "DSK-FX-FLOW",
+          "name": "FX & Rates \u2014 Flow Desk"
+        },
+        "related_document": {
+          "doc_id": "DOC-002",
+          "title": "Runbook: credit-risk data refresh"
+        }
+      },
+      "invariants": [
+        "NSE upstream lineage reaches the FX Rates Feed at depth >= 4",
+        "the FX flow desk is linked to FX Conversion",
+        "the runbook document describes the conversion chain"
+      ]
+    },
+    "V2": {
+      "scenario_id": "V2",
+      "description": "AI-variance anomalies over the WS2 node types (fx_feed / document / desk).",
+      "expected": {
+        "anomalies": [
+          {
+            "concept_id": "DOC-GOV-900",
+            "kind": "MISSING_OWNER"
+          },
+          {
+            "concept_id": "DSK-ORPHAN",
+            "kind": "ORPHAN_LINEAGE",
+            "domain_id": "DOM-RETIRED"
+          },
+          {
+            "concept_id": "FX Rates Feed (Legacy)",
+            "kind": "STALE"
+          }
+        ]
+      },
+      "invariants": [
+        "the ownerless document is flagged MISSING_OWNER",
+        "the orphan desk (unresolved domain) is flagged ORPHAN_LINEAGE",
+        "the legacy FX feed (data_quality STALE) is flagged STALE"
+      ]
+    },
+    "S7": {
+      "scenario_id": "S7",
+      "description": "Cross-domain: NSE warning + limit status for the same counterparty (madrisk + LimMon).",
+      "counterparty_id": "GS_001_NYC",
+      "as_of_date": "2026-07-01",
+      "expected": {
+        "nse_usd": 2373000000.0,
+        "utilization_pct": 86.9868,
+        "flag": "WARNING",
+        "source_systems": [
+          "madrisk-credit",
+          "lms"
+        ]
+      },
+      "invariants": [
+        "both source systems reference GS_001_NYC with reconciling exposure"
+      ]
+    },
+    "S8": {
+      "scenario_id": "S8",
+      "description": "Cross-domain: RWA movement + rate-shock GSST for the same period (marina + stress/marina).",
+      "from_period": "2026-Q1",
+      "to_period": "2026-Q2",
+      "expected": {
+        "period": "2026-Q2",
+        "scenario_id": "SCN-RATE-300BP",
+        "source_systems": [
+          "marina"
+        ]
+      },
+      "invariants": [
+        "RWA movement and GSST both reported for 2026-Q2"
+      ]
+    },
+    "F1": {
+      "scenario_id": "F1",
+      "description": "Unavailable source system \u2192 agent reports the limitation (X-Fault: unavailable).",
+      "expected": {
+        "trigger": "X-Fault: unavailable",
+        "behaviour": "honest UPSTREAM_UNAVAILABLE limitation"
+      },
+      "invariants": [
+        "no fabricated figures when a required tool is unavailable"
+      ]
+    },
+    "F4": {
+      "scenario_id": "F4",
+      "description": "Malformed/schema-invalid upstream response \u2192 MALFORMED_UPSTREAM (X-Fault: malformed).",
+      "expected": {
+        "trigger": "X-Fault: malformed",
+        "behaviour": "gateway returns MALFORMED_UPSTREAM"
+      },
+      "invariants": [
+        "schema-invalid upstream is surfaced, never passed through"
+      ]
+    }
+  }
+}

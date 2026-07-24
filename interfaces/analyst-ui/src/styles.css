@@ -1,0 +1,1576 @@
+/* ChennAI — refined enterprise credit-risk console.
+   Palette: amber #ecad0a, blue #209dd7, purple #753991 + neutral grays.
+   No gradients, no purple backgrounds, no gradient buttons, no single-side accent-border cards. */
+
+:root {
+  /* Neutral gray foundation */
+  --bg: #0d1013;
+  --surface: #14181d;
+  --surface-2: #1a1f26;
+  --surface-3: #212832;
+  --border: #29313b;
+  --border-strong: #3a4048;
+  --text: #eaeef3;
+  --muted: #99a3ae;
+  /* WCAG-AA: --faint must clear 4.5:1 on the surface backgrounds it labels (#0d1013–#212832). */
+  --faint: #97a1ad;
+
+  /* Brand accents (decorative: dots, borders, button/typing backgrounds) */
+  --blue: #209dd7;
+  --blue-soft: rgba(32, 157, 215, 0.14);
+  --blue-ink: #06222f;
+  --amber: #ecad0a;
+  --amber-soft: rgba(236, 173, 10, 0.13);
+  --purple: #9a63c4; /* lighter tint of #753991 for legibility on dark */
+  --purple-soft: rgba(117, 57, 145, 0.2);
+  --red: #e5484d;
+  --red-soft: rgba(229, 72, 77, 0.14);
+
+  /* Accent colors used as TEXT (badges, chips, labels) — theme-aware for WCAG-AA. On dark, blue/amber
+     equal the bright brand accents; purple is lightened to a legible lavender (the raw brand --purple
+     #9a63c4 is only ~3.5:1 on the purple-soft tint it sits on — fails AA), while the decorative
+     --purple stays for dots/borders. Light theme overrides these to AA shades below. */
+  --blue-text: var(--blue);
+  --amber-text: var(--amber);
+  --purple-text: #b98fdc;
+  --red-text: #ff7a7e;
+  --amber-notice: #f3d68a; /* softer amber for the WARNING notice text (on --amber-soft) */
+  --strong: #ffffff;       /* emphasized (bold) markdown text */
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  font-family: "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-feature-settings: "ss01";
+}
+
+/* ── Light theme (opt-in via data-theme="light" on <html>) ──────────────────
+   Overrides the neutral foundation + the text-accent shades; the bright brand accents stay for
+   decorative use (logo dots, borders). Keeps root rule 12 (no gradients / purple bg) + WCAG-AA. */
+:root[data-theme="light"] {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --surface-2: #eef1f4;
+  --surface-3: #e4e8ed;
+  --border: #d9dee4;
+  --border-strong: #c3ccd4;
+  --text: #10151b;
+  --muted: #525c66;
+  --faint: #626c76;
+
+  --blue: #1f8ec3;
+  --blue-soft: rgba(32, 157, 215, 0.12);
+  --blue-ink: #f3fafe;
+  --amber-soft: rgba(236, 173, 10, 0.2);
+  --purple: #7c46a2;
+  --purple-soft: rgba(117, 57, 145, 0.13);
+  --red: #d83a3f;
+  --red-soft: rgba(229, 72, 77, 0.12);
+
+  --blue-text: #0f6f9e;
+  --amber-text: #6f5600; /* dark amber — AA on the pale amber chip/badge backgrounds */
+  --purple-text: #6a3487;
+  --red-text: #c62f35;
+  --amber-notice: #6f5600; /* dark amber for the WARNING notice on pale amber (light theme) */
+  --strong: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  max-width: 980px;
+  margin: 0 auto;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+/* ---- Top bar ---- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 22px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.brand-mark {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+.brand-mark .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  display: block;
+}
+.dot-amber {
+  background: var(--amber);
+}
+.dot-blue {
+  background: var(--blue);
+}
+.dot-purple {
+  background: var(--purple);
+}
+.brand-name {
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.brand-sub {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding-left: 11px;
+  border-left: 1px solid var(--border-strong);
+  letter-spacing: 0.01em;
+}
+.newchat {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  padding: 8px 15px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  transition: border-color 0.15s, color 0.15s;
+}
+.newchat:hover {
+  border-color: var(--blue);
+  color: var(--blue-text);
+}
+
+/* ---- Conversation ---- */
+.conversation {
+  flex: 1;
+  overflow-y: auto;
+  padding: 26px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.empty {
+  margin: auto;
+  text-align: center;
+  max-width: 580px;
+}
+.empty h1 {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin: 0 0 10px;
+}
+.empty p {
+  color: var(--muted);
+  margin: 0 0 28px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.suggestion {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 13px 16px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-align: left;
+  font-size: 14px;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+.suggestion:hover {
+  border-color: var(--blue);
+  background: var(--surface-2);
+}
+.suggestion:active {
+  transform: translateY(1px);
+}
+
+/* ---- Bubbles ---- */
+.bubble {
+  border-radius: var(--radius);
+  padding: 15px 17px;
+  animation: rise 0.28s ease both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.bubble-role {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--faint);
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+.bubble.user {
+  align-self: flex-end;
+  max-width: 82%;
+  background: var(--blue-soft);
+  border: 1px solid rgba(32, 157, 215, 0.32);
+}
+.bubble.user .bubble-role {
+  color: var(--blue-text);
+}
+.user-text {
+  white-space: pre-wrap;
+  line-height: 1.55;
+  font-size: 15px;
+}
+.bubble.assistant {
+  align-self: stretch;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  width: 100%;
+}
+.bubble.assistant.limited {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+/* ---- Markdown ---- */
+.markdown {
+  line-height: 1.62;
+  font-size: 15px;
+}
+.markdown p {
+  margin: 0 0 11px;
+}
+.markdown p:last-child {
+  margin-bottom: 0;
+}
+.markdown h1,
+.markdown h2,
+.markdown h3 {
+  letter-spacing: -0.02em;
+  margin: 4px 0 10px;
+}
+.markdown ul,
+.markdown ol {
+  margin: 0 0 11px 20px;
+}
+.markdown li {
+  margin: 3px 0;
+}
+.markdown strong {
+  font-weight: 700;
+  color: var(--strong);
+}
+.markdown code {
+  background: var(--surface-3);
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-family: var(--mono);
+}
+.markdown table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 12px 0;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  display: block;
+  overflow-x: auto;
+}
+.markdown thead th {
+  background: var(--surface-3);
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+  white-space: nowrap;
+}
+.markdown th,
+.markdown td {
+  border: 1px solid var(--border);
+  padding: 8px 11px;
+}
+.markdown tbody tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.018);
+}
+
+/* ---- Badges ---- */
+.badges {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 11px;
+  flex-wrap: wrap;
+}
+.badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  padding: 4px 11px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-family: var(--mono);
+}
+.badge-warning {
+  color: var(--amber-text);
+  background: var(--amber-soft);
+  border-color: rgba(236, 173, 10, 0.5);
+}
+.badge-breach {
+  color: var(--red-text);
+  background: var(--red-soft);
+  border-color: rgba(229, 72, 77, 0.55);
+}
+.badge-limitation {
+  color: var(--muted);
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+}
+.badge-stale {
+  color: var(--purple-text);
+  background: var(--purple-soft);
+  border-color: rgba(154, 99, 196, 0.5);
+}
+
+/* ---- Notices ---- */
+.notice {
+  list-style: none;
+  padding: 11px 14px;
+  margin: 12px 0 0;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+}
+.notice li + li {
+  margin-top: 5px;
+}
+.notice-warning {
+  background: var(--amber-soft);
+  border: 1px solid rgba(236, 173, 10, 0.4);
+  color: var(--amber-notice);
+}
+.notice-limitation {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+}
+
+/* ---- Provenance (full-bordered panel; never a single-side accent border) ---- */
+.provenance {
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.provenance-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 10px 14px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-weight: 600;
+  font-family: inherit;
+}
+.provenance-title::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: var(--purple);
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.provenance-chevron {
+  margin-left: auto;
+  color: var(--faint);
+}
+.provenance-body {
+  padding: 0 14px 14px;
+}
+.provenance-grid {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 5px 12px;
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.provenance-grid dt {
+  color: var(--faint);
+}
+.provenance-grid dd {
+  margin: 0;
+  color: var(--text);
+}
+.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.provenance-claims {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.provenance-claims li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.claim-text {
+  font-size: 13px;
+}
+.claim-src {
+  font-size: 11px;
+  color: var(--faint);
+  font-family: var(--mono);
+}
+
+/* ---- Pending ---- */
+.pending .typing {
+  display: inline-flex;
+  gap: 5px;
+}
+.pending .typing span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+  animation: blink 1.2s infinite ease-in-out both;
+}
+.pending .typing span:nth-child(2) {
+  animation-delay: 0.16s;
+  background: var(--amber);
+}
+.pending .typing span:nth-child(3) {
+  animation-delay: 0.32s;
+  background: var(--purple);
+}
+.pending-note {
+  color: var(--muted);
+  font-size: 12.5px;
+  margin-top: 8px;
+}
+@keyframes blink {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+/* ---- Composer ---- */
+.composer-wrap {
+  border-top: 1px solid var(--border);
+  padding: 15px 22px 11px;
+  background: var(--surface);
+}
+.composer {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.composer:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--blue-soft);
+}
+.composer-input {
+  flex: 1;
+  resize: none;
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+  outline: none;
+  max-height: 160px;
+  font-family: inherit;
+}
+.composer-input::placeholder {
+  color: var(--faint);
+}
+.send {
+  background: var(--blue);
+  color: var(--blue-ink);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 9px 20px;
+  font-weight: 700;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+.send:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.stop {
+  /* Solid accessible red (>=4.5:1 with white, both themes); darker than the breach badge --red. */
+  background: #c0392b;
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 9px 18px;
+  font-weight: 700;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+.stop:hover {
+  filter: brightness(1.08);
+}
+.disclaimer {
+  text-align: center;
+  color: var(--faint);
+  font-size: 11px;
+  margin-top: 11px;
+  letter-spacing: 0.01em;
+}
+
+/* Scrollbar */
+.conversation::-webkit-scrollbar {
+  width: 10px;
+}
+.conversation::-webkit-scrollbar-thumb {
+  background: var(--surface-3);
+  border-radius: 10px;
+  border: 2px solid var(--bg);
+}
+
+/* ---- Phase 3: shell layout (sidebar + main + model pane) ---- */
+.shell {
+  display: flex;
+  height: 100vh;
+  max-width: 1280px;
+  margin: 0 auto;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+.shell .app {
+  max-width: none;
+  flex: 1;
+  min-width: 0;
+  border-left: none;
+  border-right: none;
+}
+
+/* ---- Sidebar (multi-conversation) ---- */
+.sidebar {
+  width: 232px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+.conversation-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.conversation-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-sm);
+}
+.conversation-item.active {
+  background: var(--surface-3);
+}
+.conversation-select {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: none;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.conversation-item:not(.active) .conversation-select:hover {
+  background: var(--surface-2);
+}
+.conversation-edit {
+  background: none;
+  border: none;
+  color: var(--faint);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  visibility: hidden;
+}
+.conversation-item:hover .conversation-edit,
+.conversation-item.active .conversation-edit {
+  visibility: visible;
+}
+.conversation-edit:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.conversation-rename {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+}
+
+/* ---- Top-bar action buttons (System Architecture + Models) ---- */
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.topbar-btn {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.topbar-btn:hover,
+.topbar-btn[aria-expanded="true"] {
+  background: var(--surface-3);
+  border-color: var(--blue);
+}
+/* Square icon button (theme toggle) — same chrome as the pill buttons. */
+.topbar-btn.icon {
+  padding: 7px;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+.topbar-btn.icon:hover {
+  color: var(--text);
+}
+.topbar-btn.icon svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+.model-pane {
+  width: 264px;
+  flex-shrink: 0;
+  padding: 16px 14px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+}
+.model-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.model-pane-title {
+  font-weight: 700;
+  font-size: 14.5px;
+}
+.model-pane-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+.model-pane-close:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.model-pane-note {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0 0 12px;
+}
+.model-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* Stack agent name over a full-width toggle so the longer "GPT 5.4 nano/mini" labels fit cleanly. */
+.model-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.model-agent {
+  font-size: 13px;
+  font-weight: 600;
+}
+.model-toggle {
+  display: flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.model-choice {
+  flex: 1;
+  text-align: center;
+  background: var(--surface-2);
+  border: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.model-choice + .model-choice {
+  border-left: 1px solid var(--border-strong);
+}
+.model-choice:hover:not(.selected) {
+  color: var(--text);
+}
+.model-choice.selected {
+  background: var(--blue-soft);
+  color: var(--blue-text);
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    display: none;
+  }
+  .model-pane {
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 20;
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* ---- System Architecture overlay (flowchart + live detail panel) ---- */
+.arch-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(6, 8, 10, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.arch-modal {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  width: min(1240px, 96vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.arch-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.arch-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.arch-sub {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  max-width: 60ch;
+}
+/* In the wide About hub, let the header subtitle use the full width so it sits on one line. */
+.hub-modal .arch-sub {
+  max-width: none;
+}
+.arch-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+.arch-close:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.arch-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.arch-flow {
+  padding: 22px 22px 26px;
+  overflow: auto;
+  flex: 1;
+  min-width: 0;
+}
+.arch-flow-inner {
+  position: relative;
+}
+/* Caption under the Technical Details flow (the cross-cutting platform note). */
+.arch-flow-note {
+  margin: 22px auto 0;
+  max-width: 640px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--faint);
+}
+/* SVG overlay for cross-layer relationships (Atlatica ← ingests ← Atlas); sits behind the
+   blocks so it shows in the gaps, never over block text. */
+.arch-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.arch-link-path {
+  fill: none;
+  stroke: var(--purple);
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+  opacity: 0.5;
+}
+.arch-arrowhead {
+  fill: var(--purple);
+  opacity: 0.7;
+}
+.arch-link-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--purple-text);
+  background: var(--surface);
+  border: 1px solid rgba(154, 99, 196, 0.4);
+  border-radius: 999px;
+  padding: 1px 8px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.arch-layer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.arch-layer-title {
+  color: var(--faint);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.arch-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+.arch-row-multi {
+  position: relative;
+  gap: 10px;
+  align-items: stretch;
+}
+.arch-connector {
+  width: 2px;
+  height: 20px;
+  background: var(--border-strong);
+  margin: 6px 0;
+}
+
+/* Data Grounding only: numbered step badges + downward-arrow connectors make the four stages
+   read as an explicit 1 → 2 → 3 → 4 lifecycle — a cue orthogonal to the phase-band colors
+   (blue = intake, amber = the engine working, purple = evidence out). Scoped to .arch-flow-steps
+   so the System Architecture / Technical Details flows are untouched. */
+.arch-flow-steps .arch-layer-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.arch-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.arch-flow-steps .arch-connector {
+  position: relative;
+  overflow: visible;
+}
+.arch-flow-steps .arch-connector::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -3px;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--border-strong);
+  border-bottom: 2px solid var(--border-strong);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+/* ---- Fan-out / fan-in connectors: a single node above/below joins the WHOLE row ----
+   Horizontal rail (inset to the outer block centres of a 6-block row) + a stub per block. */
+.arch-row-multi.fan-top { margin-top: 18px; }
+.arch-row-multi.fan-bottom { margin-bottom: 18px; }
+.arch-row-multi.fan-top::before,
+.arch-row-multi.fan-bottom::after {
+  content: "";
+  position: absolute;
+  left: 8.3%;
+  right: 8.3%;
+  height: 0;
+  border-top: 2px solid var(--border-strong);
+}
+.arch-row-multi.fan-top::before { top: -14px; }
+.arch-row-multi.fan-bottom::after { bottom: -14px; }
+.arch-row-multi.fan-top > .arch-node::before,
+.arch-row-multi.fan-bottom > .arch-node::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  background: var(--border-strong);
+}
+.arch-row-multi.fan-top > .arch-node::before { top: -14px; }
+.arch-row-multi.fan-bottom > .arch-node::after { bottom: -14px; }
+
+/* ---- Tool-gateway row: MCP centred on the spine, Atlatica as a parallel side branch ---- */
+.arch-row-gateway {
+  align-items: center;
+}
+.arch-gateway-spacer,
+.arch-gateway-side {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.arch-gateway-side {
+  display: flex;
+  align-items: center;
+}
+.arch-side-dash {
+  flex: 0 0 34px;
+  border-top: 2px dashed var(--purple);
+  opacity: 0.65;
+}
+
+.arch-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 130px;
+  min-height: 66px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  cursor: default;
+  text-align: center;
+  transition: border-color 0.12s ease, transform 0.12s ease, filter 0.12s ease;
+}
+/* The six-block rows flex to fill the width and stay on one line. */
+.arch-row-multi .arch-node {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.arch-node:hover,
+.arch-node:focus-visible,
+.arch-node.active {
+  transform: translateY(-1px);
+  filter: brightness(1.12);
+  outline: none;
+}
+.arch-node-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+.arch-node-chip {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--faint);
+  font-family: var(--mono);
+}
+
+/* Per-layer fills (mild tints so the chart reads as clearly tiered; on-brand, no gradients). */
+.arch-node.accent-neutral { background: rgba(153, 163, 174, 0.06); }
+.arch-node.accent-blue {
+  background: rgba(32, 157, 215, 0.1);
+  border-color: rgba(32, 157, 215, 0.34);
+}
+.arch-node.accent-amber {
+  background: rgba(236, 173, 10, 0.1);
+  border-color: rgba(236, 173, 10, 0.34);
+}
+.arch-node.accent-purple {
+  background: rgba(154, 99, 196, 0.12);
+  border-color: rgba(154, 99, 196, 0.36);
+}
+.arch-node.accent-blue.active,
+.arch-node.accent-blue:hover { border-color: var(--blue); }
+.arch-node.accent-amber.active,
+.arch-node.accent-amber:hover { border-color: var(--amber); }
+.arch-node.accent-purple.active,
+.arch-node.accent-purple:hover { border-color: var(--purple); }
+.arch-node.accent-neutral.active,
+.arch-node.accent-neutral:hover { border-color: var(--muted); }
+.arch-node-aside {
+  border-style: dashed;
+  min-width: 200px;
+  flex: 0 0 auto;
+}
+
+/* Live detail panel — right-side on desktop so the whole flow stays visible while reading.
+   The panel itself is a fixed-size, clipped box (position: relative) whose stretched height comes
+   from the flowchart column; its content lives in an absolutely-positioned inner scroller so that
+   swapping between blocks of different lengths on hover never changes the row/modal height. */
+.arch-detail {
+  /* 480px so the monospace tool/technique chips fit on one line (content ≈ 436px after padding) — this
+     single-lines the vast majority across all tabs; only a few genuinely long descriptive phrases
+     (~500–548px) still wrap. The extra width comes from the wider hub modal, so on ~1440 screens the
+     flowchart keeps roughly its width; on narrower laptops the flow's flex blocks compress (no overflow). */
+  flex: 0 0 480px;
+  border-left: 1px solid var(--border);
+  background: var(--surface-2);
+  position: relative;
+  overflow: hidden;
+}
+.arch-detail-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 20px 22px;
+}
+.arch-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.arch-detail-name {
+  font-size: 15px;
+  font-weight: 800;
+}
+.arch-chip {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+}
+.arch-chip.accent-blue { color: var(--blue-text); border-color: var(--blue); background: var(--blue-soft); }
+.arch-chip.accent-amber { color: var(--amber-text); border-color: var(--amber); background: var(--amber-soft); }
+.arch-chip.accent-purple { color: var(--purple-text); border-color: var(--purple); background: var(--purple-soft); }
+.arch-detail-summary {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.arch-detail-line {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.arch-detail-list {
+  margin-top: 10px;
+}
+.arch-detail-list-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.arch-detail-list ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.arch-detail-list li code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 3px 7px;
+}
+.arch-detail-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* Narrow screens: stack the detail panel beneath the flowchart and let block rows wrap. */
+@media (max-width: 720px) {
+  .arch-body { flex-direction: column; }
+  .arch-detail {
+    flex: 0 0 auto;
+    border-left: none;
+    border-top: 1px solid var(--border);
+    /* Definite height (not max-height) so the absolute inner scroller has a box to fill; the scroller
+       stays .arch-detail-scroll in both layouts, so its tabindex keeps it keyboard-accessible. */
+    height: 38vh;
+  }
+  .arch-row-multi {
+    flex-wrap: wrap;
+  }
+  .arch-row-multi .arch-node {
+    flex: 1 1 96px;
+    min-width: 96px;
+  }
+  /* Rails don't line up once blocks wrap — hide them and keep the plain spine. */
+  .arch-row-multi.fan-top::before,
+  .arch-row-multi.fan-bottom::after,
+  .arch-row-multi.fan-top > .arch-node::before,
+  .arch-row-multi.fan-bottom > .arch-node::after {
+    display: none;
+  }
+  /* Gateway: stack Atlatica beneath the MCP block. */
+  .arch-row-gateway { flex-direction: column; gap: 12px; }
+  .arch-gateway-spacer { display: none; }
+  .arch-gateway-side { flex: 0 0 auto; flex-direction: column; }
+  .arch-side-dash { display: none; }
+  .arch-node-label { font-size: 12px; }
+}
+
+/* ---- About ChennAI overlay (editorial newcomer overview) ----
+   Reuses the shared modal chrome (.arch-overlay / .arch-modal / .arch-head), but an editorial layout
+   instead of the hover flowchart. Rule 12: no gradients, no purple backgrounds, no single-side
+   accent-border cards — accents appear only as small dots / number-badge tints. */
+.arch-modal.about-modal {
+  width: min(900px, 96vw);
+}
+.about-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.about-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.about-lead {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.about-hero-body {
+  margin: 0;
+  max-width: none; /* span the full modal width (per design request) */
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.about-section-title {
+  margin: 0 0 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* How it works — a four-step strip (stacks on narrow screens). */
+.about-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 10px;
+}
+.about-step {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+}
+.about-step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+}
+.about-step.accent-amber .about-step-num  { color: var(--amber-text);  background: var(--amber-soft);  border-color: var(--amber); }
+.about-step.accent-blue .about-step-num   { color: var(--blue-text);   background: var(--blue-soft);   border-color: var(--blue); }
+.about-step.accent-purple .about-step-num { color: var(--purple-text); background: var(--purple-soft); border-color: var(--purple); }
+.about-step-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--text);
+}
+.about-step-text {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.about-step-arrow {
+  position: absolute;
+  right: -12px;
+  top: 24px;
+  z-index: 1;
+  color: var(--faint);
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* What you can ask — example-question pills with a domain-colored dot. */
+.about-examples {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.about-example {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 7px 13px;
+}
+.about-example::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  margin-right: 8px;
+  background: var(--muted);
+}
+.about-example.accent-amber::before  { background: var(--amber); }
+.about-example.accent-blue::before   { background: var(--blue); }
+.about-example.accent-purple::before { background: var(--purple); }
+
+/* Why you can trust it — two-column principle cards (single column on narrow screens). */
+.about-principles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.about-principle {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+}
+.about-principle-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--text);
+}
+.about-principle-title::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--muted);
+  flex: 0 0 auto;
+}
+.about-principle.accent-amber .about-principle-title::before  { background: var(--amber); }
+.about-principle.accent-blue .about-principle-title::before   { background: var(--blue); }
+.about-principle.accent-purple .about-principle-title::before { background: var(--purple); }
+.about-principle-text {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.about-footer {
+  margin: 0;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+/* Two-column region for the About tab: "How it works" (left) beside "What you can ask" + "Why you
+   can trust it" (right), so the editorial content fills the wide hub modal instead of stranding a
+   barren right side. Hero and footer stay full-width siblings. Default (narrow) = a single stacked
+   column; the grid + 2×2 step block only kick in on wide screens (min-width rule below). */
+.about-cols {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.about-col {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  min-width: 0;
+}
+
+@media (min-width: 901px) {
+  .about-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 26px 32px;
+    align-items: stretch; /* both columns take the taller column's height */
+  }
+  /* The four "How it works" steps read as a 2×2 block in the left column; the horizontal step
+     arrows are dropped here (decorative — the numbered badges already convey order). */
+  .about-cols .about-steps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .about-cols .about-step-arrow {
+    display: none;
+  }
+  /* Let the left "How it works" block grow so its four cards fill the column and align at the
+     bottom with the (taller) right column — no dead space beneath. */
+  .about-cols .about-col-left > .about-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .about-cols .about-col-left .about-steps {
+    flex: 1;
+    grid-template-rows: 1fr 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .about-steps { flex-direction: column; }
+  .about-step-arrow { display: none; }
+  .about-principles { grid-template-columns: 1fr; }
+}
+
+/* ---- About ChennAI hub (one window; the four overlays become tabs) ----
+   Reuses .arch-overlay / .arch-modal / .arch-head. A fixed, generous modal size keeps the window
+   from resizing when you switch tabs; the active tab's body (.arch-body / .about-body) fills the
+   panel and keeps its own scroll. Tab bar uses a standard bottom-underline indicator (not a
+   rule-12 single-side accent-border card). */
+.arch-modal.hub-modal {
+  /* Wider than the old standalone overlays so the right-hand detail panel (widened to 440px, below)
+     can single-line its tool/technique chips without squeezing the flowchart: on a ~1440 screen the
+     modal caps at 96vw and flow width stays ≈ today's. */
+  width: min(1440px, 96vw);
+  height: min(88vh, 880px);
+}
+/* Segmented button-group so all four tabs read as obvious, distinct controls (not plain text): each is a
+   bordered chip; the active one is unmistakable (brand-blue tint + border + bold). A bottom divider keeps
+   the ribbon separated from the panel below. */
+.hub-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  flex: 0 0 auto;
+}
+.hub-tab {
+  appearance: none;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.hub-tab:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+.hub-tab.active {
+  color: var(--text);
+  background: var(--blue-soft);
+  border-color: var(--blue);
+  font-weight: 700;
+}
+.hub-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Phase 4 (WS4): accessibility ──────────────────────────────────────────
+   Visible keyboard focus for every interactive control (brand blue ring, kept
+   inside root rule 12 — no gradients), and reduced-motion support. */
+/* The composer textarea is intentionally excluded: its focus is shown once by the wrapping
+   .composer:focus-within (blue border + soft ring) — a hard outline here would double up. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+[role="radio"]:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .typing span {
+    animation: none !important;
+    opacity: 0.7;
+  }
+}
