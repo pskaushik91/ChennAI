@@ -36,7 +36,7 @@ export function SystemArchitecture({ onClose, embedded }: { onClose?: () => void
     if (!flow) return;
     const compute = () => {
       const atlatica = flow.querySelector('[data-block-id="atlatica"]');
-      const atlas = flow.querySelector('[data-block-id="svc-atlas"]');
+      const atlas = flow.querySelector('[data-block-id="svc-atlas-lineage"]');
       if (!atlatica || !atlas) {
         setLink(null);
         return;

@@ -19,6 +19,7 @@ from agents._runtime import (
     ToolFirstGuard,
     build_standard_result,
     fx_rate_claims,
+    hierarchy_status_rollup,
 )
 from agents._runtime.gateway import ToolInvocation
 from agents._runtime.loop import run_agent
@@ -82,6 +83,36 @@ def _limit_claim(rec: dict, src: str, as_of: str, dq: DataQuality) -> Claim:
     )
 
 
+def _rollup_claim(status: dict, src: str, as_of: str, dq: DataQuality) -> Optional[Claim]:
+    """The counterparty's limit status, computed in code as the WORST status in its hierarchy.
+
+    Answering "is X in breach?" is a classification, so it is decided here from the values (root rule
+    11) rather than left to whichever row the narrator reads first. This claim leads the claim list so
+    both the specialist narration and the orchestrator's cross-domain synthesis state the same status
+    the UI's code-computed severity badge shows.
+    """
+    rows = status.get("items", [])
+    roll = hierarchy_status_rollup(rows)
+    if roll is None:
+        return None
+    row = roll["row"]
+    who = status.get("display_name") or status.get("counterparty_id") or "this counterparty"
+    text = (
+        f"Overall limit status for {who}: {row['limit_type']} {roll['status']} — the worst status "
+        f"across all {len(rows)} limits in the hierarchy, at {row['label']} [{row['level']}] "
+        f"({format_pct(float(row['utilization_pct']))} of limit)."
+    )
+    entity = next((r for r in rows if str(r.get("level")) == "ENTITY"), None)
+    if not roll["clean"] and entity is not None and str(entity["breach_status"]) != roll["status"]:
+        # The specific trap: a clean ENTITY row above a breached sub-limit reads as "no breach".
+        text += (
+            f" The ENTITY-level limit is separately {entity['breach_status']}, which does NOT clear "
+            f"the {roll['status']} above — never report this counterparty as having no breach."
+        )
+    return Claim(text=text, value=None, unit=None, source_system=src, tool=STATUS_TOOL,
+                 as_of_date=as_of, data_quality=dq)
+
+
 def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
     claims: list[Claim] = []
     warnings: list[str] = []
@@ -90,6 +121,9 @@ def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
 
     if status is not None:
         src, as_of, dq = status["source_system"], status["as_of_date"], DataQuality(status["data_quality"])
+        rollup = _rollup_claim(status, src, as_of, dq)
+        if rollup is not None:
+            claims.append(rollup)
         for rec in status.get("items", []):
             claims.append(_limit_claim(rec, src, as_of, dq))
             if rec["breach_status"] in ("BREACH", "CRITICAL"):
@@ -143,7 +177,8 @@ def build_spec() -> AgentSpec:
     )
 
 
-def answer(question, history, llm, model, correlation_id, gateway=None, resolver=None,
-           guard=None, memory_context=None) -> AgentResult:
-    return run_agent(build_spec(), question, history, llm, model, gateway or make_gateway_client(),
-                     resolver or RegistryResolver(), correlation_id, guard, memory_context)
+async def answer(question, history, llm, model, correlation_id, gateway=None, resolver=None,
+                 guard=None, memory_context=None) -> AgentResult:
+    return await run_agent(build_spec(), question, history, llm, model,
+                           gateway or make_gateway_client(),
+                           resolver or RegistryResolver(), correlation_id, guard, memory_context)

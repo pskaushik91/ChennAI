@@ -42,7 +42,7 @@ class ScriptedLLM:
         self._script = list(script)
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
-    def _create(self, **kwargs):
+    async def _create(self, **kwargs):
         if not self._script:
             return _Resp(_msg(content="Golden State Securities (demo) NSE is $2.37B as of 2026-07-01; "
                                       "utilization 86.99% — WARNING, above the 85% threshold; limit $2.73B."))

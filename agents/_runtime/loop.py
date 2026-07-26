@@ -18,10 +18,12 @@ from simpleeval import EvalWithCompoundTypes
 
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim
 from chennai_platform.observability import get_logger
+from chennai_platform.shared import snapshot_dates_sentence
 
 from .gateway import GatewayToolClient, ToolInvocation
 from .guard import ToolFirstGuard
 from .resolver import RegistryResolver
+from .results import material_findings_directive
 
 logger = get_logger("agent-runtime")
 
@@ -59,12 +61,45 @@ def _calculate(expression: str, names: dict[str, Any] | None = None) -> dict[str
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
+# Response keys holding the PRIMARY row collection, in preference order. `products` is
+# deliberately excluded: it is a breakdown nested inside a record (e.g. credit_risk.get_nse),
+# so the record itself is the row we want, not its parts.
+_ROW_LIST_KEYS = ("items", "snapshots", "rows")
+
+
 def _extract_rows(grounded_data: dict[str, Any]) -> list[dict[str, Any]]:
-    """Flatten any list-of-rows in the grounded tool results (for the calculator's `rows`)."""
+    """Flatten the grounded tool results into the calculator's `rows` variable.
+
+    Handles three shapes:
+    * a list-bearing response (``items``/``snapshots``/``products``) — the listed rows, each
+      stamped with the response's ``as_of_date`` so rows from different dates stay distinguishable;
+    * a **flat single-record** response such as ``credit_risk.get_nse`` — the record itself is one
+      row (previously these produced NO rows at all, so `rows` was empty whenever the answer came
+      from a single-record tool);
+    * a **list of responses** — one per call when a tool is invoked once per reporting date (P41),
+      which the old dict-only walk skipped entirely.
+    """
     rows: list[dict[str, Any]] = []
+
+    def _add(value: Any) -> None:
+        if not isinstance(value, dict):
+            return
+        as_of = value.get("as_of_date")
+        for key in _ROW_LIST_KEYS:
+            listed = value.get(key)
+            if isinstance(listed, list) and listed:  # empty list -> fall through to the record
+                for r in listed:
+                    if isinstance(r, dict):
+                        rows.append({"as_of_date": as_of, **r})
+                return
+        # Flat record: keep the scalar fields (including the envelope's as_of_date).
+        scalars = {k: v for k, v in value.items() if not isinstance(v, (dict, list))}
+        if scalars:
+            rows.append(scalars)
+
     for value in grounded_data.values():
-        if isinstance(value, dict) and isinstance(value.get("items"), list):
-            rows.extend(r for r in value["items"] if isinstance(r, dict))
+        for one in (value if isinstance(value, list) else [value]):
+            _add(one)
     return rows
 
 
@@ -119,7 +154,11 @@ class AgentSpec:
         "mean([r['nse_usd'] for r in rows if r['entity_type']=='BANK']); never compute or count in "
         "your head and never transcribe rows (that causes errors). "
         "Show monetary values in $B (2 decimals) and utilization as a percentage, and state the "
-        "as-of date. AUTHORITATIVE utilization bands (use exactly these, and this is what 'warning "
+        "as-of date. When the data spans MORE THAN ONE as-of date, you are answering a trend or "
+        "comparison question: state each date's figure, give the change between them (compute it "
+        "with `calculate`, in percentage points for utilization), say which direction it moved, "
+        "and name every date you used — never blend dates into a single unattributed number. "
+        "AUTHORITATIVE utilization bands (use exactly these, and this is what 'warning "
         "band' / 'breach' mean): OK = utilization_pct <= 85; WARNING = utilization_pct > 85 and "
         "<= 100; BREACH = utilization_pct > 100. When "
         "listing multiple counterparties or the user asks for a table, render a markdown table and "
@@ -161,8 +200,8 @@ def _real_name(safe: str) -> str:
     return safe.replace("__", ".")
 
 
-def _openai_tools(gateway: GatewayToolClient, spec: AgentSpec) -> list[dict]:
-    descriptors = {d["name"]: d for d in gateway.list_tools(spec.name)}
+async def _openai_tools(gateway: GatewayToolClient, spec: AgentSpec) -> list[dict]:
+    descriptors = {d["name"]: d for d in await gateway.list_tools(spec.name)}
     tools: list[dict] = [_RESOLVE_TOOL]
     for name in spec.gateway_tool_names:
         d = descriptors.get(name)
@@ -216,7 +255,7 @@ def _assistant_msg_to_dict(msg: Any) -> dict:
     return out
 
 
-def _execute_tool_call(
+async def _execute_tool_call(
     name: str,
     arguments: dict,
     spec: AgentSpec,
@@ -225,16 +264,23 @@ def _execute_tool_call(
     guard: ToolFirstGuard,
     invocations: list[ToolInvocation],
     correlation_id: str,
+    resolutions: dict[str, dict],
 ) -> dict:
     if name == "resolve_counterparty":
-        res = resolver.resolve(str(arguments.get("name", "")))
+        asked = str(arguments.get("name", ""))
+        res = resolver.resolve(asked)
         payload = {"status": res.status, "counterparty_id": res.counterparty_id, "candidates": res.candidates}
         if res.counterparty_id:
             payload["display_name"] = resolver.display_name(res.counterparty_id)
+            # Remember alias -> canonical entity so narration knows the business name the user
+            # typed and the demo display name in the rows are the SAME counterparty.
+            resolutions[asked] = {
+                "counterparty_id": res.counterparty_id, "display_name": payload["display_name"],
+            }
         return payload
 
     if name in spec.gateway_tool_names:
-        inv = gateway.invoke(name, arguments, spec.name, correlation_id)
+        inv = await gateway.invoke(name, arguments, spec.name, correlation_id)
         invocations.append(inv)
         if inv.ok and inv.data is not None:
             guard.record_success(name, inv.data)
@@ -244,13 +290,15 @@ def _execute_tool_call(
     return {"ok": False, "error_code": "UNKNOWN_TOOL", "error_message": f"Tool '{name}' not available."}
 
 
-def _narrate(
+async def _narrate(
     llm: Any,
     model: str,
     spec: AgentSpec,
     question: str,
     grounded_data: dict[str, Any],
     memory_context: str | None = None,
+    resolutions: dict[str, dict] | None = None,
+    warnings: list[str] | None = None,
 ) -> str:
     """Analyze + present the answer from the COMPLETE grounded tool data (LLM-side analysis).
 
@@ -258,21 +306,37 @@ def _narrate(
     exactly, deterministically — the model supplies the numbers, the runtime does the math.
     """
     mem = f"\n\nConversation memory (for continuity, not a data source):\n{memory_context}" if memory_context else ""
+    # Entity resolution already happened in the tool loop. Without this the model can see the
+    # business name in the question ("Goldman Sachs") next to the demo display name in the rows
+    # ("Golden State Securities (demo)") and wrongly conclude the entity is absent.
+    ent = ""
+    if resolutions:
+        pairs = "; ".join(
+            f"'{alias}' IS {r['counterparty_id']} ({r['display_name']})"
+            for alias, r in resolutions.items()
+        )
+        ent = (
+            f"\n\nENTITY RESOLUTION (already performed this turn — treat as fact): {pairs}. "
+            "The rows below ARE this counterparty's data. Never say the entity is missing from "
+            "the dataset, and never ask the user to confirm the mapping — answer directly, using "
+            "the display name."
+        )
     messages: list[dict] = [
         {"role": "system", "content": spec.narration_system},
         {
             "role": "user",
             "content": (
-                f"User question: {question}{mem}\n\n"
+                f"User question: {question}{ent}{mem}\n\n"
                 f"Complete grounded data fetched live from source systems (JSON):\n"
                 f"{json.dumps(grounded_data, indent=2, default=str)}"
+                f"{material_findings_directive(warnings or [])}"
             ),
         },
     ]
     tools = [_CALCULATOR_TOOL]
     calc_names = {"rows": _extract_rows(grounded_data), "data": grounded_data}
     for _ in range(_CALC_ITERS):
-        resp = llm.chat.completions.create(
+        resp = await llm.chat.completions.create(
             model=model, temperature=0, messages=messages, tools=tools, tool_choice="auto"
         )
         msg = resp.choices[0].message
@@ -295,14 +359,14 @@ def _narrate(
                  "content": json.dumps(result, default=str)}
             )
     # Exhausted calc iterations — ask for the final answer with the computed values in context.
-    resp = llm.chat.completions.create(
+    resp = await llm.chat.completions.create(
         model=model, temperature=0,
         messages=messages + [{"role": "user", "content": "Now write the final answer for the user."}],
     )
     return (resp.choices[0].message.content or "").strip()
 
 
-def run_agent(
+async def run_agent(
     spec: AgentSpec,
     question: str,
     history: Optional[list[dict]],
@@ -316,9 +380,13 @@ def run_agent(
 ) -> AgentResult:
     guard = guard or ToolFirstGuard()
     invocations: list[ToolInvocation] = []
-    tools = _openai_tools(gateway, spec)
+    resolutions: dict[str, dict] = {}  # business alias the user typed -> canonical entity
+    tools = await _openai_tools(gateway, spec)
 
-    system = spec.system_prompt
+    # Every specialist is told which reporting dates exist (P41). Without this the model has no
+    # way to know a date-stamped tool can be asked for anything but "latest", so trend and
+    # comparison questions would silently collapse to a single point.
+    system = f"{spec.system_prompt}\n\nREPORTING DATES: {snapshot_dates_sentence()}"
     if memory_context:
         system += (
             "\n\nCONVERSATION MEMORY (continuity only — never a substitute for a tool call; still "
@@ -331,7 +399,7 @@ def run_agent(
 
     final_text = ""
     for _ in range(spec.max_iters):
-        resp = llm.chat.completions.create(
+        resp = await llm.chat.completions.create(
             model=model, temperature=0, messages=messages, tools=tools, tool_choice="auto"
         )
         msg = resp.choices[0].message
@@ -346,8 +414,9 @@ def run_agent(
             except json.JSONDecodeError:
                 args = {}
             real_name = _real_name(tc.function.name)
-            result = _execute_tool_call(
-                real_name, args, spec, gateway, resolver, guard, invocations, correlation_id
+            result = await _execute_tool_call(
+                real_name, args, spec, gateway, resolver, guard, invocations, correlation_id,
+                resolutions,
             )
             messages.append(
                 {"role": "tool", "tool_call_id": tc.id, "name": tc.function.name, "content": json.dumps(result)}
@@ -358,9 +427,12 @@ def run_agent(
     if claims:
         # Grounded answer: hand the LLM the COMPLETE grounded tool data and let it compute/analyze
         # (rankings, aggregates, filters). Claims (built in code) carry provenance + drive severity.
+        # ``warnings`` go with it: they are the code-computed material findings for this turn, so the
+        # narrative cannot omit or contradict a classification the code already made.
         try:
-            narrative = _narrate(
-                llm, model, spec, question, guard.all_successes(), memory_context
+            narrative = await _narrate(
+                llm, model, spec, question, guard.all_successes(), memory_context, resolutions,
+                warnings,
             )
         except Exception as e:  # narration is presentation; never fabricate on failure
             logger.info("narration failed: %s", type(e).__name__, extra={"correlation_id": correlation_id})

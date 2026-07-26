@@ -11,9 +11,13 @@ import json
 from datetime import date, timedelta
 from pathlib import Path
 
+from chennai_platform.shared import ANCHOR_AS_OF_DATE, SNAPSHOT_DATES
+
 REGISTRY_PATH = Path(__file__).resolve().parent / "registry.json"
 
-ANCHOR_AS_OF = "2026-07-01"
+# Sourced from platform so the agents' prompts and the seeds cannot drift apart (P41).
+ANCHOR_AS_OF = ANCHOR_AS_OF_DATE
+SNAPSHOT_AS_OF_DATES = list(SNAPSHOT_DATES)
 DAILY_HISTORY_DAYS = 90  # top of the 60-90 day spec band (Phase 3: deeper series)
 QUARTERS = ["2025-Q1", "2025-Q2", "2025-Q3", "2025-Q4", "2026-Q1", "2026-Q2"]
 COUNTERPARTY_TOTAL = 36  # Phase 3: larger universe, within the 25-40 spec band
@@ -202,13 +206,16 @@ def build_registry() -> dict:
          "vintage": "2026-Q2", "assumptions": "Credit spreads widen 150bps."},
     ]
 
-    # Calendar: daily history + quarterly periods.
+    # Calendar: daily history + quarterly periods + the month-end reporting snapshots (P41).
     anchor = date.fromisoformat(ANCHOR_AS_OF)
     daily = [
         (anchor - timedelta(days=d)).isoformat()
         for d in range(DAILY_HISTORY_DAYS)
     ]
     daily.sort()
+    missing = [d for d in SNAPSHOT_AS_OF_DATES if d not in set(daily)]
+    if missing:
+        raise ValueError(f"snapshot dates outside the daily calendar: {missing}")
 
     source_systems = [
         {"source_system_id": "madrisk-credit", "display_name": "MadRisk Credit", "port": 8101},
@@ -227,7 +234,12 @@ def build_registry() -> dict:
     return {
         "anchor_as_of_date": ANCHOR_AS_OF,
         "daily_history_days": DAILY_HISTORY_DAYS,
-        "calendar": {"daily_dates": daily, "quarters": QUARTERS, "anchor": ANCHOR_AS_OF},
+        "calendar": {
+            "daily_dates": daily,
+            "quarters": QUARTERS,
+            "anchor": ANCHOR_AS_OF,
+            "snapshot_dates": SNAPSHOT_AS_OF_DATES,
+        },
         "counterparties": counterparties,
         "currencies": CURRENCIES,
         "products": products,

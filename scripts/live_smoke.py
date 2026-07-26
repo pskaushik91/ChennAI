@@ -117,6 +117,26 @@ def main() -> None:
         _fail(f"S17 answer not traceable to atlatica: {s17.get('source_systems')}")
     print(f"  ✓ S17 lineage context grounded in {s17.get('source_systems')} (chain + desk + document)")
 
+    # ---- S18 — multi-date trend: the answer must span >1 reporting date (P41) ----
+    # This is the end-user goal of the month-end snapshots: "how does today compare with before?"
+    # Narration quality varies on nano, so assert against the grounded provenance, not the prose.
+    print("\nSubmitting S18 utilization trend (Goldman Sachs, three month-ends) …")
+    trend = httpx.post(f"{API}/api/v1/chat", json={
+        "message": "How has Goldman Sachs' NSE utilization changed over the last three month-ends "
+                   "compared with today?"
+    }, timeout=180).json()
+    if redact_text(json.dumps(trend)) != json.dumps(trend):
+        _fail("S18 payload appears to contain a secret-shaped token")
+    if trend.get("error_state"):
+        _fail(f"S18 answer carried an error_state: {trend['error_state']}")
+    trend_dates = {p.get("as_of_date") for p in trend.get("provenance", []) if p.get("as_of_date")}
+    if len(trend_dates) < 2:
+        _fail(f"S18 trend answer covered only {sorted(trend_dates)} — expected >= 2 reporting dates")
+    if "madrisk-credit" not in trend.get("source_systems", []):
+        _fail("S18 trend answer not grounded in madrisk-credit")
+    print(f"  ✓ S18 trend grounded across {len(trend_dates)} dates: {sorted(trend_dates)}; "
+          f"severity={trend.get('severity')} (current date only)")
+
     # ---- Limitation (F2): ambiguous alias must clarify, never fabricate ----
     print("\nSubmitting ambiguous-entity (F2) …")
     amb = httpx.post(f"{API}/api/v1/chat", json={"message": "How exposed are we to Meridian?"},
@@ -129,9 +149,10 @@ def main() -> None:
         _fail("ambiguous clarification did not list candidates")
     print("  ✓ ambiguous alias produced a clarification with candidates (no fabricated figure)")
 
-    print("\n✓ LIVE SMOKE PASSED (5 turns) — S1 grounded WARNING; S15 cross-currency (native EUR + "
-          "USD); S16 FX-driven BREACH (code-derived); S17 lineage context via Atlatica; ambiguous "
-          "alias clarified with no fabricated figure.")
+    print("\n✓ LIVE SMOKE PASSED (6 turns) — S1 grounded WARNING; S15 cross-currency (native EUR + "
+          "USD); S16 FX-driven BREACH (code-derived); S17 lineage context via Atlatica; S18 "
+          "multi-date utilization trend spanning several reporting dates; ambiguous alias "
+          "clarified with no fabricated figure.")
     print(f"  Model actually used: {cfg.openai_model}")
 
 

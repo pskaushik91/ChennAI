@@ -10,7 +10,9 @@ from .settings import DB_PATH, SEED_ARTIFACT
 
 _SCHEMA = """
 CREATE TABLE limits (
-    limit_id            TEXT PRIMARY KEY,
+    -- Keyed by (limit_id, as_of_date): the same limit is stored once per reporting
+    -- snapshot so utilization and breach status can be compared over time (P41).
+    limit_id            TEXT NOT NULL,
     level               TEXT NOT NULL,
     parent_id           TEXT,
     counterparty_id     TEXT NOT NULL,
@@ -31,7 +33,8 @@ CREATE TABLE limits (
     utilized_native     REAL,
     fx_rate_used        REAL,
     fx_as_of            TEXT,
-    as_of_date          TEXT NOT NULL
+    as_of_date          TEXT NOT NULL,
+    PRIMARY KEY (limit_id, as_of_date)
 );
 CREATE TABLE limit_changes (
     change_id       TEXT PRIMARY KEY,
@@ -69,7 +72,7 @@ def load(db_path: Path = DB_PATH, artifact_path: Path = SEED_ARTIFACT) -> int:
               x["utilization_pct"], x["limit_type"], x["breach_status"], x["expiry_date"],
               x["approving_authority"], x.get("status", "ACTIVE"), x.get("currency", "USD"),
               x.get("limit_native"), x.get("utilized_native"), x.get("fx_rate_used"), x.get("fx_as_of"),
-              anchor) for x in art["limits"]],
+              x.get("as_of_date", anchor)) for x in art["limits"]],
         )
         conn.executemany(
             "INSERT INTO limit_changes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",

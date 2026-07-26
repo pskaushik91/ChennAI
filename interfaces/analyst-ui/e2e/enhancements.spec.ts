@@ -88,7 +88,7 @@ test("System Architecture shows the gateway tool → endpoint mapping per source
   const detail = modal.locator(".arch-detail");
 
   // Atlas/Lineage → the single gateway tool it fronts.
-  await modal.locator('.arch-node[data-block-id="svc-atlas"]').hover();
+  await modal.locator('.arch-node[data-block-id="svc-atlas-lineage"]').hover();
   await expect(detail).toContainText("Gateway tool → endpoint");
   await expect(detail.locator("code", { hasText: "lineage.get_metadata → GET /api/v1/metadata" })).toBeVisible();
 

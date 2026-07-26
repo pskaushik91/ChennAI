@@ -1,53 +1,47 @@
 # memory/ — Per-Conversation Chat-Memory Knowledge Graph (libSQL)
 
-## Purpose & boundary
-A lightweight **libSQL knowledge graph** that makes chat conversations natural, intuitive, and
-meaningful. It links each turn to the entities it mentions and to light facts about the user, then
-serves a compact **memory context** the API injects into the agent. Scope is **per-conversation**
-(keyed by `conversation_id`); a new chat uses a fresh id and starts empty. This is a pure
-persistence component — it holds no business/domain data and calls no LLM.
+## What it is
+A lightweight **libSQL knowledge graph** that makes conversations feel natural: it links each turn to
+the entities it mentions and to light facts about the user, then serves a compact **memory context**
+that the API injects into the agent call. A pure persistence component — no business data, no LLM
+calls.
 
-## Links
-- Parent: [Root specification](../CLAUDE.md) (component index §3; rules §5.9 permit SQLite/libSQL KGs)
-- Orchestrated by: [interfaces/api](../interfaces/api/CLAUDE.md) (the only writer/reader; agents stay pure)
-- Reference IDs for entity-linking come from [data/canonical](../data/canonical/CLAUDE.md) via the API's resolver.
+Scope is **per-conversation** (keyed by `conversation_id`); "New chat" uses a fresh id and starts
+empty.
 
-## Design (nodes/edges + recursive CTE — mirrors the Atlatica KG pattern)
-- **Backend:** embedded **libSQL** local file (`libsql-client`, `create_client_sync(url="file:…")`),
-  path via `CHAT_MEMORY_DB` (default `memory/_data/chat_memory.db`, git-ignored). Verified to install
-  and run on Python 3.14 (the native `libsql-experimental`/`libsql` bindings do **not** build on 3.14;
-  `libsql-client` does — decision recorded in `docs/architecture/decisions.md`).
-- **nodes**(id, conversation_id, kind ∈ {conversation, turn, entity, fact}, key, label, data JSON, seq)
-  with `UNIQUE(conversation_id, kind, key)` for upserts.
-- **edges**(id, conversation_id, src, dst, rel ∈ {has_turn, mentions, knows}).
-- `context()` walks the graph from the conversation node with a **recursive CTE** (depth-bounded) to
-  gather reachable entity/fact nodes, then formats a compact summary (user name, interests, and the
-  most-recently mentioned counterparties — which helps resolve "it"/"that counterparty").
+## Design
+- **Backend:** embedded libSQL local file via `libsql-client`
+  (`create_client_sync(url="file:…")`), path from `CHAT_MEMORY_DB` (default
+  `memory/_data/chat_memory.db`, git-ignored). The native `libsql-experimental`/`libsql` bindings do
+  **not** build on Python 3.14; `libsql-client` does.
+- **`nodes`**(id, conversation_id, kind ∈ {conversation, turn, entity, fact}, key, label, data JSON,
+  seq) with `UNIQUE(conversation_id, kind, key)` for upserts.
+- **`edges`**(id, conversation_id, src, dst, rel ∈ {has_turn, mentions, knows}).
+- `context()` walks from the conversation node with a depth-bounded **recursive CTE**, gathers the
+  reachable entity/fact nodes, and formats a compact summary — the user's name, interests, and the
+  most-recently mentioned counterparties, which is what lets "it"/"that counterparty" resolve.
 
-## Interfaces (Python, consumed by import)
-`ConversationMemory`:
+## Binding rules
+- **Stay a pure store.** Extraction and entity-linking are the API's job (deterministic linking
+  against the canonical registry, plus a light LLM fact pass) and are passed in. No LLM call belongs
+  here.
+- **Per-conversation only** — no cross-conversation or user-level memory, no auth, no remote libSQL.
+- **A memory failure must never block or unground an answer.** The API swallows errors; the turn still
+  returns, still grounded.
+- **`close()` matters.** The sync client keeps a background thread alive; scripts and tests must
+  close. The API process reuses one long-lived instance and closes it on shutdown.
+- Fictional demo conversation data only; no secrets, no domain/credit data.
+
+## Interfaces
+`ConversationMemory`, consumed by import — and **only** by [interfaces/api](../interfaces/CLAUDE.md):
 - `add_turn(conversation_id, role, content, entities=[{counterparty_id, display_name}], facts=[{key, value}])`
-- `context(conversation_id) -> str` (empty string if nothing yet)
-- `close()` — the sync client keeps a background thread alive; scripts/tests must close (the API
-  process reuses one long-lived instance, so it closes on shutdown).
+- `context(conversation_id) -> str` (empty string when there is nothing yet)
+- `close()`
 
-## Hybrid extraction (done by the API, passed in)
-- **Deterministic entity-linking:** the API scans each user message against the canonical registry
-  (resolver) and passes resolved counterparties in.
-- **Light LLM fact pass:** the API extracts durable user facts (name, interests) as small JSON and
-  passes them in. Both are best-effort; a memory failure never blocks or ungrounds an answer.
+## Verification
+Turns, entities, and facts persist per conversation; `context()` recalls the user's name, interests,
+and recently discussed counterparties; different `conversation_id`s are fully isolated; a new id
+yields empty context; and an induced memory error still returns a grounded answer.
 
-## Non-goals
-No cross-conversation/user-level memory (per-conversation only); no domain/credit data (that lives
-in services); no LLM calls inside this component; no auth; no cloud/remote libSQL (embedded only).
-Fictional demo conversation data only — no secrets.
-
-## Acceptance criteria
-- Turns/entities/facts persist per conversation; `context()` recalls the user's name, interests, and
-  recently discussed counterparties; different `conversation_id`s are fully isolated; "New chat"
-  (new id) yields empty context.
-- Memory errors are swallowed by the API (answers still return, grounded).
-
-## Before changing this component
-Schema/interface changes touch [interfaces/api](../interfaces/api/CLAUDE.md) (the only consumer) and
-the root index. Keep it a pure store; extraction/linking stays in the orchestrating API.
+**Before changing:** schema or interface changes touch only [interfaces/api](../interfaces/CLAUDE.md)
+— keep it that way.

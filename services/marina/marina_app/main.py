@@ -37,6 +37,14 @@ def create_app() -> FastAPI:
     def _anchor(conn) -> str:
         return db.meta(conn, "anchor") or "1970-01-01"
 
+    def _as_of(conn, period: str | None) -> str:
+        """Envelope as-of for a period-scoped response: the date that period closes on (P42).
+
+        Reporting the anchor here would claim a historical answer was current, which breaks
+        provenance for any trend or comparison question.
+        """
+        return db.period_end_date(period) or _anchor(conn)
+
     @app.get("/api/v1/hvar", response_model=HvarResponse)
     async def hvar(request: Request, period: str | None = Query(None)):
         conn = db.connect()
@@ -52,7 +60,7 @@ def create_app() -> FastAPI:
                                   prior_period=r["prior_period"], prior_hvar_usd=r["prior_hvar_usd"],
                                   change_pct=r["change_pct"], period=r["period"]) for r in rows],
                 # HVAR carries the seeded STALE quality signal (F3 alignment).
-                **envelope_kwargs(request, SOURCE_SYSTEM, _anchor(conn), data_quality="STALE"),
+                **envelope_kwargs(request, SOURCE_SYSTEM, _as_of(conn, resolved), data_quality="STALE"),
             )
         finally:
             conn.close()
@@ -72,7 +80,7 @@ def create_app() -> FastAPI:
                                   portfolio_id=r["portfolio_id"], portfolio_name=r["portfolio_name"],
                                   stressed_pnl_usd=r["stressed_pnl_usd"], historical_peak_usd=r["historical_peak_usd"],
                                   historical_peak_label=r["historical_peak_label"], period=r["period"]) for r in rows],
-                **envelope_kwargs(request, SOURCE_SYSTEM, _anchor(conn)),
+                **envelope_kwargs(request, SOURCE_SYSTEM, _as_of(conn, resolved)),
             )
         finally:
             conn.close()
@@ -104,7 +112,7 @@ def create_app() -> FastAPI:
                 categories=[RwaCategoryRecord(category=c["category"], rwa_usd=c["rwa_usd"],
                                               approach=c["approach"], pct_of_total=c["pct_of_total"]) for c in cats],
                 total_rwa_usd=total, movement=movement,
-                **envelope_kwargs(request, SOURCE_SYSTEM, _anchor(conn)),
+                **envelope_kwargs(request, SOURCE_SYSTEM, _as_of(conn, resolved)),
             )
         finally:
             conn.close()
@@ -134,7 +142,7 @@ def create_app() -> FastAPI:
                     for bl, t in sorted(bl_totals.items())
                 ],
                 total_rwa_usd=round(sum(r["rwa_usd"] for r in rows), 2),
-                **envelope_kwargs(request, SOURCE_SYSTEM, _anchor(conn)),
+                **envelope_kwargs(request, SOURCE_SYSTEM, _as_of(conn, resolved)),
             )
         finally:
             conn.close()
@@ -179,9 +187,12 @@ def create_app() -> FastAPI:
                     value_usd=round(r["value_usd"], 2),
                     row_count=r["row_count"],
                 ))
+            # A grouped query can span periods; the envelope reports the latest one present.
+            latest = max((r.period for r in out_rows if r.period), default=None)
             return MarinaQueryResponse(
                 metric=metric, group_by=groups, filters=filters, rows=out_rows, total=len(out_rows),
-                **envelope_kwargs(request, SOURCE_SYSTEM, _anchor(conn)),
+                **envelope_kwargs(request, SOURCE_SYSTEM,
+                                  _as_of(conn, latest or filters.get("period"))),
             )
         finally:
             conn.close()
@@ -222,7 +233,9 @@ def create_app() -> FastAPI:
                                        total_capital_ratio_pct=r["total_capital_ratio_pct"],
                                        regulatory_min_cet1_pct=r["regulatory_min_cet1_pct"],
                                        total_rwa_usd=r["total_rwa_usd"]) for r in rows],
-                **envelope_kwargs(request, SOURCE_SYSTEM, _anchor(conn)),
+                # Full series or one period: the envelope reports the latest period returned.
+                **envelope_kwargs(request, SOURCE_SYSTEM,
+                                  _as_of(conn, max(r["period"] for r in rows))),
             )
         finally:
             conn.close()

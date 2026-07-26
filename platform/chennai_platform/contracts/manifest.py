@@ -33,4 +33,9 @@ class ExpectationsManifest(BaseModel):
     generated_at: str
     seed: int
     anchor_as_of_date: str
+    snapshot_dates: list[str] = Field(
+        default_factory=list,
+        description="Reporting snapshot dates every date-stamped system carries data on "
+                    "(month-ends then the anchor). Tests read these instead of date literals (P41).",
+    )
     scenarios: dict[str, ScenarioExpectation] = Field(default_factory=dict)

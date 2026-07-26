@@ -84,10 +84,13 @@ def _result(scope: str, entity_id: str, entity_name: str, base: float, shock: fl
 
 
 def generate_stress(
-    reg: Registry, anchor_facts: dict[str, AnchorFact], anchor: str
-) -> tuple[dict, dict[str, Any], dict[str, Any]]:
+    reg: Registry, facts_by_date: dict[str, dict[str, AnchorFact]], snapshots: list[str]
+) -> tuple[dict, dict[str, Any], dict[str, Any], dict[str, Any]]:
+    anchor = snapshots[-1]
+    anchor_facts = facts_by_date[anchor]
     scenarios_out = []
     results = []  # flat list of {scenario_id, as_of_date, ...result}
+    pf_names = {p["portfolio_id"]: p["name"] for p in reg.portfolios}
 
     for scenario in reg.scenarios:
         sid = scenario["scenario_id"]
@@ -100,22 +103,26 @@ def generate_stress(
             "assumptions": scenario["assumptions"],
             "parameters": _parameters(scenario),
         })
-        # Counterparty-level stressed results.
-        for cid, fact in anchor_facts.items():
-            r = _result("COUNTERPARTY", cid, fact.display_name, fact.nse_usd, shock)
-            r.update({"scenario_id": sid, "as_of_date": anchor})
-            results.append(r)
-        # Portfolio-level aggregate stressed results.
-        pf_names = {p["portfolio_id"]: p["name"] for p in reg.portfolios}
-        for pid, members in _PORTFOLIO_MEMBERSHIP.items():
-            base = round_millions(sum(anchor_facts[m].nse_usd for m in members if m in anchor_facts))
-            r = _result("PORTFOLIO", pid, pf_names.get(pid, pid), base, shock)
-            r.update({"scenario_id": sid, "as_of_date": anchor})
-            results.append(r)
+        # A stress run per snapshot date (P41): the shock is constant, so the stressed figure
+        # moves only because the base exposure moved — which is what makes the trend readable.
+        for d in snapshots:
+            facts = facts_by_date[d]
+            # Counterparty-level stressed results.
+            for cid, fact in facts.items():
+                r = _result("COUNTERPARTY", cid, fact.display_name, fact.nse_usd, shock)
+                r.update({"scenario_id": sid, "as_of_date": d})
+                results.append(r)
+            # Portfolio-level aggregate stressed results.
+            for pid, members in _PORTFOLIO_MEMBERSHIP.items():
+                base = round_millions(sum(facts[m].nse_usd for m in members if m in facts))
+                r = _result("PORTFOLIO", pid, pf_names.get(pid, pid), base, shock)
+                r.update({"scenario_id": sid, "as_of_date": d})
+                results.append(r)
 
     artifact = {
         "source_system": "stress-analyzer",
         "anchor_as_of_date": anchor,
+        "snapshot_dates": snapshots,
         "scenarios": scenarios_out,
         "results": results,
     }
@@ -123,9 +130,11 @@ def generate_stress(
     # S3 manifest: 2008 replay (historical) + 300bp (rate shock) for GS_001_NYC.
     s3_subject = "GS_001_NYC"
     hist = next(r for r in results
-                if r["scenario_id"] == "SCN-2008-REPLAY" and r["entity_id"] == s3_subject)
+                if r["scenario_id"] == "SCN-2008-REPLAY" and r["entity_id"] == s3_subject
+                and r["as_of_date"] == anchor)
     rate = next(r for r in results
-                if r["scenario_id"] == "SCN-RATE-300BP" and r["entity_id"] == s3_subject)
+                if r["scenario_id"] == "SCN-RATE-300BP" and r["entity_id"] == s3_subject
+                and r["as_of_date"] == anchor)
     s3_entry = {
         "scenario_id": "S3",
         "description": "Stressed results reconcile to madrisk base exposure (historical + rate shock).",
@@ -170,4 +179,41 @@ def generate_stress(
             "every scenario exposes parameters (shock_type, shock_pct, author, authored_at)",
         ],
     }
-    return artifact, s3_entry, s11_entry
+
+    # ---- S20 (P41): stressed-exposure trend across the snapshot dates --------
+    # Same scenario, same shock, four dates: the stressed figure tracks the base exposure, so
+    # "is our stressed exposure getting worse?" is answerable and traceable to the driver.
+    s20_scenario = "SCN-2008-REPLAY"
+    s20_points = [
+        {
+            "as_of_date": d,
+            "base_nse_usd": r["base_nse_usd"],
+            "stressed_nse_usd": r["stressed_nse_usd"],
+            "uplift_pct": r["uplift_pct"],
+            "pnl_usd": r["pnl_usd"],
+        }
+        for d in snapshots
+        for r in [next(x for x in results if x["scenario_id"] == s20_scenario
+                       and x["entity_id"] == s3_subject and x["as_of_date"] == d)]
+    ]
+    s20_entry = {
+        "scenario_id": "S20",
+        "description": "Stressed-exposure trend: one scenario re-run across the snapshot dates.",
+        "counterparty_id": s3_subject,
+        "as_of_date": anchor,
+        "prior_as_of_date": snapshots[-2],
+        "expected": {
+            "scenario_id": s20_scenario,
+            "shock_pct": next(s for s in scenarios_out
+                              if s["scenario_id"] == s20_scenario)["parameters"]["shock_pct"],
+            "snapshot_dates": snapshots,
+            "points": s20_points,
+        },
+        "invariants": [
+            "a stress result exists for the scenario at every snapshot date",
+            "base_nse_usd at each date equals the madrisk NSE at that same date",
+            "uplift_pct is materially constant across dates (the shock did not change)",
+            "stressed_nse_usd moves in the same direction as base_nse_usd",
+        ],
+    }
+    return artifact, s3_entry, s11_entry, s20_entry

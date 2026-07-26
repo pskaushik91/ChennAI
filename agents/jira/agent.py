@@ -87,7 +87,8 @@ def build_spec() -> AgentSpec:
     )
 
 
-def answer(question, history, llm, model, correlation_id, gateway=None, resolver=None,
-           guard=None, memory_context=None) -> AgentResult:
-    return run_agent(build_spec(), question, history, llm, model, gateway or make_gateway_client(),
-                     resolver or RegistryResolver(), correlation_id, guard, memory_context)
+async def answer(question, history, llm, model, correlation_id, gateway=None, resolver=None,
+                 guard=None, memory_context=None) -> AgentResult:
+    return await run_agent(build_spec(), question, history, llm, model,
+                           gateway or make_gateway_client(),
+                           resolver or RegistryResolver(), correlation_id, guard, memory_context)

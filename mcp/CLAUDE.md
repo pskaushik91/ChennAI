@@ -1,33 +1,109 @@
-# mcp/ — MCP Layer
+# mcp/ — Shared MCP Gateway
 
-## Purpose & boundary
-Container for the Model Context Protocol layer. The single [shared-gateway/](shared-gateway/CLAUDE.md) is **the only agent-facing adapter to the six REST source systems** (root rule 2). Transport: Phase 1–2 is an HTTP JSON tool server (P2); **Phase 3 adds a stdio (JSON-RPC) MCP server on the same shared gateway, retaining HTTP for tests (P24)**. **Phase 4 (WS3, P34) expands the tool surface on both transports** — the enriched data surfaces are promoted to namespaced tools with HTTP↔stdio parity maintained at the new tool count (partially reverses P31). Dedicated per-domain MCP servers (and full stdio-only replacement) are a deliberate, documented **Phase 5+** migration — **not** part of Phase 3.
+## What it is
+`shared-gateway/` is **the only agent-facing adapter to the six REST source systems** (root rule 2).
+It wraps them as namespaced, schema-validated tools, enforces per-agent scoping, and serves the same
+registry over **two transports**: a stdio (JSON-RPC) MCP server — the agent path in the running stack
+— and an HTTP `/tools` surface retained for deterministic tests (P24). Port **8300** (HTTP).
 
-## Links
-- Parent: [Root specification](../CLAUDE.md)
-- Child: [shared-gateway/](shared-gateway/CLAUDE.md)
-- Upstream: the six [services/](../services/CLAUDE.md) · Contracts: [platform/contracts](../platform/contracts/CLAUDE.md)
-- Consumers: all [agents/](../agents/CLAUDE.md)
+It holds no LLM logic, no business synthesis, no persistence beyond configuration, and no auth.
 
-## Governing source documents
-- [MCP design analysis](<../../ChennAI_MCP Architecture design analysis.md>) — Phase-1 shared decision, namespacing, evolution path
-- [Platform documentation](<../../ChennAI_Credit_Risk_Platform_Documentation.md>) — one MCP server wrapping REST APIs as tools
-- [Hallucination prevention doc](<../../ChennAI_hallucination prevention and data grounding.md>) — tool-description standard, scoped visibility
+## Binding rules
+- **Namespacing.** Every tool name is `<domain>.<action>` matching
+  `^(credit_risk|stress|limits|marina|work|lineage)\.[a-z_]+$`, asserted at import time by both
+  transports. Each domain maps 1:1 to a future dedicated MCP server. No un-namespaced tools.
+- **Transport parity by construction.** `main.py` (HTTP) and `stdio_server.py` serve the one
+  `registry.py::TOOLS` dict through the shared execution core `invoke.py`. Never fork the two.
+- **Tool-description standard.** Every tool defines a natural-language description with positive use
+  cases **and** explicit exclusions ("Do NOT use for X — use Y"), a typed input schema, and a typed
+  output schema embedding the envelope (`source_system`, `as_of_date`, `data_quality`,
+  `correlation_id`).
+- **Complete data, never truncated.** LLM-facing tool inputs must not expose truncation or
+  pre-ranking knobs; analysis tools return the full relevant dataset (root rule 11).
+- **Errors are structured, never fabricated.** Upstream down → `UPSTREAM_UNAVAILABLE`; upstream
+  response failing contract validation → `MALFORMED_UPSTREAM`. Never pass a payload through
+  unvalidated, never invent a result.
+- **Scoping is a guardrail, not a security boundary.** Caller identity is self-declared (no auth —
+  root rule 10, D5). `agent_can_call` allows a tool if its **domain** or its **exact name** is in
+  scope; `agent=None` (discovery/tests) is allowed; an *unknown* agent name is denied. It guards
+  against accidental out-of-scope use by an agent loop and must never be described as a security
+  control.
+- **Read-only.** No write-capable tools, no direct datastore access, no LLM calls, no caching that
+  could silently serve stale data.
 
-## What must be built later
-Only the shared gateway (see child). Phase 3 adds the stdio MCP transport on it (P24). If tool count or ownership pressure ever justifies splitting into per-domain servers, that is a **Phase 5+** decision to be recorded in `docs/architecture/decisions.md` — the namespacing rules below make the split mechanical.
+## Registry
+`gateway_app/registry.py` (`TOOLS`, `AGENT_SCOPES`) is the single source of truth. The tables below
+are generated from it — run `make gen` after any registry change; `make gen-check` (and the contract
+suite) fails if they are stale. Full descriptions and the REST surface behind each tool:
+[docs/contracts/tool-catalogue.md](../docs/contracts/tool-catalogue.md).
 
-## Namespacing rule (binding)
-Every tool name is `<domain>.<action>`: domains `credit_risk`, `stress`, `limits`, `marina`, `work`, `lineage`. Each domain maps 1:1 to a future dedicated MCP server and (mostly) 1:1 to a source system. No un-namespaced tools may be registered.
+The 8 names required by the root prompt (`credit_risk.get_nse`, `stress.get_scenario`,
+`limits.get_status`, `marina.get_capital`, `marina.get_hvar`, `marina.get_rwa`, `work.get_issues`,
+`lineage.get_metadata`) are the mandatory minimum. Legacy camelCase names from the source docs
+(`getMadRiskData`/`getCreditRiskData`, `getLMSLimitData`, …) are recorded as future compatibility
+aliases only — decision D1; do not implement them.
 
-## Non-goals
-No dedicated per-domain servers, no write-capable tools, no direct datastore access, no LLM calls inside the MCP layer, no auth (D5).
+<!-- BEGIN GENERATED: tool-registry -->
+<!-- Generated by scripts/gen_artifacts.py — do not edit by hand; run `make gen`. -->
 
-## Interfaces / data / security / acceptance / tests
-All concrete requirements live in [shared-gateway/CLAUDE.md](shared-gateway/CLAUDE.md); this file only fixes the layer boundary and namespacing rule.
+**Current registry: 22 tools.**
 
-## Before changing this component
-Adding a domain namespace requires a decisions.md entry and updates to [docs/contracts](../docs/contracts/CLAUDE.md) tool catalogue and agent scopes.
+| Tool | Wraps |
+|---|---|
+| `credit_risk.get_nse` | MadRisk Credit `GET /api/v1/nse` |
+| `credit_risk.get_exposure_products` | MadRisk Credit `GET /api/v1/exposure/products` |
+| `credit_risk.list_counterparties` | MadRisk Credit `GET /api/v1/counterparties` |
+| `credit_risk.get_intraday` | MadRisk Credit `GET /api/v1/exposure/intraday` |
+| `credit_risk.get_utilization_overview` | MadRisk Credit `GET /api/v1/utilization` |
+| `stress.list_scenarios` | Stress Analyzer `GET /api/v1/scenarios` |
+| `stress.get_scenario` | Stress Analyzer `GET /api/v1/results` |
+| `limits.get_status` | LimMon `GET /api/v1/limits` |
+| `limits.get_breaches` | LimMon `GET /api/v1/breaches` |
+| `limits.get_limit_audit` | LimMon `GET /api/v1/limit-audit` |
+| `marina.get_capital` | Marina Data `GET /api/v1/capital-ratios` |
+| `marina.get_hvar` | Marina Data `GET /api/v1/hvar` |
+| `marina.get_gsst` | Marina Data `GET /api/v1/gsst` |
+| `marina.get_rwa` | Marina Data `GET /api/v1/rwa` |
+| `marina.get_desk_rwa` | Marina Data `GET /api/v1/rwa/desks` |
+| `marina.run_query` | Marina Data `GET /api/v1/query` |
+| `marina.get_fx_rates` | Marina Data `GET /api/v1/fx/rates` |
+| `work.get_issues` | JIRA / Confluence (Quill) `GET /api/v1/issues` |
+| `work.get_releases` | JIRA / Confluence (Quill) `GET /api/v1/releases` |
+| `work.list_documents` | JIRA / Confluence (Quill) `GET /api/v1/documents` |
+| `work.get_document` | JIRA / Confluence (Quill) `GET /api/v1/documents/{doc_id}` |
+| `lineage.get_metadata` | Atlas / Lineage `GET /api/v1/metadata` |
 
-## Execution & verification
-Verified entirely through the child's checks plus one structural check: every registered tool name matches `^(credit_risk|stress|limits|marina|work|lineage)\.[a-z_]+$`.
+| Agent | Scope |
+|---|---|
+| `orchestrator` | `*` |
+| `nse-stress` | `credit_risk`, `lineage`, `marina.get_fx_rates`, `stress` |
+| `limmon` | `limits`, `lineage`, `marina.get_fx_rates` |
+| `jira` | `lineage`, `work` |
+| `capital-rwa` | `lineage`, `marina` |
+| `gsst-hvar` | `lineage`, `marina`, `stress` |
+| `release-notes` | `lineage`, `work` |
+
+<!-- END GENERATED: tool-registry -->
+
+## Interfaces
+Owns tool discovery + execution over both transports, and the registry config. Consumes the six
+services' `/api/v1` REST APIs. Consumed by all [agents/](../agents/CLAUDE.md);
+`GATEWAY_TRANSPORT=stdio|http` selects the transport in the agent client.
+
+Knowledge retrieval is **not** wrapped here — agents call
+[knowledge/atlatica retrieval](../knowledge/CLAUDE.md) directly.
+
+## Verification
+Contract tests cover every registered tool on **both** transports (`tests/contract/test_mcp_stdio.py`
+asserts discovery, description compliance, the namespacing regex, per-tool invoke envelopes, scope
+denial, and HTTP↔stdio payload parity). Integration tests drive tools through agents; evaluation F1
+(downed upstream) and F4 (malformed upstream) target this component. Every call emits one audit
+record ([platform/](../platform/CLAUDE.md) observability).
+
+**Before changing:** a tool add/rename/schema change touches
+[platform/contracts](../platform/CLAUDE.md), the scoping matrix, the affected specialist's prompt and
+`build_spec()`, and the generated artifacts (`make gen`). Rerun the contract + agent integration
+suites. Adding a **domain namespace** additionally requires a `docs/architecture/decisions.md` entry.
+
+**Phase 5+ (recorded, not scheduled):** full stdio-only replacement of the HTTP surface, per-domain
+MCP-server extraction with per-domain credentials/audit, D1 compatibility aliases.

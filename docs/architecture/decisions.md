@@ -23,8 +23,15 @@ camelCase names are future compatibility aliases only; not implemented in Phase 
 **Decision:** Scenario definitions/runs live in stress-analyzer; aggregated GSST/HVAR/RWA/capital
 reporting lives in marina. Phase 2.
 
-## D5 — MadAuth JWT / Quill / LimMon / MRM/NAC are production concepts
+## D5 — MadAuth JWT / Quill / MRM/NAC are production concepts
 **Decision:** POC implements no auth and no governance workflow; documented in `docs/governance`.
+**Scope clarification (2026-07-25):** this decision covers **governance and auth concepts only** —
+enterprise authentication (MadAuth JWT), the document/integration layer (Quill), and model-risk
+governance (MRM/NAC). It does **not** cover limit monitoring. **LimMon is fully implemented** in the
+POC: a running FastAPI simulator on port **8103** (`services/limmon`, `source_system="lms"`) with
+three gateway tools (`limits.get_status`, `limits.get_breaches`, `limits.get_limit_audit`) and its
+own specialist agent (`agents/limmon`). It is exercised by scenarios S2, S12, S19, F5 and the live
+gate. An earlier revision of this list wrongly included LimMon, which contradicted that; see P44.
 
 ## D6 — RAGi / vector-DB RAG (superseded by P26)
 **Decision (original):** Atlatica used deterministic lexical retrieval; embeddings optional later.
@@ -685,9 +692,10 @@ whenever retrieval is absent (all prior orchestrator/streaming/evaluation suites
 + integration tests cover the client, the tool dispatch, single/cross-domain enrichment, the anomaly
 gating, and the retrieval-absent no-op.
 
-## P40 — "LMS/OMAI" → "LimMon" rebrand (code + display, data tokens kept) + chat UX: read-from-top scroll & Stop control
+## P40 — "LMS" → "LimMon" rebrand (code + display, data tokens kept) + chat UX: read-from-top scroll & Stop control
 **Date:** 2026-07-20
-**Context:** Post-Phase-4 product-owner requests: (1) rebrand the limit system from "LMS/OMAI" to
+**Context:** Post-Phase-4 product-owner requests: (1) rebrand the limit system (previously carrying
+the legacy label "LMS" plus a second legacy acronym) to
 **"LimMon"** across the repo; (2) the transcript auto-scrolled to the *bottom* of a finished answer,
 forcing the user to scroll back up to read a long reply from the start; (3) no way to cancel an
 in-flight response. The rebrand's depth was an explicit user choice among three options; they chose
@@ -723,12 +731,337 @@ in-flight response. The rebrand's depth was an explicit user choice among three 
   shown next to Send while `busy`; clicking it aborts, drops the pending placeholder (keeping the
   user's message so they can resend), and shows no error bubble. `.stop` is a solid red `#c0392b`
   (WCAG-AA ≥4.5:1 with white — the theme `--red` #e5484d failed axe at 3.9:1).
-**Consequences:** no user-facing "LMS/OMAI" remains; a `lms`/`OMAI` grep now returns only the
-intentionally-kept internal data tokens/handles. Verified: **237 pytest + 28 vitest** green;
+**Consequences:** no user-facing legacy limit-system label remains; an `lms` grep now returns only
+the intentionally-kept internal data tokens/handles. Verified: **237 pytest + 28 vitest** green;
 Playwright chat + phase3 + **a11y (zero serious/critical)** green plus a targeted browser check of
 read-from-top scroll and clean Stop; seeds byte-identical; live smoke (gpt-5.4-nano) returns a
-grounded **BREACH** for a LimMon limit question with `source_system: lms` provenance. **Flagged
-semantic oddity:** the governance term **"OMAI"** in decision **D5** (MadAuth JWT / Quill / OMAI /
-MRM/NAC) and the governance docs — a production *governance-framework* name, not the limit system —
-was also changed to "LimMon" per the literal instruction; it can be reverted in those ~4 mentions if
-unintended, independently of the system rename.
+grounded **BREACH** for a LimMon limit question with `source_system: lms` provenance. **Known
+over-reach at the time, since resolved:** the rename was applied by token, so a second legacy
+acronym that named a production *governance framework* (listed in D5 alongside MadAuth JWT, Quill,
+and MRM/NAC) was also rewritten to "LimMon" — which wrongly implied limit monitoring was an
+unimplemented governance concept. Resolved in **P44**.
+
+## Post-Phase-4 implementation decisions
+
+## P41 — Month-end reporting snapshots so trends and date comparisons are answerable
+
+**Date:** 2026-07-25
+**Context:** The product owner asked for data "as of three different dates" so users can ask how a
+figure moved over time. Auditing the seeds showed the platform was only *partly* time-aware:
+madrisk exposures/products carried 90 daily dates and marina carried 6 quarters + 95 daily FX
+dates, but **LimMon limits (182 rows), stress results (312 rows) and madrisk intraday were each a
+single anchor-date snapshot** — so the two most natural "how did this change?" questions (limit
+utilization, stress uplift) had no history at all. Worse, where daily history *did* exist it was
+i.i.d. noise around a fixed level (`anchor_util + uniform(-0.06, +0.04)` per day), so a trend
+question would have produced jitter narrated as signal.
+**Decision:**
+- **Snapshot dates (user-selected):** the three **month-ends** `2026-04-30`, `2026-05-31`,
+  `2026-06-30`, plus the existing anchor `2026-07-01` retained as "current" — four as-of dates in
+  every previously single-date domain. The anchor is kept because dropping it would break the
+  cross-system reconciliation invariant (LimMon entity `utilized_usd` == madrisk NSE at the anchor)
+  and invalidate ~46 existing test literals. Defined once in
+  `platform/chennai_platform/shared/calendar.py` (`SNAPSHOT_DATES`), imported by
+  `data/canonical/build.py`, published as `calendar.snapshot_dates` in the registry and as
+  `snapshot_dates` at the top level of the expectations manifest so tests read them, never literals.
+- **No new tools (user-selected):** trend answers use repeated dated calls to the existing tools —
+  the pattern S16 already proved. Zero contract, gateway or transport change; tool count stays 22 on
+  both transports. The mitigation is prompt-side: `run_agent` appends a REPORTING DATES line
+  (`snapshot_dates_sentence()`) to every specialist's system prompt, because otherwise the model has
+  no way to know a dated tool can be asked for anything but "latest" (the same gap that motivated P20).
+- **Behaviour archetypes, not one drift model (user request: "natural variances across
+  counterparties"):** each counterparty is assigned one of seven shapes — `STABLE`, `CLIMB`,
+  `DETERIORATE`, `IMPROVE`, `VOLATILE`, `SPIKE_RECOVER`, `STEP` (`data/seeds/common.py`) — pinned for
+  the scenario-critical names and drawn from a weighted pool otherwise. Targets land **exactly** on
+  the snapshot dates (so month-over-month arithmetic and cross-system reconciliation are clean);
+  intermediate days interpolate with archetype-scaled noise. The resulting book is 12 rising, 10
+  falling, 14 flat. Archetypes are drawn *after* `limit`/`anchor_util` so the anchor distribution
+  (`_WARNING_TARGETS`, `_MID_IDS`) and S1/S16 are unchanged in character.
+- **Per-day RNG sub-streams** (`f"{RANDOM_SEED}:{cid}:{d}"`) replace the sequential per-counterparty
+  stream, so changing the date set no longer shifts every downstream money draw.
+- **Two runtime defects fixed** — found by the new tests, and blocking regardless of the data:
+  `ToolFirstGuard` keyed successes by tool name alone, so calling one tool once per date kept **only
+  the last date** (now retains every call; `get()` still returns the latest, new `get_all()` returns
+  all, `all_successes()` maps repeats to a list so the LLM sees every date).
+  `build_standard_result` likewise built claims from the latest call only (now builds one round per
+  call, warnings from the final round, and stamps `[as of <date>]` into claim text when a tool spans
+  several dates). `_severity_from_claims` took the max across all dates, so an April breach kept a
+  red badge forever — now scoped to the latest date present.
+- **New scenarios S18/S19/S20**: NSE utilization trend (78.0 → 81.0 → 85.0 → 87.0, crossing into the
+  warning band), limit-breach *emergence* (NONE → WARNING → BREACH → BREACH on the S2 hard-breach
+  product), and stressed-exposure trend (base moves, uplift constant at ~48%). Generation fails if
+  any of their invariants break (`_check_trend`, plus the cross-system checks now run at **every**
+  snapshot date rather than only the anchor).
+**Consequences:** LimMon 182→728 rows, stress 312→1,248, intraday 144→576; madrisk exposures
+unchanged at 3,240. Seed regeneration stays byte-identical (P32). Seeded figures changed on every
+date — absorbed because tests assert against the manifest, and the anchor date itself did not move.
+Verified: **256 pytest** (was 237: +9 multi-date contract, +3 trend integration, +6 trend runtime,
++1 manifest snapshot_dates) and **28 vitest** green.
+
+## P42 — Marina reports the queried period's own as-of date, and resolves periods backwards
+
+**Date:** 2026-07-25
+**Context:** Two marina defects made historical answers untrustworthy, which only mattered once
+trend questions became possible (P41). `main.py:_anchor(conn)` returned `meta['anchor']` for
+`/hvar`, `/gsst`, `/rwa`, `/rwa/desks`, `/query` and `/capital-ratios` regardless of the period
+queried, so a 2026-Q1 answer carried provenance claiming it was as-of the anchor. Separately
+`db.resolve_period` did an exact-match existence check and fell back to *latest*, so an unknown
+historical period silently returned **newer** data — the opposite of decision P20's
+latest-on-or-before rule that madrisk/limmon/stress all follow.
+**Decision:** added `db.period_end_date()` (`YYYY-Qn` → the date the quarter closes) and a
+`_as_of(conn, period)` helper; every period-scoped envelope now reports the resolved period's end
+date, falling back to the anchor only when there is no period. `/query` and the full
+`/capital-ratios` series report the latest period present in the result. `resolve_period` now
+selects `MAX(period) WHERE period <= requested`, matching P20.
+**Consequences:** blast radius was small — the contract suites' `_envelope_ok` helper asserts
+envelope *shape*, not the date value, and the one chat-level date assertion is on a madrisk claim.
+Covered by `tests/contract/test_multi_date.py` (`test_marina_envelope_reports_the_queried_period_not_the_anchor`,
+`test_marina_period_resolution_is_latest_on_or_before`).
+
+## P43 — Narration must know the entity resolution and see every fetched row
+
+**Date:** 2026-07-25
+**Context:** Found by the first *live* trend turns (P41's deterministic tests passed throughout —
+these were narration-layer faults the doubles could not catch). Two separate failures, both of which
+made a correctly-grounded trend answer read as a refusal:
+1. Asked "how has **Goldman Sachs** utilization changed…", the agent fetched all four dates for
+   `GS_001_NYC` correctly, then replied *"the dataset does not contain any rows for Goldman Sachs…
+   what I do have is Golden State Securities (demo)"* and asked the user to confirm the mapping.
+   `_narrate` only ever received the grounded rows — never the alias→entity resolution the tool loop
+   had already performed — so the business name in the question and the fictional display name in the
+   rows looked like different entities (decision D10 makes this collision the norm, not an edge case).
+2. With that fixed, the answer became *"the grounded `rows` data is empty in the calculation
+   environment"*. `_extract_rows` only walked `dict` values containing an `items` list, so it missed
+   **both** shapes a trend turn produces: a *list* of responses (one per date) and the **flat
+   single-record** response of `credit_risk.get_nse`, which has no `items` at all. The latter is
+   long-standing — `rows` was empty for *every* single-record answer; it went unnoticed because a
+   one-record answer can be read straight from the JSON without the calculator.
+**Decision:**
+- `run_agent` accumulates `resolutions` (alias → `{counterparty_id, display_name}`) as
+  `resolve_counterparty` runs, and passes them to `_narrate`, which prepends an ENTITY RESOLUTION
+  line: *"'Goldman Sachs' IS GS_001_NYC (Golden State Securities (demo))… never say the entity is
+  missing, never ask the user to confirm the mapping."*
+- `_extract_rows` now handles three shapes: a primary row collection (`items`/`snapshots`/`rows`,
+  each row stamped with the response's `as_of_date` so dates stay distinguishable), a flat record
+  (the record *is* the row), and a list of responses (flattened). `products` is deliberately **not**
+  a collection key — it is a breakdown nested inside a record, so the record is the row we want; an
+  empty list also falls through to the record rather than yielding nothing.
+**Consequences:** the same question now returns a per-date table with exact figures, `calculate`-
+derived percentage-point deltas, direction, and the OK→WARNING transition. `rows` is now non-empty
+for single-record answers too, so aggregate questions over them can be computed exactly rather than
+mentally. Verified: **259 pytest** green (+3 `_extract_rows` shape tests); live gate 6/6 on
+`gpt-5.4-nano`; live S18 (NSE trend) and S19 (breach emergence) answers both correct across four dates.
+
+## P44 — D5 covers auth/governance only; LimMon is implemented. Legacy acronym removed repo-wide
+
+**Date:** 2026-07-25
+**Context:** Two related problems, both documentation-side, surfaced by a full doc-vs-code audit.
+1. **A semantic contradiction.** P40's rename was applied by token, so a legacy acronym that named a
+   production *governance framework* — listed in **D5** next to MadAuth JWT, Quill, and MRM/NAC — was
+   rewritten to "LimMon" along with the limit system. Four lines (the D5 heading, root §9's D5 row,
+   and two lines in `docs/governance/CLAUDE.md`) therefore asserted that **limit monitoring is an
+   unimplemented production governance concept**, while LimMon is in fact a running service on 8103
+   with three gateway tools and its own specialist agent. This contradicted the root index and D5 —
+   the two documents a fresh session treats as most authoritative.
+2. **Residual legacy token.** The acronym still appeared in the historical P40 record and the
+   implementation-status report. Product-owner instruction: the token must not appear anywhere in the
+   repo, and the docs must state the real status of limit monitoring.
+**Decision:**
+- **D5's scope is narrowed to auth/governance only** — MadAuth JWT (authentication), Quill
+  (document/integration layer), MRM/NAC (model-risk governance). The legacy acronym is **removed, not
+  restored**: reverting it would have reintroduced a token the owner does not want in the repo, so the
+  governance concept is now referred to descriptively where it must be referenced at all.
+- **LimMon's implemented status is stated explicitly** in all four places, and the root §9 D5 row plus
+  `docs/governance/CLAUDE.md` now carry a "limit monitoring is NOT in this set" carve-out. The
+  `enterprise-concepts-map.md` deliverable spec is instructed **not** to list limit monitoring as out
+  of scope.
+- **P40's grep gate is amended:** the gate is `lms` (data tokens only, intentionally kept) — the second
+  legacy acronym is now absent from `ChennAI/` entirely, so it needs no carve-out. P40's own text
+  records the over-reach and points here.
+- **Historical records are corrected, not rewritten:** P40 and the implementation-status entry keep
+  their dates, counts, and findings; only the legacy token is replaced with a neutral description and
+  the "flagged for the owner" item is closed as resolved. The upstream read-only source documents
+  (outside `ChennAI/`) keep their original terminology by design (root §2, §10) — the same intentional
+  mismatch P30 already records.
+**Consequences:** the token returns **zero** word-boundary hits inside `ChennAI/` (`grep -rnw`; note a
+plain substring search still matches unrelated identifiers that happen to contain those four letters,
+such as the plural of "domain" — so the gate is a word-boundary grep). D5 no longer contradicts the
+implemented system; a reader of root §9 or D5
+now learns that LimMon is live and where it lives. Documentation-only — **no code, tests, seeds, IDs,
+`source_system` tokens, tool names, or display strings changed**. Verified: **259 pytest** green,
+zero broken internal doc links.
+
+## P45 — Parallel async specialist fan-out, per-specialist timeout + isolation, start/finish progress events
+
+**Date:** 2026-07-26
+**Context:** The orchestrator ran its specialists in a **sequential `for` loop**
+(`agents/orchestrator/orchestrator.py`, whose own comment read *"Sequential — each is
+independent"*). Every component spec claimed otherwise: root `CLAUDE.md` §5 rule 6 and
+`docs/phase-2-handoff.md` promised "safe parallel lookups"; `agents/orchestrator/CLAUDE.md`
+promised "run independent tasks in parallel **with per-task timeouts**", "parallel fan-out **via
+asyncio**", and "integration tests for … parallelism"; `agents/CLAUDE.md` stated "orchestrator
+handles cross-agent parallelism". None of it was implemented, no ADR recorded the deviation, and
+no parallelism test existed. Cost: each specialist makes up to ~12 sequential model round-trips
+(5 tool-loop + 6 narration + a flush), and routing selects up to 3 specialists via the LLM router
+(up to 6 via deterministic keywords), so a cross-domain turn serialised work that is almost
+entirely network wait. Three gaps travelled with it: **no per-specialist timeout**, **no failure
+isolation** (any specialist raising propagated to the API's blanket handler and discarded every
+other specialist's completed work), and **no concurrency cap**.
+
+**Decision:**
+- **Full asyncio conversion, not a thread pool.** The whole I/O chain became coroutines: the
+  gateway clients (`httpx.AsyncClient`), the retrieval client, `knowledge_tools.dispatch`, the
+  shared runtime loop (`run_agent`/`_narrate`/`_execute_tool_call`), all six specialist
+  `answer()` functions, every LLM-calling orchestrator helper, and the API's `_handle_chat`/
+  endpoints. Threads were rejected because the stdio MCP client is **natively async underneath**
+  and was only sync because of a `ThreadPoolExecutor(max_workers=1)` + nested `asyncio.run`
+  bridge — async **deletes** that bridge outright and makes stdio timeouts genuinely cancellable
+  (a nested `asyncio.run` on a worker thread cannot be interrupted). It also stops `async def
+  chat` blocking the FastAPI event loop for a whole turn, which previously limited the API to one
+  in-flight chat at a time.
+- **`get_async_llm_client()`** added beside `get_llm_client()` in `platform/chennai_platform/
+  shared/llm.py`. This **extends** rather than breaks the single-factory rule (`agents/CLAUDE.md`
+  rule 7): config is still read in exactly one place, no endpoint or key is hard-coded. The sync
+  factory stays for `knowledge/atlatica/ingestion/ingest.py`, a batch CLI with no event loop.
+- **`LLM_TIMEOUT_SECONDS` (default 60) is set on both clients.** Found during live verification:
+  the OpenAI SDK's own default is **600 s per request** with retries, so one stalled provider call
+  could outlast any sane specialist budget. It did exactly that once — a live S18 turn hung ~15.5
+  min. That run also exposed a subtlety worth recording: `asyncio.wait_for` raises `TimeoutError`
+  only after the inner coroutine *finishes cancelling*, so a 600 s deadline surfaced at 934 s.
+  A late `TimeoutError` therefore means slow cancellation, **not** a blocked event loop — the
+  initial diagnosis here was wrong, and re-measuring (plain asyncio, uvloop, and under uvicorn,
+  all 16–22 s) is what corrected it. With a 60 s per-call bound the specialist timeout is now the
+  effective ceiling and a stuck provider degrades to an honest `PARTIAL`.
+- **Fan-out via `asyncio.gather(..., return_exceptions=True)`**, which returns results in **input
+  order** regardless of completion order. That is load-bearing, not incidental:
+  `_sectioned_narrative` zips `agents` with `results` positionally, `_merge` flattens claims in
+  results order, and the API reads `claims[0].as_of_date`. A dedicated test pins it.
+- **Bounds:** `SPECIALIST_TIMEOUT_SECONDS` (default **90**) and `MAX_CONCURRENT_SPECIALISTS`
+  (default **4**), both env-overridable. 90 s covers a legitimate ~12-round-trip specialist while
+  staying below the Playwright and live-smoke client timeouts, so a hung provider surfaces as an
+  honest partial answer rather than a client-side hang. 4 exceeds the LLM router's own cap of 3
+  while bounding provider concurrency when deterministic keyword routing matches more agents.
+  The `Semaphore` is constructed **inside** `run_orchestrator` — a module-level one would latch
+  onto whichever event loop touched it first, which breaks across the suite's many loops.
+- **Failure isolation → honest `PARTIAL`.** A specialist that times out or raises becomes an
+  `AgentResult(status=FAILED, claims=[], limitations=[...])` via `_failed_specialist`. Zero claims
+  means zero fabricated provenance, so root rules 3 and 4 hold **structurally**, not by prompt.
+  Only the exception *type* is user-visible; detail stays in the logs (root §6). `_merge` now
+  returns `PARTIAL` when some specialists produced claims and others failed, `FAILED` only when
+  nothing grounded. No new contract types — `AgentStatus.PARTIAL/FAILED` already existed.
+- **`_result_to_chat` changed in the same step, deliberately.** It branched on
+  `status == AgentStatus.OK`, so introducing `PARTIAL` without touching it would have *silently
+  discarded the grounded answer* and shown only the limitation text. It now accepts `OK` **and**
+  `PARTIAL`, and appends `DataQuality.PARTIAL` to the quality set so the wire response says
+  PARTIAL (`_worst_quality` keeps `STALE` winning).
+- **`CancelledError` is re-raised.** `gather(return_exceptions=True)` captures a *child's*
+  `CancelledError` into the results list; without an explicit re-raise, a user pressing Stop would
+  render as every specialist "failing". The SSE endpoint now also **cancels the orchestrator on
+  client disconnect** — the previous `threading.Thread(daemon=True)` could not be cancelled, so a
+  Stop left the whole fan-out running server-side.
+- **Progress events:** `agent_running` is replaced by **`agent_started` / `agent_finished`**, and
+  `ChatProgressEvent` gains an optional `status` (the specialist's outcome). The ordering promise
+  in P28 is deliberately weakened: `classifying` first, `final` last, every `agent_finished(X)`
+  after its `agent_started(X)`, `synthesizing` after all finishes — but the pairs **interleave
+  arbitrarily**. `ProgressCallback` is now 3-arity. `agent_started` fires **inside** the semaphore
+  so the UI reports what is running, not what is queued.
+- **`load_agent_module` is cached** (`agents/load.py`) with a `preload_all()` warm-up. This is a
+  correctness prerequisite, not an optimisation: it previously ran `exec_module` on *every* call,
+  which under `gather` means concurrent module execution racing on import side effects.
+- **Tests use `anyio`, not `pytest-asyncio`.** `anyio` was already an installed dependency with
+  its pytest plugin registered, so no new test dependency, no `pytest.ini`, and `make test` is
+  unchanged. `tests/conftest.py` (the repo's first) pins the backend to asyncio.
+
+**Deliberately deferred, with reasons:**
+- **HTTP client pooling** (a fresh `httpx.AsyncClient` per call). A cached client binds to one
+  event loop while `_STATE` is a process global and the suite creates many loops — a real
+  cross-loop `RuntimeError`. The payoff is also tiny: a local TCP connect is ~0.1 ms against
+  multi-second model round-trips.
+- **Persistent stdio MCP sessions** (a gateway subprocess still spawns per call). A long-lived
+  session must live inside one task and cancel scope, which conflicts directly with per-specialist
+  `asyncio.wait_for` cancellation. Peak concurrent subprocesses is bounded by the semaphore (4),
+  since each specialist's own tool calls stay serial.
+- **Intra-specialist tool-call parallelism.** `results.py` builds P41 trend claims by *index*
+  across `guard.get_all(tool)` lists, so `record_success` ordering is load-bearing. The
+  `for tc in tool_calls` loop stays serial.
+- **Async memory store.** `memory/store.py` uses `libsql_client.create_client_sync`; the calls are
+  local file I/O and memory is explicitly "enhancement, not correctness".
+
+**Consequences:** a cross-domain turn now costs roughly the slowest specialist instead of the sum.
+The build was staged so the risky part was provable: step 3 converted the entire I/O chain to
+async **while keeping the loop sequential**, so all 259 pre-existing tests — including the exact
+progress-event ordering assertion — had to pass unchanged before any semantics moved. Verified:
+**267 pytest** green (259 existing + 8 new in `tests/integration/test_orchestrator_parallel.py`),
+also green under `-W error::RuntimeWarning` (the un-awaited-coroutine gate) and
+`PYTHONASYNCIODEBUG=1`; **41 vitest** green (+14 for the new `src/progress.ts`); the new
+concurrency test was falsified by forcing `MAX_CONCURRENT_SPECIALISTS=1`, which fails it with
+"expected 3 concurrent specialists, saw 1". Two assertions in `test_streaming_routing.py` were
+rewritten from exact event sequences to lifecycle invariants, since asserting a fixed interleaving
+of parallel work would assert a scheduling accident.
+
+**Live verification (2026-07-26, model `gpt-5.4-nano`, `GATEWAY_TRANSPORT=stdio`):**
+- `scripts/live_smoke.py` — **6/6 turns passed** (S1, S15, S16, S17, S18, F2 ambiguity).
+- **Parallelism proven on the wire**, not merely by wall clock. A cross-domain SSE turn emitted
+  `agent_started(nse-stress)` → `agent_started(limmon)` → `agent_finished(limmon)` →
+  `agent_finished(nse-stress)`: both specialists in flight before either finished, and completion
+  order inverted relative to start order while the merged result order stayed routed order.
+- **Partial degradation proven against a genuinely dead dependency** — the `lms` simulator was
+  killed mid-session. The cross-domain turn returned **HTTP 200, `data_quality=PARTIAL`**, kept the
+  grounded madrisk-credit NSE figures, and named the failure precisely
+  (`limits.get_status` / LimMon / `UPSTREAM_UNAVAILABLE`). No LimMon figure was invented; the one
+  limit value shown was `credit_risk.get_nse`'s own, attributed to MadRisk Credit.
+- **28 Playwright** end-to-end specs green; **267 pytest** re-run green after the timeout change.
+- Logs across all nine services: no unhandled exceptions (every `ERROR`/`NOT_FOUND` match is an
+  `INFO … handled error` from deliberate negative-path traffic) and no secret-shaped tokens.
+
+## P46 — A limit hierarchy's status is code-computed as the worst level, and code-computed findings reach the narrator
+
+**Date:** 2026-07-26
+
+**Context:** Asked "for DB_002_FRA, what is the NSE utilization and the limit breach status?", the
+cross-domain answer's prose read *"Limit breach status: NONE (no breach)"* while the code-computed
+`severity` field on the same response was correctly `BREACH`. Both statements were traceable to real
+data: per the seed manifest, `S2.expected.entity_unbreached.breach_status = NONE` and
+`S2.expected.hard_breach.breach_status = BREACH` (`PRD-FXD`, $0.91B utilized vs a $0.88B HARD limit).
+The narrator had answered from the ENTITY row of a hierarchy whose PRODUCT sub-limit was in hard
+breach. The Playwright S2 and cross-domain specs stayed green because the badge they assert is derived
+from claim values, so the contradiction lived only in the prose — the part a user actually reads.
+
+**Root cause (two defects, one principle).** Root rule 11 requires classifications be computed in code
+from values, never left to prose. "Is this counterparty in breach?" is a classification, and for the
+limit hierarchy nothing in code ever computed it:
+
+1. `agents/limmon/agent.py` emitted one claim per hierarchy row and nothing else, so the claim set was
+   a **flat list with no rollup**. Which row represents "the" status was genuinely undetermined in the
+   facts; the narrator picked one. This is unlike NSE utilization, where the WARNING/BREACH threshold
+   *is* code-computed — the rule was honoured there and silently skipped here.
+2. Specialists compute material findings into `warnings` (the HARD BREACH row was correctly there all
+   along), but **neither prose writer was given them**: `_narrate` in `agents/_runtime/loop.py`
+   received only the raw rows, and `_synthesize` in the orchestrator received only `r.claims`. So a
+   classification the code had already made could not constrain the sentence describing it.
+
+**Decision:**
+- `hierarchy_status_rollup()` in `agents/_runtime/results.py` computes the worst stored status across a
+  hierarchy (`NONE < WARNING < BREACH < CRITICAL`) and returns the row carrying it. The ranking lives
+  in code, not in a prompt.
+- LimMon emits that rollup as its **leading claim**, naming the worst status, its HARD/SOFT type, and
+  the level that carries it — and, when a clean ENTITY row sits above a breached sub-limit, saying
+  explicitly that the entity level does not clear it. It carries `value=None`/`unit=None`, so the
+  API's `_severity_from_claims` (which reads `%` claim values) is provably unaffected.
+- `material_findings_directive()` renders code-computed warnings as a binding block, and is now passed
+  into **both** prose paths — specialist narration and cross-domain synthesis. It returns `""` when
+  there are no findings, so the common case is byte-identical.
+
+**Why not just strengthen the prompt:** that would leave the classification itself undetermined in the
+facts. The rollup makes the correct answer a grounded, provenance-carrying claim that flows to
+synthesis and the UI provenance list; the directive then prevents prose from contradicting it. Both
+halves are needed — the first supplies the fact, the second stops it being dropped.
+
+**Verification:** `tests/integration/test_limit_hierarchy_rollup.py` (13 hermetic tests): the rollup is
+order-independent and ranks CRITICAL above BREACH; LimMon leads with it and names the breached level;
+the rollup claim moves no badge; a clean hierarchy produces no breach claim and no warning; and each
+prose path is asserted to actually receive the findings, with the no-findings prompt unchanged.
+**283 pytest** green with the stack up (was 270), **41 vitest**, **28 Playwright**, `gen --check`
+clean. Live re-run of the original question now leads with *"Overall limit status: HARD BREACH … at FX
+Derivatives sub-limit [PRODUCT] (103.1% of limit)"*, matching the badge and the manifest; the
+soft-breach counterparty (`JPM_004_NYC`) is reported as SOFT and still surfaced; a clean counterparty
+(`BARC_003_LON`) reports NONE with no warning and `severity=OK`.

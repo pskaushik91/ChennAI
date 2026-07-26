@@ -10,6 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
+pytestmark = pytest.mark.anyio
+
 from agents._runtime import RegistryResolver
 from agents.orchestrator.orchestrator import (
     _detect_ambiguous,
@@ -46,7 +48,7 @@ class _ConversationalLLM:
     def __init__(self):
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
-    def _create(self, messages=None, **kwargs):
+    async def _create(self, messages=None, **kwargs):
         system = messages[0]["content"] if messages else ""
         content = ('{"kind": "conversational"}' if "triage" in system
                    else "Hi! I'm ChennAI — I can help with exposure, limits, capital, and more.")
@@ -54,13 +56,13 @@ class _ConversationalLLM:
             message=SimpleNamespace(content=content, tool_calls=None))])
 
 
-def test_greeting_yields_single_orchestrator_reply(monkeypatch):
+async def test_greeting_yields_single_orchestrator_reply(monkeypatch):
     """A greeting produces ONE orchestrator reply and never loads/runs a specialist."""
     def _boom_load(name):
         raise AssertionError(f"a greeting must not invoke specialist '{name}'")
 
     monkeypatch.setattr("agents.orchestrator.orchestrator.load_agent_module", _boom_load)
-    result = run_orchestrator(
+    result = await run_orchestrator(
         question="Hi", history=None, llm=_ConversationalLLM(), model="none",
         correlation_id="cid-greet", gateway=SimpleNamespace(), resolver=RegistryResolver(),
         retrieval=None, memory_context=None,
@@ -71,21 +73,21 @@ def test_greeting_yields_single_orchestrator_reply(monkeypatch):
     assert "ChennAI" in (result.narrative or "")
 
 
-def test_ambiguous_alias_detected():
+async def test_ambiguous_alias_detected():
     resolver = RegistryResolver()
-    amb = _detect_ambiguous("What is Meridian's exposure?", resolver, retrieval=None)
+    amb = await _detect_ambiguous("What is Meridian's exposure?", resolver, retrieval=None)
     assert amb is not None
     alias, candidates = amb
     assert alias == "meridian" and len(candidates) >= 2
 
 
-def test_ambiguous_clarification_short_circuits_llm():
+async def test_ambiguous_clarification_short_circuits_llm():
     """A blowing-up LLM proves clarification returns before any model/gateway call."""
     class Boom:
         def __getattr__(self, _):
             raise AssertionError("LLM must not be called for an ambiguous entity")
 
-    result = run_orchestrator(
+    result = await run_orchestrator(
         question="What is Meridian's NSE utilization?", history=None, llm=Boom(),
         model="none", correlation_id="cid-1", gateway=None,
         resolver=RegistryResolver(), retrieval=None, memory_context=None,

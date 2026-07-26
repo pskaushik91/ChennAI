@@ -1,10 +1,17 @@
-// Static, curated high-level view of the ChennAI architecture for the System Architecture overlay.
-// Mirrors the real system, authored from:
-//   - sub-agent tool scopes: agents/<name>/agent.py  build_spec().gateway_tool_names
-//   - MCP tools + purposes:  mcp/shared-gateway/gateway_app/registry.py  TOOLS
-//   - source-system routes:  services/<svc>/*/main.py
-// It is a documentation aid (not live data); keep it in sync when those change. All data is
-// fictional demo material for "Bank of Madras".
+// Curated high-level view of the ChennAI architecture for the System Architecture overlay.
+//
+// The *facts* — tool names, per-agent tool scopes, exposed REST endpoints, tool→endpoint maps,
+// ports, tool count — are NOT written here. They come from ./architecture.generated.ts, which
+// `scripts/gen_artifacts.py` derives from the MCP registry, the agent specs, and the running
+// FastAPI routes. This file holds only the editorial layer: labels, roles, and prose.
+//
+// So: to change what a block *says*, edit here. To change what it *lists*, change the code and
+// run `make gen` — the contract suite fails if the generated file is stale.
+//
+// Documentation aid (reads nothing from the backend at runtime). All data is fictional demo
+// material for "Bank of Madras".
+import type { GeneratedService } from "./architecture.generated";
+import { AGENT_TOOLS, RETRIEVAL_ENDPOINTS, SERVICES, TOOL_COUNT, TOOL_DOMAINS } from "./architecture.generated";
 
 export interface ArchBlock {
   id: string;
@@ -28,248 +35,129 @@ export interface ArchLayer {
   blocks: ArchBlock[];
 }
 
-// ---- Sub-agents (agents/<name>/agent.py gateway_tool_names) ----------------------------------
-const SUB_AGENTS: ArchBlock[] = [
+// ---- Sub-agents ------------------------------------------------------------------------------
+// Tool lists come from each agent's build_spec(); only the label/role prose is authored here.
+interface AgentCopy {
+  /** Key into AGENT_TOOLS — the agent's directory name. */
+  id: string;
+  label: string;
+  summary: string;
+  detail: string[];
+}
+
+const AGENT_COPY: AgentCopy[] = [
   {
-    id: "agent-nse-stress",
+    id: "nse-stress",
     label: "NSE / Stress",
-    chip: "sub-agent",
-    accent: "blue",
     summary: "Counterparty exposure & stress specialist.",
     detail: [
       "Answers Net Stress Exposure (NSE), utilization vs approved limits, intraday moves, and",
       "stress-scenario impacts. Flags WARNING (>85%) and BREACH (>100%) on the USD figure in code;",
       "presents non-USD counterparties as native + USD @ FX rate. The LLM narrates the grounded figures.",
     ],
-    lists: [
-      {
-        title: "Tools it can call",
-        items: [
-          "credit_risk.get_nse",
-          "credit_risk.get_exposure_products",
-          "credit_risk.list_counterparties",
-          "credit_risk.get_utilization_overview",
-          "credit_risk.get_intraday",
-          "stress.get_scenario",
-          "stress.list_scenarios",
-          "marina.get_fx_rates",
-          "lineage.get_metadata",
-        ],
-      },
-    ],
   },
   {
-    id: "agent-limmon",
+    id: "limmon",
     label: "LimMon Limits",
-    chip: "sub-agent",
-    accent: "blue",
     summary: "Limit hierarchy & breach specialist.",
     detail: [
       "Reports the entity → sub-entity → product limit hierarchy, hard/soft classification, breach",
       "severity, expiries, approving authorities, and the limit-change audit history across counterparties.",
     ],
-    lists: [
-      {
-        title: "Tools it can call",
-        items: ["limits.get_status", "limits.get_breaches", "limits.get_limit_audit",
-                "marina.get_fx_rates", "lineage.get_metadata"],
-      },
-    ],
   },
   {
-    id: "agent-jira",
+    id: "jira",
     label: "JIRA",
-    chip: "sub-agent",
-    accent: "blue",
     summary: "Delivery / work-tracking specialist.",
     detail: [
       "Answers on tickets, epics, sprints, and blockers, and can read Confluence-style documents",
       "(with comments) from the work-management system.",
     ],
-    lists: [
-      {
-        title: "Tools it can call",
-        items: ["work.get_issues", "work.list_documents", "work.get_document", "lineage.get_metadata"],
-      },
-    ],
   },
   {
-    id: "agent-capital-rwa",
+    id: "capital-rwa",
     label: "Capital & RWA",
-    chip: "sub-agent",
-    accent: "blue",
     summary: "Capital adequacy & RWA specialist.",
     detail: [
       "Reports RWA by category, desk-level RWA, and quarter-over-quarter movement drivers, plus capital",
       "ratios (CET1 / Tier 1 / Total) against Basel reference minimums, and a bounded query surface.",
       "Presents figures, never verdicts.",
     ],
-    lists: [
-      {
-        title: "Tools it can call",
-        items: ["marina.get_capital", "marina.get_rwa", "marina.get_desk_rwa", "marina.run_query",
-                "marina.get_fx_rates", "lineage.get_metadata"],
-      },
-    ],
   },
   {
-    id: "agent-gsst-hvar",
+    id: "gsst-hvar",
     label: "GSST / HVAR",
-    chip: "sub-agent",
-    accent: "blue",
     summary: "Market-risk (HVAR / GSST) specialist.",
     detail: [
       "Reports Historical Value-at-Risk per portfolio and GSST stressed-P&L aggregates by scenario,",
       "and can consult stress-scenario definitions for context.",
     ],
-    lists: [
-      {
-        title: "Tools it can call",
-        items: ["marina.get_hvar", "marina.get_gsst", "marina.get_desk_rwa", "marina.get_fx_rates",
-                "stress.get_scenario", "lineage.get_metadata"],
-      },
-    ],
   },
   {
-    id: "agent-release-notes",
+    id: "release-notes",
     label: "Release Notes",
-    chip: "sub-agent",
-    accent: "blue",
     summary: "Release-notes / changelog specialist.",
     detail: [
       "Compiles release contents, changelogs, and known issues from linked delivery data, and can",
       "read the published release-notes / runbook documents.",
     ],
-    lists: [
-      {
-        title: "Tools it can call",
-        items: ["work.get_releases", "work.get_issues", "work.list_documents", "work.get_document",
-                "lineage.get_metadata"],
-      },
-    ],
   },
 ];
 
-// ---- Source systems (services/<svc>/*/main.py routes) ----------------------------------------
-const SOURCE_SYSTEMS: ArchBlock[] = [
+const SUB_AGENTS: ArchBlock[] = AGENT_COPY.map((agent) => ({
+  id: `agent-${agent.id}`,
+  label: agent.label,
+  chip: "sub-agent",
+  accent: "blue",
+  summary: agent.summary,
+  detail: agent.detail,
+  lists: [{ title: "Tools it can call", items: AGENT_TOOLS[agent.id] ?? [] }],
+}));
+
+// ---- Source systems --------------------------------------------------------------------------
+// Endpoints, tool maps, and ports come from the services themselves; label/role prose is authored.
+interface ServiceCopy {
+  /** Key into SERVICES — the canonical source_system_id. */
+  id: string;
+  label: string;
+  summary: string;
+  detail: string[];
+}
+
+const SERVICE_COPY: ServiceCopy[] = [
   {
-    id: "svc-madrisk",
+    id: "madrisk-credit",
     label: "MadRisk Credit",
-    chip: "8101",
-    accent: "amber",
     summary: "Counterparty credit-exposure platform.",
     detail: [
       "Authoritative for NSE, approved limits, utilization, collateral, PFE/MtM, and intraday —",
       "with native booking currency + FX provenance alongside the USD figures.",
     ],
-    lists: [
-      {
-        title: "REST endpoints exposed",
-        items: [
-          "GET /api/v1/nse",
-          "GET /api/v1/exposure/products",
-          "GET /api/v1/exposure/intraday",
-          "GET /api/v1/utilization",
-          "GET /api/v1/counterparties",
-        ],
-      },
-      {
-        title: "Gateway tool → endpoint",
-        items: [
-          "credit_risk.get_nse → GET /api/v1/nse",
-          "credit_risk.get_exposure_products → GET /api/v1/exposure/products",
-          "credit_risk.get_intraday → GET /api/v1/exposure/intraday",
-          "credit_risk.get_utilization_overview → GET /api/v1/utilization",
-          "credit_risk.list_counterparties → GET /api/v1/counterparties",
-        ],
-      },
-    ],
   },
   {
-    id: "svc-stress",
+    id: "stress-analyzer",
     label: "Stress Analyzer",
-    chip: "8102",
-    accent: "amber",
     summary: "Stress-scenario catalogue & results.",
     detail: ["Scenario definitions/parameters and stressed results that reconcile to base exposure."],
-    lists: [
-      {
-        title: "REST endpoints exposed",
-        items: ["GET /api/v1/scenarios", "GET /api/v1/scenarios/{id}", "GET /api/v1/results"],
-      },
-      {
-        title: "Gateway tool → endpoint",
-        items: [
-          "stress.list_scenarios → GET /api/v1/scenarios",
-          "stress.get_scenario → GET /api/v1/results",
-        ],
-      },
-    ],
   },
   {
-    id: "svc-limmon",
+    id: "lms",
     label: "LimMon",
-    chip: "8103",
-    accent: "amber",
     summary: "Limit Management System.",
     detail: ["Limit hierarchy, utilization, hard/soft breach status, expiries, and change audit."],
-    lists: [
-      {
-        title: "REST endpoints exposed",
-        items: ["GET /api/v1/limits", "GET /api/v1/limit-audit", "GET /api/v1/breaches"],
-      },
-      {
-        title: "Gateway tool → endpoint",
-        items: [
-          "limits.get_status → GET /api/v1/limits",
-          "limits.get_breaches → GET /api/v1/breaches",
-          "limits.get_limit_audit → GET /api/v1/limit-audit",
-        ],
-      },
-    ],
   },
   {
-    id: "svc-marina",
+    id: "marina",
     label: "Marina Data",
-    chip: "8104",
-    accent: "amber",
     summary: "Market-risk & capital platform.",
     detail: [
       "HVAR, GSST, RWA (category + desk + movement), capital ratios, a query surface, and the",
       "FX mid-rate reporting series (USD per quote currency).",
     ],
-    lists: [
-      {
-        title: "REST endpoints exposed",
-        items: [
-          "GET /api/v1/hvar",
-          "GET /api/v1/gsst",
-          "GET /api/v1/rwa",
-          "GET /api/v1/rwa/desks",
-          "GET /api/v1/query",
-          "GET /api/v1/fx/rates",
-          "GET /api/v1/capital-ratios",
-        ],
-      },
-      {
-        title: "Gateway tool → endpoint",
-        items: [
-          "marina.get_capital → GET /api/v1/capital-ratios",
-          "marina.get_hvar → GET /api/v1/hvar",
-          "marina.get_gsst → GET /api/v1/gsst",
-          "marina.get_rwa → GET /api/v1/rwa",
-          "marina.get_desk_rwa → GET /api/v1/rwa/desks",
-          "marina.run_query → GET /api/v1/query",
-          "marina.get_fx_rates → GET /api/v1/fx/rates",
-        ],
-      },
-    ],
   },
   {
-    id: "svc-atlas",
+    id: "atlas-lineage",
     label: "Atlas / Lineage",
-    chip: "8105",
-    accent: "amber",
     summary: "Metadata & lineage governance.",
     detail: [
       "Definitions, entity/alias resolution, field-level lineage, data-quality, and variance inputs,",
@@ -279,89 +167,49 @@ const SOURCE_SYSTEMS: ArchBlock[] = [
       "in one call. The catalogue/graph endpoints feed Atlatica ingestion offline; that knowledge reaches",
       "answers through the Atlatica Retrieval service (8200), which the orchestrator queries to enrich responses.",
     ],
-    lists: [
-      {
-        title: "REST endpoints exposed",
-        items: [
-          "GET /api/v1/definitions",
-          "GET /api/v1/entity-mappings",
-          "GET /api/v1/lineage",
-          "GET /api/v1/data-quality",
-          "GET /api/v1/domains",
-          "GET /api/v1/attributes",
-          "GET /api/v1/metadata",
-          "GET /api/v1/graph/nodes",
-          "GET /api/v1/graph/edges",
-        ],
-      },
-      {
-        title: "Gateway tool → endpoint",
-        items: [
-          "lineage.get_metadata → GET /api/v1/metadata",
-          "(/metadata federates definitions + lineage + data-quality + entity-mappings)",
-        ],
-      },
-    ],
   },
   {
-    id: "svc-work",
+    id: "work-management",
     label: "JIRA / Confluence",
-    chip: "8106",
-    accent: "amber",
     summary: "Work-tracking & documents.",
     detail: ["Issues, epics, sprints, releases, and Confluence-style documents + comments."],
-    lists: [
-      {
-        title: "REST endpoints exposed",
-        items: [
-          "GET /api/v1/issues",
-          "GET /api/v1/epics/{key}",
-          "GET /api/v1/sprints",
-          "GET /api/v1/releases",
-          "GET /api/v1/documents",
-          "GET /api/v1/comments",
-        ],
-      },
-      {
-        title: "Gateway tool → endpoint",
-        items: [
-          "work.get_issues → GET /api/v1/issues",
-          "work.get_releases → GET /api/v1/releases",
-          "work.list_documents → GET /api/v1/documents",
-          "work.get_document → GET /api/v1/documents/{doc_id}",
-        ],
-      },
-    ],
   },
 ];
 
-// ---- MCP gateway (registry.py TOOLS — 22 namespaced tools, grouped by domain) ----------------
+const service = (id: string): GeneratedService | undefined => SERVICES[id];
+
+const SOURCE_SYSTEMS: ArchBlock[] = SERVICE_COPY.map((copy) => {
+  const svc = service(copy.id);
+  return {
+    id: `svc-${copy.id}`,
+    label: copy.label,
+    chip: svc ? String(svc.port) : undefined,
+    accent: "amber" as const,
+    summary: copy.summary,
+    detail: copy.detail,
+    lists: [
+      { title: "REST endpoints exposed", items: svc?.endpoints ?? [] },
+      { title: "Gateway tool → endpoint", items: svc?.toolMap ?? [] },
+    ],
+  };
+});
+
+// ---- MCP gateway -----------------------------------------------------------------------------
 const MCP_BLOCK: ArchBlock = {
   id: "mcp",
   label: "MCP Gateway",
-  chip: "22 tools",
+  chip: `${TOOL_COUNT} tools`,
   accent: "purple",
   summary: "The only agent-facing adapter to the source systems.",
   detail: [
-    "Wraps the six REST systems as 22 namespaced, schema-validated tools. Enforces per-agent scope",
-    "(domain- and tool-level), returns structured errors, and validates every upstream response —",
+    `Wraps the six REST systems as ${TOOL_COUNT} namespaced, schema-validated tools. Enforces per-agent`,
+    "scope (domain- and tool-level), returns structured errors, and validates every upstream response —",
     "served identically over both transports (stdio MCP + HTTP).",
   ],
-  lists: [
-    {
-      title: "credit_risk (MadRisk Credit)",
-      items: ["get_nse", "get_exposure_products", "list_counterparties", "get_utilization_overview",
-              "get_intraday"],
-    },
-    { title: "stress (Stress Analyzer)", items: ["list_scenarios", "get_scenario"] },
-    { title: "limits (LimMon)", items: ["get_status", "get_breaches", "get_limit_audit"] },
-    {
-      title: "marina (Marina Data)",
-      items: ["get_capital", "get_hvar", "get_gsst", "get_rwa", "get_desk_rwa", "run_query", "get_fx_rates"],
-    },
-    { title: "work (JIRA/Confluence)", items: ["get_issues", "get_releases", "list_documents", "get_document"] },
-    { title: "lineage (Atlas)", items: ["get_metadata"] },
-  ],
+  lists: TOOL_DOMAINS.map((d) => ({
+    title: `${d.domain} (${d.sourceSystem})`,
+    items: d.actions,
+  })),
 };
 
 const ORCHESTRATOR_BLOCK: ArchBlock = {
@@ -403,18 +251,7 @@ export const ATLATICA_BLOCK: ArchBlock = {
     "The orchestrator queries it via LLM-callable knowledge tools to enrich answers with definitions,",
     "lineage, and data-quality — and, on request, data-quality anomalies — crediting Atlatica in provenance.",
   ],
-  lists: [
-    {
-      title: "REST endpoints exposed",
-      items: [
-        "GET /api/v1/concepts/search",
-        "GET /api/v1/entities/resolve",
-        "GET /api/v1/concepts/{id}",
-        "GET /api/v1/lineage/{id}",
-        "GET /api/v1/variance",
-      ],
-    },
-  ],
+  lists: [{ title: "REST endpoints exposed", items: RETRIEVAL_ENDPOINTS }],
 };
 
 export const ARCH_LAYERS: ArchLayer[] = [

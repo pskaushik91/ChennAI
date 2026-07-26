@@ -4,7 +4,14 @@ from .gateway import GatewayToolClient, StdioGatewayToolClient, ToolInvocation, 
 from .resolver import RegistryResolver
 from .guard import ToolFirstGuard
 from .loop import AgentSpec, run_agent
-from .results import build_standard_result, document_claims, fx_rate_claims, money_claim_text
+from .results import (
+    build_standard_result,
+    document_claims,
+    fx_rate_claims,
+    hierarchy_status_rollup,
+    material_findings_directive,
+    money_claim_text,
+)
 
 __all__ = [
     "GatewayToolClient",
@@ -18,5 +25,7 @@ __all__ = [
     "build_standard_result",
     "document_claims",
     "fx_rate_claims",
+    "hierarchy_status_rollup",
+    "material_findings_directive",
     "money_claim_text",
 ]

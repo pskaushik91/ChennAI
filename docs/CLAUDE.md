@@ -1,46 +1,54 @@
-# docs/ — Project Documentation Hub
+# docs/ — Project Documentation
 
-## Purpose & boundary
-Human-readable project documentation for the ChennAI POC: architecture records, contract documentation, demo scenarios, and governance/safety notes. Documentation only — no runnable code, schemas-as-code, or data live here.
+## What it is
+Human-readable project documentation. No runnable code, schemas-as-code, or data live here.
 
-## Links
-- Parent: [Root specification](../CLAUDE.md) (canonical index, build order, global rules)
-- Children: [architecture/](architecture/CLAUDE.md) · [contracts/](contracts/CLAUDE.md) · [scenarios/](scenarios/CLAUDE.md) · [governance/](governance/CLAUDE.md)
-- Machine-consumed contracts live in [platform/contracts](../platform/contracts/CLAUDE.md); `docs/contracts` documents them, never redefines them.
+| File | Holds |
+|---|---|
+| [architecture/decisions.md](architecture/decisions.md) | The running ADR log — root decisions D1–D12 plus every material implementation decision (P1…). **Authoritative**; other files cite it by ID. |
+| [implementation-status.md](implementation-status.md) | Completed milestones, current assumptions, checks run, remaining external blockers (root §7 item 8). |
+| [scenarios.md](scenarios.md) | The demo/evaluation scenario catalogue — characteristics and invariants, never fixed figures. |
+| [contracts/tool-catalogue.md](contracts/tool-catalogue.md) | **Generated** by `scripts/gen_artifacts.py`: every MCP tool with its description, source system, and wrapped route; per-agent scopes; the full REST surface. |
+| `phase-2/3/4-handoff.md` | The per-phase build plans and their end-to-end acceptance records. Historical. |
 
-## Governing source documents
-All six workspace-root architecture documents (see [root §2](../CLAUDE.md)); this tree summarizes and interprets them for the POC — it never contradicts them without recording a decision.
+## Binding rules
+- **Documentation never defines a contract.** The machine-authoritative schemas live in
+  [platform/contracts](../platform/CLAUDE.md); if the two disagree, `platform/contracts` wins and the
+  doc must be corrected.
+- **Never hand-edit a generated file.** `contracts/tool-catalogue.md` and the marked block in
+  [mcp/CLAUDE.md](../mcp/CLAUDE.md) are produced by `make gen`; the contract suite fails if they are
+  stale.
+- **All examples are fictional.** Canonical IDs only, from [data/canonical](../data/CLAUDE.md). No
+  real bank information, no personal data, and **never** a `.env` value, key, or secret-bearing config
+  in any document.
+- **Changing a recorded decision means updating everything that cites it** — grep for the ID (`D1`,
+  `P37`, …).
 
-## What must be built later (ordered)
-1. `docs/architecture/decisions.md` — running ADR-style log of material implementation decisions (required by the root execution protocol).
-2. `docs/implementation-status.md` — implementation-status record (milestones, assumptions, checks run, blockers). Created at build start, updated continuously.
-3. Child content per the four child CLAUDE.md files, populated as the corresponding components are built.
+## Safety boundaries & governance (the POC's position)
+These apply project-wide and cannot be loosened by a document:
 
-## Non-goals
-- No executable code, OpenAPI files, JSON Schemas, or seed data (those belong to owning components).
-- No duplication of child `CLAUDE.md` content — link instead.
-- No real bank information; everything is fictional demo material.
+- **No financial advice, credit decisions, approvals, limit modifications, market predictions,
+  compliance determinations, or autonomous write actions** (root rule 8). On missing or ambiguous
+  data, the honest-limitation behaviour applies — never guesswork.
+- **Fictional-data notice.** "Bank of Madras" and every entity and figure are invented. Real
+  institution names appear **only** as entity-resolution aliases of fictional demo entities (D10).
+  The chat UI footer carries this disclaimer.
+- **Enterprise auth/governance concepts are production context, not POC scope** (D5): MadAuth JWT,
+  Quill, and MRM/NAC are documented here and implemented nowhere. The POC has no application
+  authentication (root rule 10) — which does **not** weaken secret protection (root §6).
+- **Limit monitoring is NOT in that set.** LimMon is a fully implemented component — a running
+  simulator on port 8103, `limits.*` gateway tools, and its own specialist agent (decision **P44**).
+  Never list it as an out-of-scope governance concept.
+- **Scoping is not security.** The gateway's per-agent tool scoping guards against accidental
+  out-of-scope tool use by an agent loop; caller identity is self-declared. Never describe it as a
+  security control.
+- **No claimed hallucination prevention is absolute.** The POC implements explicit controls,
+  evidence, provenance, and failure reporting — and says so (root rule 3).
 
-## Interfaces
-Owns Markdown files only. Consumed by humans and by future Claude Code sessions as project memory.
+## Verification
+Relative links across `docs/**/*.md` resolve; `decisions.md` and `implementation-status.md` reflect
+the latest build state; every agent's behaviour is consistent with the safety boundaries above; the
+evaluation suite covers every documented refusal class; `make gen-check` is clean.
 
-## Data / grounding / security
-No data ownership. Never include `.env` values, keys, or secret-bearing config in any document. All example figures must come from the fictional canonical dataset ([data/canonical](../data/canonical/CLAUDE.md)).
-
-## Acceptance criteria
-- `decisions.md` and `implementation-status.md` exist by the end of Phase-1 step 1 (root §4) and are updated through the build.
-- Every child directory has current content matching what was actually implemented.
-- No secrets or real-world data appear anywhere in `docs/`.
-
-## Future test expectations
-Link-check of Markdown files (relative links resolve) as part of the final verification pass. No automated tests otherwise.
-
-## Assumptions & Phase 5+
-- Assumption: lightweight Markdown ADRs are sufficient; no docs tooling (MkDocs etc.) in the POC. Phase 5+ could add a docs site.
-
-## Before changing this component
-- If you rename/move a doc, fix inbound links from all `CLAUDE.md` files (grep for the filename).
-- If a decision recorded here changes a contract, update [platform/contracts](../platform/contracts/CLAUDE.md) and the dependent component CLAUDE files.
-
-## Execution & verification
-After populating docs: run a relative-link check across `docs/**/*.md`; confirm `decisions.md` and `implementation-status.md` exist and reflect the latest build state. Complete when all links resolve and content matches the implemented system.
+**Phase 5+ (recorded, not scheduled):** a docs site, and generating the remaining contract
+documentation from the schema source the way the tool catalogue already is.

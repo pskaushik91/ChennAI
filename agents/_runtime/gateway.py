@@ -46,14 +46,14 @@ class GatewayToolClient:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
 
-    def list_tools(self, agent: str | None = None) -> list[dict[str, Any]]:
+    async def list_tools(self, agent: str | None = None) -> list[dict[str, Any]]:
         params = {"agent": agent} if agent else {}
-        with httpx.Client(timeout=self.timeout) as client:
-            resp = client.get(f"{self.base_url}/tools", params=params)
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            resp = await client.get(f"{self.base_url}/tools", params=params)
             resp.raise_for_status()
             return resp.json()["tools"]
 
-    def invoke(
+    async def invoke(
         self,
         tool_name: str,
         arguments: dict[str, Any],
@@ -62,8 +62,8 @@ class GatewayToolClient:
     ) -> ToolInvocation:
         payload = {"agent": agent, "arguments": arguments, "correlation_id": correlation_id}
         try:
-            with httpx.Client(timeout=self.timeout) as client:
-                resp = client.post(
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                resp = await client.post(
                     f"{self.base_url}/tools/{tool_name}/invoke",
                     json=payload,
                     headers={"X-Correlation-ID": correlation_id},
@@ -131,20 +131,7 @@ class StdioGatewayToolClient:
                 await session.initialize()
                 return await asyncio.wait_for(fn(session), timeout=self.timeout)
 
-    def _run(self, params, fn):
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            return asyncio.run(self._with_session(params, fn))
-        # Called from sync code that is itself running on an event loop (e.g. an async
-        # FastAPI endpoint driving the sync agent loop): run the MCP session on its own
-        # loop in a worker thread instead of asyncio.run (which would raise here).
-        import concurrent.futures
-
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
-            return ex.submit(asyncio.run, self._with_session(params, fn)).result()
-
-    def list_tools(self, agent: str | None = None) -> list[dict[str, Any]]:
+    async def list_tools(self, agent: str | None = None) -> list[dict[str, Any]]:
         async def _list(session):
             result = await session.list_tools()
             return [
@@ -152,9 +139,9 @@ class StdioGatewayToolClient:
                 for t in result.tools
             ]
 
-        return self._run(self._server_params(agent), _list)
+        return await self._with_session(self._server_params(agent), _list)
 
-    def invoke(
+    async def invoke(
         self,
         tool_name: str,
         arguments: dict[str, Any],
@@ -165,7 +152,7 @@ class StdioGatewayToolClient:
             return await session.call_tool(tool_name, arguments)
 
         try:
-            result = self._run(self._server_params(agent, correlation_id), _call)
+            result = await self._with_session(self._server_params(agent, correlation_id), _call)
         except Exception as e:  # server spawn/protocol failure == gateway unreachable
             return ToolInvocation(
                 tool=tool_name, ok=False, error_code="UPSTREAM_UNAVAILABLE",

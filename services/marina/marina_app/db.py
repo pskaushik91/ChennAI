@@ -41,12 +41,37 @@ def latest_period(conn) -> Optional[str]:
 
 
 def resolve_period(conn, requested: Optional[str]) -> Optional[str]:
-    """Return ``requested`` if it has data, else the latest period (robust to a stray period)."""
+    """As-of semantics for periods: latest period on or before ``requested`` (decision P20).
+
+    ``YYYY-Qn`` sorts chronologically as a string, so a plain ``<=`` comparison is correct.
+    Falls back to the latest period when the request predates all data (P42 — previously this
+    did an exact-match existence check and fell back to *latest*, which silently returned
+    future data for a historical request).
+    """
     if requested:
-        row = conn.execute("SELECT 1 FROM capital WHERE period = ? LIMIT 1", (requested,)).fetchone()
+        row = conn.execute(
+            "SELECT period FROM capital WHERE period <= ? ORDER BY period DESC LIMIT 1",
+            (requested,),
+        ).fetchone()
         if row:
-            return requested
+            return row["period"]
     return latest_period(conn)
+
+
+def period_end_date(period: Optional[str]) -> Optional[str]:
+    """Calendar date a reporting period closes on — the honest as-of for its data (P42).
+
+    Marina's envelope previously reported the anchor date for every period, so a 2026-Q1
+    answer carried provenance claiming it was current.
+    """
+    if not period or "-Q" not in period:
+        return None
+    year, _, quarter = period.partition("-Q")
+    try:
+        end = {"1": "03-31", "2": "06-30", "3": "09-30", "4": "12-31"}[quarter]
+    except KeyError:
+        return None
+    return f"{year}-{end}"
 
 
 def rwa_categories(conn, period: str):

@@ -1,8 +1,15 @@
-"""Public ChennAI query API. Thin transport/validation layer over the NSE/Stress agent.
+"""Public ChennAI query API. Thin transport/validation layer over the orchestrator.
 
-Phase 1 (root §4): routes chat turns directly to the NSE/Stress agent behind the chat
-contract; the orchestrator replaces that route in Phase 2 with no contract change. No agent
-logic, no direct tool/LLM calls beyond invoking the agent, no secrets in responses/logs.
+Routes every chat turn to the orchestrator (``agents/orchestrator``), which owns routing,
+entity resolution, specialist fan-out, and synthesis. (Phase 1 routed directly to the
+NSE/Stress agent; the orchestrator replaced that route in Phase 2 behind the *same* chat
+contract.) Two endpoints share one core: ``POST /api/v1/chat`` (JSON) and
+``POST /api/v1/chat/stream`` (SSE progress events, P28).
+
+This layer owns transport concerns only — request validation, the ``agent_models`` allowlist
+check (P29), correlation IDs, per-conversation memory orchestration (P16), claim-derived
+response assembly, and sanitized error mapping. No agent logic, no direct tool/LLM calls
+beyond invoking the orchestrator and the light memory fact pass, no secrets in responses/logs.
 """
 
 from __future__ import annotations
@@ -35,13 +42,12 @@ from chennai_platform.contracts.agent_result import AgentResult, AgentStatus  # 
 from chennai_platform.observability import get_logger  # noqa: E402
 from chennai_platform.shared import CORRELATION_HEADER, new_correlation_id  # noqa: E402
 from chennai_platform.shared.config import ALLOWED_MODELS, load_config  # noqa: E402
-from chennai_platform.shared.llm import get_llm_client  # noqa: E402
+from chennai_platform.shared.llm import get_async_llm_client  # noqa: E402
 
+import asyncio  # noqa: E402
 import json  # noqa: E402
-import queue  # noqa: E402
-import threading  # noqa: E402
 
-from agents.load import load_agent_module  # noqa: E402
+from agents.load import load_agent_module, preload_all  # noqa: E402
 from agents._runtime import GatewayToolClient, RegistryResolver, make_gateway_client  # noqa: E402
 from agents._runtime.retrieval_client import RetrievalClient  # noqa: E402
 from agents.orchestrator.orchestrator import run_orchestrator  # noqa: E402
@@ -63,7 +69,7 @@ def _ensure_ready() -> dict:
         cfg = load_config()
         _STATE["config"] = cfg
         _STATE["model"] = cfg.openai_model
-        _STATE["llm"] = get_llm_client(cfg)
+        _STATE["llm"] = get_async_llm_client(cfg)
     return _STATE
 
 
@@ -84,12 +90,12 @@ _PERSONAL_CUE = re.compile(
 )
 
 
-def _extract_facts(llm, model: str, message: str) -> list[dict]:
+async def _extract_facts(llm, model: str, message: str) -> list[dict]:
     """Light LLM fact extraction (hybrid KG). Best-effort; never blocks the answer on failure."""
     if not _PERSONAL_CUE.search(message):
         return []  # no personal cue -> skip the extraction call entirely
     try:
-        resp = llm.chat.completions.create(
+        resp = await llm.chat.completions.create(
             model=model,
             temperature=0,
             response_format={"type": "json_object"},
@@ -128,10 +134,16 @@ def _severity_from_claims(result: AgentResult) -> str | None:
 
     Computed from claim VALUES (never from free-text warnings), so a summary line that merely
     mentions the word 'BREACH' can't produce a false breach signal.
+
+    On a trend turn the claims span several reporting dates (P41); severity describes the
+    CURRENT state, so only the most recent date's figures count. Otherwise a limit that
+    breached in April would keep flying a red badge months after it was remediated.
     """
-    pct_values = [c.value for c in result.claims if c.unit == "%" and c.value is not None]
-    if not pct_values:
+    pct_claims = [c for c in result.claims if c.unit == "%" and c.value is not None]
+    if not pct_claims:
         return None
+    latest = max(c.as_of_date for c in pct_claims)
+    pct_values = [c.value for c in pct_claims if c.as_of_date == latest]
     if any(v > 100.0 for v in pct_values):
         return "BREACH"
     if any(v > 85.0 for v in pct_values):
@@ -157,9 +169,18 @@ def _result_to_chat(result: AgentResult) -> ChatResponse:
     source_systems = sorted({c.source_system for c in result.claims})
     tools_used = sorted({c.tool for c in result.claims})
     as_of = result.claims[0].as_of_date if result.claims else None
-    data_quality = _worst_quality([c.data_quality for c in result.claims])
+    qualities = [c.data_quality for c in result.claims]
+    if result.status == AgentStatus.PARTIAL:
+        # A specialist timed out or failed (P45): some domains are genuinely missing, so the
+        # response's data quality must say PARTIAL even though every claim we DID get is complete.
+        # _worst_quality keeps STALE winning over PARTIAL.
+        qualities = qualities + [DataQuality.PARTIAL]
+    data_quality = _worst_quality(qualities)
 
-    if result.status == AgentStatus.OK:
+    # PARTIAL keeps the grounded narrative — the missing domains are carried by `limitations`,
+    # which the UI renders with a LIMITED badge. Only a turn with nothing grounded falls through
+    # to the limitation-only branch.
+    if result.status in (AgentStatus.OK, AgentStatus.PARTIAL):
         message = result.narrative or _facts_markdown(result)
         error_state = None
     else:
@@ -274,7 +295,7 @@ def create_app() -> FastAPI:
         except Exception:
             pass
         try:
-            make_gateway_client().list_tools("nse-stress")
+            await make_gateway_client().list_tools("nse-stress")
             checks["gateway"] = True
         except Exception:
             pass
@@ -284,8 +305,8 @@ def create_app() -> FastAPI:
             content=ReadyResponse(ready=ok, service="chennai-api", checks=checks).model_dump(),
         )
 
-    def _handle_chat(body: ChatRequest, cid: str, agent_models: dict[str, str],
-                     progress=None) -> ChatResponse:
+    async def _handle_chat(body: ChatRequest, cid: str, agent_models: dict[str, str],
+                           progress=None) -> ChatResponse:
         """Shared chat core for the JSON and SSE endpoints. Sanitized on failure."""
         try:
             state = _ensure_ready()
@@ -299,13 +320,13 @@ def create_app() -> FastAPI:
             if memory is not None:
                 try:
                     entities = _linked_entities(state["resolver"], body.message)
-                    facts = _extract_facts(state["llm"], state["model"], body.message)
+                    facts = await _extract_facts(state["llm"], state["model"], body.message)
                     memory.add_turn(conversation_id, "user", body.message, entities, facts)
                     memory_context = memory.context(conversation_id) or None
                 except Exception as me:  # memory is enhancement, not correctness
                     logger.info("memory skipped: %s", type(me).__name__, extra={"correlation_id": cid})
 
-            result = run_orchestrator(
+            result = await run_orchestrator(
                 question=body.message,
                 history=history,
                 llm=state["llm"],
@@ -344,7 +365,7 @@ def create_app() -> FastAPI:
             agent_models = _validate_agent_models(body.agent_models)
         except _AgentModelsError as exc:
             return _agent_models_error_response(exc, cid)
-        return _handle_chat(body, cid, agent_models)
+        return await _handle_chat(body, cid, agent_models)
 
     @app.post("/api/v1/chat/stream")
     async def chat_stream(request: Request, body: ChatRequest):
@@ -357,28 +378,37 @@ def create_app() -> FastAPI:
         except _AgentModelsError as exc:
             return _agent_models_error_response(exc, cid)
 
-        events: "queue.Queue[tuple[str, str] | None]" = queue.Queue()
+        events: "asyncio.Queue[tuple[str, str] | None]" = asyncio.Queue()
 
-        def _progress(stage: str, agent: str | None) -> None:
-            ev = ChatProgressEvent(stage=stage, agent=agent, correlation_id=cid)
-            events.put(("progress", ev.model_dump_json()))
+        def _progress(stage: str, agent: str | None, status: str | None = None) -> None:
+            ev = ChatProgressEvent(stage=stage, agent=agent, status=status, correlation_id=cid)
+            # Unbounded queue on this same loop: put_nowait cannot block or raise, so progress
+            # stays pure telemetry and can never break the answer.
+            events.put_nowait(("progress", ev.model_dump_json()))
 
-        def _worker() -> None:
-            response = _handle_chat(body, cid, agent_models, progress=_progress)
+        async def _worker() -> None:
+            response = await _handle_chat(body, cid, agent_models, progress=_progress)
             final = ChatProgressEvent(stage="final", correlation_id=cid).model_dump()
             final["response"] = response.model_dump()
-            events.put(("final", json.dumps(final)))
-            events.put(None)
+            events.put_nowait(("final", json.dumps(final)))
+            events.put_nowait(None)
 
-        threading.Thread(target=_worker, daemon=True).start()
+        task = asyncio.create_task(_worker())
 
-        def _sse():
-            while True:
-                item = events.get()
-                if item is None:
-                    break
-                event_name, data = item
-                yield f"event: {event_name}\ndata: {data}\n\n"
+        async def _sse():
+            try:
+                while True:
+                    item = await events.get()
+                    if item is None:
+                        break
+                    event_name, data = item
+                    yield f"event: {event_name}\ndata: {data}\n\n"
+            finally:
+                # The client hung up (or the stream ended): stop the orchestrator instead of
+                # letting it run on unobserved. The previous daemon thread could not be cancelled,
+                # so a Stop in the UI left the whole specialist fan-out running server-side.
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
 
         return StreamingResponse(
             _sse(),

@@ -51,10 +51,12 @@ export const MODEL_AGENTS = [
 export const ALLOWED_MODELS: AgentModel[] = ["gpt-5.4-nano", "gpt-5.4-mini"];
 export const DEFAULT_MODEL: AgentModel = "gpt-5.4-nano";
 
-// Phase 3 (P28): one SSE progress event from POST /api/v1/chat/stream.
+// Phase 3 (P28), revised by P45: one SSE progress event from POST /api/v1/chat/stream.
+// Specialists run in parallel, so agent_started/agent_finished pairs interleave arbitrarily.
 export interface ProgressEventData {
   stage: string;
   agent?: string | null;
+  status?: string | null; // specialist outcome on agent_finished: OK | PARTIAL | FAILED | REFUSED
   correlation_id?: string | null;
   response?: ChatResponse;
 }
@@ -69,10 +71,15 @@ export interface AssistantMessage {
   response: ChatResponse;
 }
 
+// Specialist lifecycle state while a turn is in flight (P45). Several can be "running" at once.
+export type AgentProgressState = "running" | "OK" | "PARTIAL" | "FAILED" | "REFUSED";
+
 export interface PendingMessage {
   kind: "pending";
   stage?: string;
   agent?: string | null;
+  // Specialist name → its current state. Populated by agent_started/agent_finished.
+  agents?: Record<string, AgentProgressState>;
 }
 
 // Phase 3: one sidebar conversation (persisted locally, session-scoped).

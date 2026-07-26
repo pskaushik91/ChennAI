@@ -1,54 +1,85 @@
 # data/ — Canonical Model & Fictional Seed Data
 
-## Purpose & boundary
-Owns the single canonical entity/reference model shared by all systems ([canonical/](canonical/CLAUDE.md)) and the generation of the fictional cross-system seed data ([seeds/](seeds/CLAUDE.md)). **No data exists yet — this scaffold defines requirements only; data is created during future implementation.** This directory never runs services and never serves data at query time.
+## What it is
+- **`canonical/`** — the single, stable, fictional reference model every component shares: entity
+  registry, ID formats, aliases, scenario catalogue, reporting calendar, source-system registry. It
+  holds **no metric values**. `registry.json` is built by `data.canonical.build`.
+- **`seeds/`** — deterministic Python generators that realize that model as a realistic cross-system
+  dataset, plus the **expectations manifest** that maps each scenario ID to the concrete generated
+  records. Generators emit per-system artifacts; each service's own loader ingests them.
 
-## Links
-- Parent: [Root specification](../CLAUDE.md)
-- Children: [canonical/](canonical/CLAUDE.md) · [seeds/](seeds/CLAUDE.md)
-- Consumers: all six [services/](../services/CLAUDE.md) (load their seeds from here), [knowledge/atlatica/ingestion](../knowledge/atlatica/ingestion/CLAUDE.md) (indirectly, via the atlas-lineage API), [docs/scenarios](../docs/scenarios/CLAUDE.md) (defines the facts seeds must realize), [tests/](../tests/CLAUDE.md).
+This directory never runs a service and never serves data at query time.
 
-## Governing source documents
-- [Underlying systems doc](<../../ChennAI_List of underlying systems exposing REST APIs.md>) — per-system data categories and example values
-- [List of subagents](<../../ChennAI_list of subagents.md>) — worked figures (87.3% utilization, FX breach, RWA movement drivers)
-- [Atlatica documentation](<../../atlas_atlatica_documentation.md>) — metadata/lineage concepts to seed
+## Binding rules
 
-## What must be built later (ordered)
-1. Canonical reference model (`canonical/`) — IDs, entities, aliases, anchor dates.
-2. Seed generators (`seeds/`) — deterministic Python producing a realistic, MNC-bank-like dataset (no hard record cap; smallest dataset satisfying the scale spec in [seeds/](seeds/CLAUDE.md)) that reconciles with the canonical model, satisfies the scenario characteristics in [docs/scenarios](../docs/scenarios/CLAUDE.md), and emits the expectations manifest tests assert against.
+### Canonical IDs
+This is the authority for `counterparty_id`, `legal_entity_id`, `portfolio_id`, `business_line_id`,
+`product_id`, `scenario_id`, `report_date`, `ticket_key`, `release_id`, `source_system_id`. Every
+cross-system record uses them, so answers reconcile across agents. Hard-coding an ID outside `data/`
+is a defect.
 
-## Non-goals
-- No real customer/personal/account data; nothing presented as actual bank information — all figures fabricated for the fictional "Bank of Madras".
-- No SQLite files committed to source control; databases are built by seed loaders at setup time.
-- No query-time data serving (that is the services' job), no graph-store writes (that is ingestion's job, fed via the atlas-lineage REST API).
+**Constants:** anchor as-of `2026-07-01` with 60–90 days of daily history and 4–6 quarters behind it.
+**Reporting snapshots (P41):** `2026-04-30`, `2026-05-31`, `2026-06-30` + the anchor as "current" —
+defined once in `platform/chennai_platform/shared/calendar.py`, published as `calendar.snapshot_dates`
+and manifest `snapshot_dates`. Money numeric in USD; formatted only at the response layer.
+
+**Aliases (D10):** real business names (e.g. "Goldman", "Deutsche Bank") appear **only** as aliases of
+fictional demo entities such as `GS_001_NYC` — no figure is tied to a real institution. At least one
+deliberately ambiguous alias with two candidates exists for failure scenario F2.
+
+### Seed generation
+- **Deterministic.** Fixed random seed; regeneration is byte-identical run-to-run. The determinism
+  test generates twice and diffs.
+- **No pinned figures.** Source-doc numbers (87.3%, $412M, "uplift 0.48%") are illustrative of shape
+  and magnitude only — decision D9. Scenarios are defined by *characteristics and invariants*
+  ([docs/scenarios.md](../docs/scenarios.md)); tests assert against the manifest, never against a
+  number written in a spec.
+- **Sizing principle, not a record cap (D11):** generate the *smallest* dataset satisfying every
+  scenario guarantee and the scale spec below — no padding. Daily history dominates by construction
+  (25–40 counterparties × 60–90 days), so low single-digit thousands of logical rows is expected and
+  correct. This is a POC, not a load test.
+- **Derived fields are computed, never sampled.** `utilization = NSE/limit`; rollups sum; cross-system
+  records share IDs and reconcile. No isolated fake records.
+- **Scenario guarantee.** If random generation does not produce a record satisfying a scenario
+  characteristic, the generator *constructs* one — still with generated, unpinned values. Generation
+  **fails** if any scenario has no satisfying record or any invariant is violated.
+- **Behaviour archetypes.** Each counterparty follows a deterministic archetype
+  (`common.py:ARCHETYPES` — `STABLE`/`CLIMB`/`DETERIORATE`/`IMPROVE`/`VOLATILE`/`SPIKE_RECOVER`/`STEP`)
+  that hits its target exactly on snapshot dates and interpolates with archetype-scaled noise between,
+  so the book shows a realistic mix of names rather than one shared drift.
+
+### Scale spec (binding targets; tune within reason, record in decisions.md)
+- **Counterparties:** 25–40 fictional entities (global banks, corporates, funds, sovereigns), each
+  with 2–5 legal entities/sub-entities.
+- **Reference breadth:** ~10 portfolios, 6–10 business lines, 10–15 products, 8–12 scenarios
+  (≥1 historical replay, ≥1 rate shock), multiple currencies with a deterministic daily FX series.
+- **madrisk-credit:** utilization realistically distributed — majority < 70%, several 70–85%, a few in
+  the **85–100% warning band**, borderline cases near thresholds.
+- **lms:** 100+ limit records across the hierarchy, with 1–2 hard breaches and ≥1 soft breach.
+- **marina:** HVAR with prior-period values, GSST linked to scenario IDs, RWA by category with
+  Standardized/IRB split, capital ratios per period, movement drivers summing exactly to each delta.
+- **atlas-lineage:** definitions, domains, ownership, full lineage chains, alias mappings, and
+  data-quality metadata for the main metric families — including ≥1 STALE attribute (F3) and the
+  seeded AI-variance anomalies (orphan lineage, low completeness, missing owner).
+- **work-management:** 50–80 tickets across 2–3 epics and 4–6 sprints, 2–3 releases, ≥1 known issue,
+  ≥1 blocker with an explicit reason, plus documents and comments.
+- **Snapshot coverage (P41):** limits, stress results, and intraday snapshots are generated at
+  **every** snapshot date, not just the anchor. Cross-system reconciliation holds at each one.
 
 ## Interfaces
-Owns: canonical ID registry (machine-readable), seed generator CLI. Consumed by service seed loaders and tests.
+Owns `registry.json` + its loader, the seed generator CLI (`make seeds`), the consistency checker,
+and the expectations manifest (schema in [platform/contracts](../platform/CLAUDE.md)). Consumed by
+the six service seed loaders, the [test suites](../tests/CLAUDE.md), and the demo scripts.
 
-## Data ownership & canonical IDs
-This directory is the authority for: `counterparty_id`, `legal_entity_id`, `portfolio_id`, `business_line_id`, `product_id`, `scenario_id`, `report_date`, `ticket_key`, `release_id`, `source_system_id`. Anchor as-of date: **2026-07-01**, with prior data (2026-06-01/2026-06-30 and Q1-2026) sufficient to answer "why did it change?" questions. Currency: numeric USD everywhere; formatting only at response layer.
+No SQLite files are committed; databases are built at setup time.
 
-## Grounding / provenance / security
-Seeded values ARE the ground truth every grounded answer must trace to. Cross-system consistency (same entity, reconciling totals) is what makes provenance meaningful. No secrets involved.
+## Verification
+`make seeds`, then the seed-consistency suite: referential integrity (zero orphan IDs), determinism
+(generate twice, byte-identical), every invariant, and manifest validation — every scenario ID has at
+least one valid entry. Then spot-check manifest facts through each service's **public REST API**,
+never via SQLite.
 
-## Acceptance criteria
-- One canonical model consumed by every system; zero orphan IDs (every cross-system reference resolves).
-- Every scenario characteristic in [docs/scenarios](../docs/scenarios/CLAUDE.md) (S1–S9, F1–F5) is satisfied by the generated data, with a complete expectations manifest.
-- Regenerating seeds is deterministic (stable IDs and values run-to-run).
-
-## Future test expectations
-Seed-consistency test suite (deterministic, no LLM): referential integrity across systems, scenario-characteristic and manifest assertions, reconciliation invariants (stress results vs base exposure; RWA movement drivers sum to the QoQ delta; hierarchy rollups).
-
-## Phase 3 — data realism & scale
-- **Build:** a larger entity universe + deeper time series; **AI-variance anomaly seeds** (feed Atlatica variance); and richer per-system data owned by each service (madrisk PFE/mark-to-market + intraday; stress parameterized shock computation + scenario authoring; lms temporary/pending limits + change-audit history; marina desk-level RWA + Snowflake-style query surface; work Confluence-style documents + comments).
-- **Tests:** seed-consistency invariants extended to all new data (reconciliations, rollups, audit-trail integrity); the expectations manifest grows; **byte-identical regeneration** preserved.
-- **Acceptance:** enriched dataset regenerates deterministically with every invariant green; every new field/record resolves to canonical IDs; the AI-variance seeds are present and detectable by Atlatica.
-
-## Assumptions & Phase 5+
-Assumption: the scale spec in [seeds/](seeds/CLAUDE.md) balances realism against POC weight; Phase 3 widens it. Phase 4 (WS1, P34): multi-currency + FX reference data — USD remains the reporting/threshold currency.
-
-## Before changing this component
-Any ID, scale-spec, or invariant change ripples to all six services' seeds, the scenario catalogue, the manifest, and test assertions — update [docs/scenarios](../docs/scenarios/CLAUDE.md) and reseed + rerun integration tests.
-
-## Execution & verification
-Run seed generation, load all services, run the seed-consistency suite (incl. manifest validation), then spot-check manifest facts through each service's public REST API (never via SQLite directly). Complete when consistency, invariant, and manifest assertions pass.
+**Before changing:** an ID, scale-spec, or invariant change ripples to all six services' seeds, the
+scenario catalogue, the manifest schema, and every consuming test. Update
+[docs/scenarios.md](../docs/scenarios.md) together with them, reseed, and rerun the contract +
+integration suites; log it in `docs/architecture/decisions.md`.

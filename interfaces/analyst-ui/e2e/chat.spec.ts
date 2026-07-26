@@ -52,6 +52,9 @@ test("S2 — LimMon hard breach is presented with a BREACH badge", async ({ page
   await expect(assistant.locator(".badge-breach")).toHaveText("BREACH");
   await expect(assistant.locator(".markdown")).toContainText(/FX/i);
   await expect(assistant.locator(".provenance")).toContainText("lms");
+  // P46: the entity-level limit is clean above a hard-breached product sub-limit. The prose must not
+  // report that as an all-clear while the badge says BREACH — the badge alone passing hid this once.
+  await expect(assistant.locator(".markdown")).not.toContainText(/\bno breach\b/i);
 });
 
 test("cross-domain — NSE + limits for one counterparty is traceable to both sources", async ({

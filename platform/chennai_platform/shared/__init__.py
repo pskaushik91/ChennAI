@@ -1,5 +1,11 @@
 """Config, LLM client & common utilities. Every LLM call in the POC goes through here."""
 
+from .calendar import (
+    ANCHOR_AS_OF_DATE,
+    MONTH_END_SNAPSHOTS,
+    SNAPSHOT_DATES,
+    snapshot_dates_sentence,
+)
 from .config import ALLOWED_MODELS, Config, load_config
 from .correlation import CORRELATION_HEADER, new_correlation_id
 from .errors import (
@@ -14,14 +20,19 @@ from .errors import (
     ValidationError,
 )
 from .formatting import format_pct, format_usd_billions
-from .llm import get_llm_client
+from .llm import get_async_llm_client, get_llm_client
 
 __all__ = [
+    "ANCHOR_AS_OF_DATE",
+    "SNAPSHOT_DATES",
+    "MONTH_END_SNAPSHOTS",
+    "snapshot_dates_sentence",
     "Config",
     "load_config",
     "CORRELATION_HEADER",
     "new_correlation_id",
     "get_llm_client",
+    "get_async_llm_client",
     "format_pct",
     "format_usd_billions",
     "ChennAIError",

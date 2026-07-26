@@ -22,32 +22,32 @@ class RetrievalClient:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
 
-    def _get(self, path: str, params: dict[str, Any]) -> Optional[dict]:
+    async def _get(self, path: str, params: dict[str, Any]) -> Optional[dict]:
         try:
-            with httpx.Client(timeout=self.timeout) as client:
-                resp = client.get(self.base_url + path, params=params)
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                resp = await client.get(self.base_url + path, params=params)
                 if resp.status_code != 200:
                     return None
                 return resp.json()
         except httpx.HTTPError:
             return None
 
-    def resolve_entity(self, name: str) -> Optional[dict]:
+    async def resolve_entity(self, name: str) -> Optional[dict]:
         """{status: RESOLVED|AMBIGUOUS|NOT_FOUND, entity, candidates} or None if unreachable."""
-        return self._get("/api/v1/entities/resolve", {"name": name})
+        return await self._get("/api/v1/entities/resolve", {"name": name})
 
-    def search_concepts(self, q: str) -> Optional[dict]:
-        return self._get("/api/v1/concepts/search", {"q": q})
+    async def search_concepts(self, q: str) -> Optional[dict]:
+        return await self._get("/api/v1/concepts/search", {"q": q})
 
-    def lineage(self, concept_id: str, direction: str = "upstream") -> Optional[dict]:
-        return self._get(f"/api/v1/lineage/{concept_id}", {"direction": direction})
+    async def lineage(self, concept_id: str, direction: str = "upstream") -> Optional[dict]:
+        return await self._get(f"/api/v1/lineage/{concept_id}", {"direction": direction})
 
-    def concept_detail(self, concept_id: str) -> Optional[dict]:
+    async def concept_detail(self, concept_id: str) -> Optional[dict]:
         """{concept_id, kind, name, definition, domain, owner, attribute_data_quality,
         physical_names, variance_flags, ...} or None if unreachable/not found."""
-        return self._get(f"/api/v1/concepts/{concept_id}", {})
+        return await self._get(f"/api/v1/concepts/{concept_id}", {})
 
-    def variance(self) -> Optional[dict]:
+    async def variance(self) -> Optional[dict]:
         """AI-variance/anomaly flags over the ingested graph: {items:[{concept_id, name, flag,
         detail}], total} or None if unreachable."""
-        return self._get("/api/v1/variance", {})
+        return await self._get("/api/v1/variance", {})

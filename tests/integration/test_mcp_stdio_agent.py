@@ -29,7 +29,7 @@ def _stack_up() -> bool:
         return False
 
 
-pytestmark = pytest.mark.skipif(not _stack_up(), reason="stack not running; run `make dev-up`.")
+pytestmark = [pytest.mark.anyio, pytest.mark.skipif(not _stack_up(), reason="stack not running; run `make dev-up`.")]
 
 nse_agent = load_agent_module("nse-stress")
 
@@ -53,7 +53,7 @@ class ScriptedLLM:
         self._script = list(script)
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
-    def _create(self, **kwargs):
+    async def _create(self, **kwargs):
         if not self._script:
             return _Resp(_message(content="Grounded narrative from verified facts."))
         return _Resp(self._script.pop(0))
@@ -67,18 +67,18 @@ def _s1_script():
     ])
 
 
-def _run(gateway):
-    return nse_agent.answer(
+async def _run(gateway):
+    return await nse_agent.answer(
         question="Is our Goldman Sachs stress exposure within limits?",
         history=None, llm=_s1_script(), model="scripted",
         correlation_id="stdio-agent-parity", gateway=gateway,
     )
 
 
-def test_agent_over_stdio_matches_http():
+async def test_agent_over_stdio_matches_http():
     """S1 through the agent loop over both transports → identical grounded results."""
-    http_result = _run(GatewayToolClient())
-    stdio_result = _run(StdioGatewayToolClient())
+    http_result = await _run(GatewayToolClient())
+    stdio_result = await _run(StdioGatewayToolClient())
 
     assert stdio_result.status == AgentStatus.OK
     assert stdio_result.claims, "expected grounded claims over stdio MCP"
@@ -92,8 +92,8 @@ def test_agent_over_stdio_matches_http():
     assert [c.source_system for c in stdio_result.claims] == ["madrisk-credit"] * len(stdio_result.claims)
 
 
-def test_agent_over_stdio_scope_guard_preserved():
+async def test_agent_over_stdio_scope_guard_preserved():
     """An out-of-scope tool call over stdio is denied server-side; the agent reports it."""
-    inv = StdioGatewayToolClient().invoke(
+    inv = await StdioGatewayToolClient().invoke(
         "marina.get_rwa", {}, agent="nse-stress", correlation_id="stdio-agent-scope")
     assert inv.ok is False and inv.error_code == "SCOPE_ERROR"

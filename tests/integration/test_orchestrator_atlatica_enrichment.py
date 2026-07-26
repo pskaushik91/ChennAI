@@ -26,27 +26,29 @@ from agents.orchestrator import knowledge_tools  # noqa: E402
 from agents.orchestrator import orchestrator as orch  # noqa: E402
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality  # noqa: E402
 
+pytestmark = pytest.mark.anyio
+
 
 # ---- Fakes ------------------------------------------------------------------
 
 class FakeRetrieval:
     """Stands in for RetrievalClient: canned, deterministic knowledge-graph responses."""
 
-    def resolve_entity(self, name):
+    async def resolve_entity(self, name):
         return None  # no alias resolution needed in these tests
 
-    def search_concepts(self, q):
+    async def search_concepts(self, q):
         return {"status": "OK", "as_of_date": "2026-07-01", "items": [
             {"concept_id": "ATTR-NSE", "kind": "Attribute", "name": "NSE",
              "definition": "Net Settlement Exposure — netted counterparty exposure."}]}
 
-    def concept_detail(self, concept_id):
+    async def concept_detail(self, concept_id):
         return {"concept_id": concept_id, "name": "NSE", "kind": "Attribute",
                 "definition": "Net Settlement Exposure.", "domain": "Credit Risk",
                 "owner": "Credit Risk Steward", "attribute_data_quality": "COMPLETE",
                 "physical_names": ["nse_usd"], "as_of_date": "2026-07-01"}
 
-    def lineage(self, concept_id, direction="upstream"):
+    async def lineage(self, concept_id, direction="upstream"):
         return {"concept_id": concept_id, "direction": direction, "as_of_date": "2026-07-01",
                 "edges": [
                     {"from_node": "ATTR-NSE", "to_node": "SYS-NETTING", "relationship": "DERIVED_FROM",
@@ -54,7 +56,7 @@ class FakeRetrieval:
                     {"from_node": "SYS-NETTING", "to_node": "FEED-SLAM", "relationship": "SOURCED_FROM",
                      "transformation": "feed", "depth": 2}]}
 
-    def variance(self):
+    async def variance(self):
         return {"total": 1, "as_of_date": "2026-07-01", "items": [
             {"concept_id": "ATTR-HVAR", "name": "HVAR", "flag": "STALE",
              "detail": "Last refreshed beyond the freshness window."}]}
@@ -77,7 +79,7 @@ class ScriptedLLM:
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
         self.calls = 0
 
-    def _create(self, **kwargs):
+    async def _create(self, **kwargs):
         self.calls += 1
         msg = self._script.pop(0) if self._script else _msg(content="fallback")
         return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
@@ -96,36 +98,36 @@ def _nse_result():
 
 # ---- dispatch (None-safe + trimming) ----------------------------------------
 
-def test_dispatch_none_safe_without_retrieval():
-    out = knowledge_tools.dispatch("atlatica_search_concepts", {"query": "NSE"}, None)
+async def test_dispatch_none_safe_without_retrieval():
+    out = await knowledge_tools.dispatch("atlatica_search_concepts", {"query": "NSE"}, None)
     assert out["available"] is False and "note" in out
 
 
-def test_dispatch_none_safe_when_retrieval_returns_none():
+async def test_dispatch_none_safe_when_retrieval_returns_none():
     class Down(FakeRetrieval):
-        def search_concepts(self, q):
+        async def search_concepts(self, q):
             return None
-    out = knowledge_tools.dispatch("atlatica_search_concepts", {"query": "NSE"}, Down())
+    out = await knowledge_tools.dispatch("atlatica_search_concepts", {"query": "NSE"}, Down())
     assert out["available"] is False
 
 
-def test_dispatch_trims_search_and_lineage():
-    s = knowledge_tools.dispatch("atlatica_search_concepts", {"query": "NSE"}, FakeRetrieval())
+async def test_dispatch_trims_search_and_lineage():
+    s = await knowledge_tools.dispatch("atlatica_search_concepts", {"query": "NSE"}, FakeRetrieval())
     assert s["available"] and s["items"][0]["concept_id"] == "ATTR-NSE"
-    lin = knowledge_tools.dispatch("atlatica_get_lineage", {"concept_id": "ATTR-NSE"}, FakeRetrieval())
+    lin = await knowledge_tools.dispatch("atlatica_get_lineage", {"concept_id": "ATTR-NSE"}, FakeRetrieval())
     assert lin["available"] and len(lin["edges"]) == 2 and lin["edges"][0]["from"] == "ATTR-NSE"
 
 
 # ---- single-domain enrichment -----------------------------------------------
 
-def test_enrich_single_preserves_figures_and_credits_atlatica():
+async def test_enrich_single_preserves_figures_and_credits_atlatica():
     """Model calls the search tool, then returns an answer that keeps the figure verbatim."""
     llm = ScriptedLLM([
         _msg(tool_calls=[_tc("c1", "atlatica_search_concepts", {"query": "NSE"})]),
         _msg(content="Goldman NSE is $2.37B (utilization 88.4%) as of 2026-07-01 — WARNING band. "
                      "NSE is Net Settlement Exposure (netted counterparty exposure)."),
     ])
-    narrative, prov = orch._enrich_single(llm, "m", "Goldman NSE utilization?", _nse_result(),
+    narrative, prov = await orch._enrich_single(llm, "m", "Goldman NSE utilization?", _nse_result(),
                                           FakeRetrieval())
     assert "$2.37B" in narrative and "Net Settlement Exposure" in narrative
     assert len(prov) == 1
@@ -133,18 +135,18 @@ def test_enrich_single_preserves_figures_and_credits_atlatica():
     assert prov[0].value is None  # context, never a live figure
 
 
-def test_enrich_single_noop_when_model_adds_nothing():
+async def test_enrich_single_noop_when_model_adds_nothing():
     llm = ScriptedLLM([_msg(content="Goldman NSE is $2.37B — WARNING band.")])
-    narrative, prov = orch._enrich_single(llm, "m", "Goldman NSE?", _nse_result(), FakeRetrieval())
+    narrative, prov = await orch._enrich_single(llm, "m", "Goldman NSE?", _nse_result(), FakeRetrieval())
     assert narrative == "Goldman NSE is $2.37B — WARNING band."
     assert prov == []
     assert llm.calls == 1  # no tool round-trip
 
 
-def test_single_domain_flow_enriches_through_run_orchestrator():
+async def test_single_domain_flow_enriches_through_run_orchestrator():
     """End-to-end (fake specialist + fake retrieval): the single answer gains an Atlatica claim."""
     def fake_load(name):
-        def answer(question, history, llm, model, correlation_id, gateway=None, resolver=None,
+        async def answer(question, history, llm, model, correlation_id, gateway=None, resolver=None,
                    memory_context=None, **kw):
             return _nse_result()
         return SimpleNamespace(answer=answer)
@@ -157,7 +159,7 @@ def test_single_domain_flow_enriches_through_run_orchestrator():
     monkeypatch = _pytest.MonkeyPatch()
     monkeypatch.setattr(orch, "load_agent_module", fake_load)
     try:
-        r = orch.run_orchestrator(
+        r = await orch.run_orchestrator(
             question="Why is our aggregate NSE utilization elevated?", history=None, llm=llm,
             model="m", correlation_id="c", gateway=SimpleNamespace(), resolver=RegistryResolver(),
             retrieval=FakeRetrieval(),
@@ -172,11 +174,11 @@ def test_single_domain_flow_enriches_through_run_orchestrator():
     assert any(c.source_system == "madrisk-credit" and c.value == 2.37 for c in r.claims)
 
 
-def test_single_domain_unchanged_when_retrieval_absent():
+async def test_single_domain_unchanged_when_retrieval_absent():
     """retrieval=None → pure pass-through: specialist narrative kept, no Atlatica provenance, no
     extra LLM call for enrichment."""
     def fake_load(name):
-        def answer(**kw):
+        async def answer(**kw):
             return _nse_result()
         return SimpleNamespace(answer=answer)
 
@@ -188,7 +190,7 @@ def test_single_domain_unchanged_when_retrieval_absent():
     monkeypatch = _pytest.MonkeyPatch()
     monkeypatch.setattr(orch, "load_agent_module", fake_load)
     try:
-        r = orch.run_orchestrator(
+        r = await orch.run_orchestrator(
             question="Why is our aggregate NSE utilization elevated?", history=None, llm=Boom(),
             model="m", correlation_id="c", gateway=SimpleNamespace(), resolver=RegistryResolver(),
             retrieval=None,
@@ -217,32 +219,32 @@ def _cross_results():
     ]
 
 
-def test_synthesize_cross_domain_enriches_with_atlatica():
+async def test_synthesize_cross_domain_enriches_with_atlatica():
     llm = ScriptedLLM([
         _msg(tool_calls=[_tc("c1", "atlatica_search_concepts", {"query": "NSE"})]),
         _msg(content="NSE is $2.37B and the sub-limit is at 92%. NSE = Net Settlement Exposure."),
     ])
-    narrative, prov = orch._synthesize(llm, "m", "NSE and limits?", _cross_results(), FakeRetrieval())
+    narrative, prov = await orch._synthesize(llm, "m", "NSE and limits?", _cross_results(), FakeRetrieval())
     assert "$2.37B" in narrative and "92%" in narrative
     assert len(prov) == 1 and prov[0].source_system == "atlatica"
 
 
-def test_synthesize_no_tools_when_retrieval_absent():
+async def test_synthesize_no_tools_when_retrieval_absent():
     """retrieval=None → single completion, no tools offered (unchanged cross-domain behaviour)."""
     llm = ScriptedLLM([_msg(content="NSE is $2.37B and the sub-limit is at 92%.")])
-    narrative, prov = orch._synthesize(llm, "m", "NSE and limits?", _cross_results(), None)
+    narrative, prov = await orch._synthesize(llm, "m", "NSE and limits?", _cross_results(), None)
     assert narrative == "NSE is $2.37B and the sub-limit is at 92%."
     assert prov == [] and llm.calls == 1
 
 
-def test_anomaly_tool_available_and_reports_flags():
+async def test_anomaly_tool_available_and_reports_flags():
     """When the model chooses the anomaly tool (user asked about data quality), variance flags
     surface in provenance."""
     llm = ScriptedLLM([
         _msg(tool_calls=[_tc("c1", "atlatica_data_quality_anomalies", {})]),
         _msg(content="Goldman NSE is $2.37B. Note: HVAR metadata is flagged STALE."),
     ])
-    narrative, prov = orch._enrich_single(
+    narrative, prov = await orch._enrich_single(
         llm, "m", "Any data-quality anomalies with these figures?", _nse_result(), FakeRetrieval())
     assert "STALE" in narrative
     assert len(prov) == 1 and prov[0].tool == "atlatica.variance"

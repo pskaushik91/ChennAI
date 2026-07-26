@@ -27,17 +27,32 @@ class ChatRequest(BaseModel):
 
 
 class ChatProgressEvent(BaseModel):
-    """One SSE progress event from the streaming chat endpoint (P28).
+    """One SSE progress event from the streaming chat endpoint (P28, revised by P45).
 
-    Stages fire in order: classifying → resolving_entities → agent_running (one per
-    specialist, with ``agent`` set) → synthesizing (cross-domain only) → final. The
-    ``final`` event's data payload is the complete ChatResponse.
+    Stages: classifying → resolving_entities → agent_started/agent_finished (one pair per
+    specialist) → synthesizing (cross-domain only) → final. Because specialists run in
+    **parallel** (P45), the agent_started/agent_finished pairs interleave arbitrarily and
+    their relative order carries no meaning.
+
+    Guaranteed: ``classifying`` is first; ``final`` is last and its data payload is the
+    complete ChatResponse; every ``agent_finished(X)`` follows its ``agent_started(X)``;
+    ``synthesizing``, when present, follows every ``agent_finished``.
     """
 
     stage: str = Field(
-        ..., description="classifying | resolving_entities | agent_running | synthesizing | final."
+        ...,
+        description=(
+            "classifying | resolving_entities | agent_started | agent_finished | "
+            "synthesizing | final."
+        ),
     )
-    agent: Optional[str] = Field(None, description="Specialist name for agent_running events.")
+    agent: Optional[str] = Field(
+        None, description="Specialist name for agent_started/agent_finished events."
+    )
+    status: Optional[str] = Field(
+        None,
+        description="Specialist outcome on agent_finished: OK | PARTIAL | FAILED | REFUSED.",
+    )
     correlation_id: Optional[str] = None
 
 

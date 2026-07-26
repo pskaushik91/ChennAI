@@ -18,9 +18,11 @@ sys.path.insert(0, str(ROOT))
 
 from agents._runtime import retrieval_client as rc  # noqa: E402
 
+pytestmark = pytest.mark.anyio
+
 
 class _FakeClient:
-    """Context-manager double for httpx.Client that records the last GET and returns a scripted body."""
+    """Async context-manager double for httpx.AsyncClient recording the last GET (P45)."""
 
     last: dict = {}
 
@@ -30,13 +32,13 @@ class _FakeClient:
     def __call__(self, *a, **k):
         return self
 
-    def __enter__(self):
+    async def __aenter__(self):
         return self
 
-    def __exit__(self, *a):
+    async def __aexit__(self, *a):
         return False
 
-    def get(self, url, params=None):
+    async def get(self, url, params=None):
         _FakeClient.last = {"url": url, "params": params}
         if self._raise:
             raise httpx.HTTPError("boom")
@@ -44,30 +46,30 @@ class _FakeClient:
 
 
 def _patch(monkeypatch, **kw):
-    monkeypatch.setattr(rc.httpx, "Client", _FakeClient(**kw))
+    monkeypatch.setattr(rc.httpx, "AsyncClient", _FakeClient(**kw))
 
 
-def test_concept_detail_path_and_body(monkeypatch):
+async def test_concept_detail_path_and_body(monkeypatch):
     _patch(monkeypatch, body={"concept_id": "ATTR-NSE", "name": "NSE"})
-    out = rc.RetrievalClient(base_url="http://x").concept_detail("ATTR-NSE")
+    out = await rc.RetrievalClient(base_url="http://x").concept_detail("ATTR-NSE")
     assert out == {"concept_id": "ATTR-NSE", "name": "NSE"}
     assert _FakeClient.last["url"].endswith("/api/v1/concepts/ATTR-NSE")
 
 
-def test_variance_path_and_body(monkeypatch):
+async def test_variance_path_and_body(monkeypatch):
     _patch(monkeypatch, body={"total": 1, "items": [{"flag": "STALE"}]})
-    out = rc.RetrievalClient(base_url="http://x").variance()
+    out = await rc.RetrievalClient(base_url="http://x").variance()
     assert out["total"] == 1
     assert _FakeClient.last["url"].endswith("/api/v1/variance")
 
 
-def test_none_on_http_error(monkeypatch):
+async def test_none_on_http_error(monkeypatch):
     _patch(monkeypatch, raise_err=True)
     client = rc.RetrievalClient(base_url="http://x")
-    assert client.concept_detail("ATTR-NSE") is None
-    assert client.variance() is None
+    assert await client.concept_detail("ATTR-NSE") is None
+    assert await client.variance() is None
 
 
-def test_none_on_non_200(monkeypatch):
+async def test_none_on_non_200(monkeypatch):
     _patch(monkeypatch, status=404, body={"detail": "nope"})
-    assert rc.RetrievalClient(base_url="http://x").concept_detail("MISSING") is None
+    assert await rc.RetrievalClient(base_url="http://x").concept_detail("MISSING") is None

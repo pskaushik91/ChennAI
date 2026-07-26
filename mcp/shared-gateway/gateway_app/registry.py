@@ -1,8 +1,13 @@
 """Tool registry, description standard, and agent scoping matrix (config-driven).
 
-Phase 1 (decision P4) registers only the ``credit_risk.*`` tools. The registry/scoping
-design is transport-agnostic and applies from day one; remaining namespaces land in Phase 2.
-Every tool name must match the namespacing regex from mcp/CLAUDE.md.
+The registry holds the full namespaced tool catalogue across all six domains
+(``credit_risk``, ``stress``, ``limits``, ``marina``, ``work``, ``lineage``) — 22 tools as of
+Phase 4 WS3 (decision P37, which raised it from 15 and partially reversed P31). Every tool name
+must match the namespacing regex from mcp/CLAUDE.md, asserted at import time by both transports.
+
+The registry/scoping design is transport-agnostic: the HTTP surface (``main.py``) and the stdio
+MCP server (``stdio_server.py``) serve this ONE dict through the shared execution core
+(``invoke.py``), so HTTP<->stdio parity holds by construction (P24).
 """
 
 from __future__ import annotations
@@ -86,6 +91,14 @@ class ToolSpec:
     query_builder: Callable[[BaseModel], dict[str, str]] = field(default=lambda m: {})
     # Optional: build the request PATH from the validated input (for path params like /{doc_id}).
     path_builder: Callable[[BaseModel], str] | None = None
+    # Optional: the templated form of ``path_builder``'s output, e.g. "/api/v1/documents/{doc_id}".
+    # Documentation only — ``scripts/gen_artifacts.py`` renders it so generated catalogues show the
+    # real shape instead of the unparameterized ``path``. Never used to build a request.
+    path_template: str | None = None
+
+    @property
+    def display_path(self) -> str:
+        return self.path_template or self.path
 
 
 def _nse_query(m: BaseModel) -> dict[str, str]:
@@ -411,6 +424,7 @@ TOOLS: dict[str, ToolSpec] = {
         input_model=GetDocumentInput, output_model=DocumentDetailResponse,
         base_url=WORK_BASE_URL, path="/api/v1/documents",
         path_builder=lambda m: f"/api/v1/documents/{m.doc_id}",
+        path_template="/api/v1/documents/{doc_id}",
     ),
     # ---- lineage (atlas) -------------------------------------------------
     "lineage.get_metadata": ToolSpec(

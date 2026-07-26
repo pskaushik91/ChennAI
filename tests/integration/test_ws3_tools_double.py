@@ -32,7 +32,10 @@ def _reachable() -> bool:
         return False
 
 
-pytestmark = pytest.mark.skipif(not _reachable(), reason="gateway not running; run `make dev-up`.")
+pytestmark = [
+    pytest.mark.anyio,
+    pytest.mark.skipif(not _reachable(), reason="gateway not running; run `make dev-up`."),
+]
 
 
 def _tc(cid, name, args):
@@ -49,21 +52,21 @@ class ScriptedLLM:
         self._script = list(script)
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
-    def _create(self, **kwargs):
+    async def _create(self, **kwargs):
         if not self._script:
             return SimpleNamespace(choices=[SimpleNamespace(message=_msg(content="Grounded narrative."))])
         return SimpleNamespace(choices=[SimpleNamespace(message=self._script.pop(0))])
 
 
-def _answer(agent_name, tool, args, question):
+async def _answer(agent_name, tool, args, question):
     agent = load_agent_module(agent_name)
     llm = ScriptedLLM([_msg(tool_calls=[_tc("c1", tool, args)]), _msg(content="Here is the answer.")])
-    return agent.answer(question=question, history=None, llm=llm, model="scripted",
+    return await agent.answer(question=question, history=None, llm=llm, model="scripted",
                         correlation_id=f"ws3-{agent_name}")
 
 
-def test_intraday_grounded_via_nse_stress():
-    res = _answer("nse-stress", "credit_risk.get_intraday",
+async def test_intraday_grounded_via_nse_stress():
+    res = await _answer("nse-stress", "credit_risk.get_intraday",
                   {"counterparty_id": "GS_001_NYC", "as_of_date": "2026-07-01"},
                   "How did Goldman's exposure move through the day?")
     assert res.status == AgentStatus.OK
@@ -75,9 +78,9 @@ def test_intraday_grounded_via_nse_stress():
     assert all(c.source_system == "madrisk-credit" for c in res.claims)
 
 
-def test_limit_audit_grounded_via_limmon():
+async def test_limit_audit_grounded_via_limmon():
     audit = MANIFEST["S12"]["expected"]["audit"]
-    res = _answer("limmon", "limits.get_limit_audit", {"counterparty_id": "GS_001_NYC"},
+    res = await _answer("limmon", "limits.get_limit_audit", {"counterparty_id": "GS_001_NYC"},
                   "How has Goldman's entity limit changed over time?")
     assert res.status == AgentStatus.OK
     audit_claims = [c for c in res.claims if c.tool == "limits.get_limit_audit"]
@@ -86,8 +89,8 @@ def test_limit_audit_grounded_via_limmon():
     assert all(c.source_system == "lms" for c in audit_claims)
 
 
-def test_desk_rwa_grounded_via_capital_rwa():
-    res = _answer("capital-rwa", "marina.get_desk_rwa", {"period": "2026-Q2"},
+async def test_desk_rwa_grounded_via_capital_rwa():
+    res = await _answer("capital-rwa", "marina.get_desk_rwa", {"period": "2026-Q2"},
                   "Show RWA by desk for the latest quarter.")
     assert res.status == AgentStatus.OK
     desk_claims = [c for c in res.claims if c.tool == "marina.get_desk_rwa"]
@@ -97,8 +100,8 @@ def test_desk_rwa_grounded_via_capital_rwa():
     assert any(abs(c.value - total) < 1.0 for c in desk_claims) or len(desk_claims) >= 14
 
 
-def test_run_query_grounded_via_capital_rwa():
-    res = _answer("capital-rwa", "marina.run_query",
+async def test_run_query_grounded_via_capital_rwa():
+    res = await _answer("capital-rwa", "marina.run_query",
                   {"metric": "rwa", "group_by": "business_line", "period": "2026-Q2"},
                   "Total RWA by business line for 2026-Q2.")
     assert res.status == AgentStatus.OK
@@ -106,8 +109,8 @@ def test_run_query_grounded_via_capital_rwa():
     assert q_claims and all(c.source_system == "marina" for c in q_claims)
 
 
-def test_document_lookup_grounded_via_release_notes():
-    res = _answer("release-notes", "work.get_document", {"doc_id": "DOC-001"},
+async def test_document_lookup_grounded_via_release_notes():
+    res = await _answer("release-notes", "work.get_document", {"doc_id": "DOC-001"},
                   "Show the 2026.05 release notes page.")
     assert res.status == AgentStatus.OK
     doc_claims = [c for c in res.claims if c.tool == "work.get_document"]
@@ -115,17 +118,17 @@ def test_document_lookup_grounded_via_release_notes():
     assert all(c.source_system == "work-management" for c in doc_claims)
 
 
-def test_fx_rate_grounded_via_nse_stress():
-    res = _answer("nse-stress", "marina.get_fx_rates", {"quote_currency": "EUR", "as_of_date": "2026-07-01"},
+async def test_fx_rate_grounded_via_nse_stress():
+    res = await _answer("nse-stress", "marina.get_fx_rates", {"quote_currency": "EUR", "as_of_date": "2026-07-01"},
                   "What EUR/USD rate was used on 2026-07-01?")
     assert res.status == AgentStatus.OK
     fx = [c for c in res.claims if c.tool == "marina.get_fx_rates"]
     assert fx and fx[0].unit == "rate" and fx[0].source_system == "marina"
 
 
-def test_unavailable_document_reports_honest_limitation():
+async def test_unavailable_document_reports_honest_limitation():
     # A get_document for a non-existent doc fails at the tool -> honest limitation, no fabrication.
-    res = _answer("jira", "work.get_document", {"doc_id": "DOC-NONE"},
+    res = await _answer("jira", "work.get_document", {"doc_id": "DOC-NONE"},
                   "Show document DOC-NONE.")
     assert res.status == AgentStatus.FAILED
     assert res.claims == [] and res.limitations

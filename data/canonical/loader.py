@@ -46,6 +46,9 @@ class Registry:
         self.desks: list[dict] = data.get("desks", [])
         self.source_systems: list[dict] = data["source_systems"]
         self.calendar: dict = data["calendar"]
+        # Month-end reporting snapshots + the anchor (P41). Every date-stamped system carries
+        # data on all of these, so a comparison across any pair reconciles cross-system.
+        self.snapshot_dates: list[str] = self.calendar.get("snapshot_dates", [self.anchor_as_of_date])
 
         self._by_id = {cp["counterparty_id"]: cp for cp in self.counterparties}
         # alias (normalized) -> set of counterparty ids
@@ -120,6 +123,19 @@ class Registry:
         quarters = self.calendar.get("quarters", [])
         if not (4 <= len(quarters) <= 6):
             raise ValueError(f"quarter count {len(quarters)} out of band 4-6")
+        # Snapshot dates must be real daily dates, ordered, and end at the anchor (P41) —
+        # otherwise a cross-system comparison would silently resolve to different days.
+        daily = set(self.calendar.get("daily_dates", []))
+        snapshots = self.snapshot_dates
+        if len(snapshots) < 3:
+            raise ValueError(f"need >= 3 snapshot dates for trend questions, got {len(snapshots)}")
+        if snapshots != sorted(snapshots):
+            raise ValueError(f"snapshot dates must be ascending: {snapshots}")
+        if snapshots[-1] != self.anchor_as_of_date:
+            raise ValueError(f"last snapshot {snapshots[-1]} must be the anchor {self.anchor_as_of_date}")
+        outside = [d for d in snapshots if d not in daily]
+        if outside:
+            raise ValueError(f"snapshot dates absent from the daily calendar: {outside}")
         # Every desk must reference a real business line (Phase 3 desk-level RWA).
         bl_ids = {bl["business_line_id"] for bl in self.business_lines}
         for d in self.desks:

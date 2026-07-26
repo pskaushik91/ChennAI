@@ -1,69 +1,85 @@
-# tests/ — Cross-Component Test Suites & Acceptance Strategy
+# tests/ — Cross-Component Suites & Acceptance Strategy
 
-## Purpose & boundary
-Owns the project-wide test suites that cross component boundaries: [contract/](contract/CLAUDE.md), [integration/](integration/CLAUDE.md), and [evaluation/](evaluation/CLAUDE.md), plus the bounded **live-LLM smoke suite** and the **browser acceptance suite** (both defined here, homed in integration/). Component-local unit tests live with their components; this tree tests the seams and the whole.
+## What it is
+The project-wide suites that cross component boundaries. Component-local unit tests live with their
+components; this tree tests the seams and the whole.
 
-## Links
-- Parent: [Root specification](../CLAUDE.md) (§7 continuous verification, §8 final acceptance — this tree implements them)
-- Children: [contract/](contract/CLAUDE.md) · [integration/](integration/CLAUDE.md) · [evaluation/](evaluation/CLAUDE.md)
-- Ground truth: [docs/scenarios](../docs/scenarios/CLAUDE.md) · Schemas: [platform/contracts](../platform/contracts/CLAUDE.md) · Seeds: [data/seeds](../data/seeds/CLAUDE.md)
-
-## Governing source documents
-- [Hallucination prevention doc](<../../ChennAI_hallucination prevention and data grounding.md>) — the behaviours evaluation must prove
-- Root §8 — the acceptance checklist this tree automates as far as possible
+- **`contract/`** — deterministic schema conformance for every public interface: all six simulators'
+  REST endpoints, the Atlatica retrieval API, the public chat API, and **every MCP tool on both
+  transports** (discovery + execution + HTTP↔stdio parity). Also asserts the generated architecture
+  artifacts are not stale. No LLM; runs in seconds.
+- **`integration/`** — behaviour across real boundaries: the seed-consistency gate, the Atlatica
+  ingestion round-trip, each specialist against seeded systems, orchestrator multi-agent flows, API
+  flows, UI component tests. Also homes the two "real" tiers: the bounded **live-LLM smoke** and the
+  **Playwright browser acceptance** suite.
+- **`evaluation/`** — adversarial tests that break the world on purpose (F1–F5) and verify transparent
+  limitation reporting.
 
 ## Test taxonomy (binding)
 | Tier | LLM | When run |
 |---|---|---|
 | Unit (in components) | double | every change |
-| [Contract](contract/CLAUDE.md) — every REST endpoint + MCP tool | none | every schema change + CI pass |
-| [Integration](integration/CLAUDE.md) — agents vs seeded systems; end-to-end multi-agent; API; UI component + browser | double by default | after affected components change |
-| [Evaluation](evaluation/CLAUDE.md) — failure modes F1–F5 | double | with integration |
-| **Live-LLM smoke** — small, bounded suite via configured `OPENAI_API_KEY` + the configured `OPENAI_MODEL` | **real** | only after all deterministic tests pass |
+| Contract | none | every schema change |
+| Integration | double by default | after affected components change |
+| Evaluation (F1–F5) | double | with integration |
+| **Live-LLM smoke** — bounded, via the configured `OPENAI_API_KEY` + `OPENAI_MODEL` | **real** | only after all deterministic tests pass |
 | **Browser acceptance** — Playwright against the real chat page | real (final run) | final acceptance |
 
-## Live-LLM smoke rules (root §6)
-Bounded (≈3–6 calls): S1 single-domain, one cross-domain (S7–S9), one limitation scenario. Fictional data only. Model comes from env (`OPENAI_MODEL`); never silently switched mid-run, and the acceptance report names the model actually used (root §6). If the endpoint is unavailable: retry/diagnose reasonably, finish all non-live checks, record a precise external blocker; never claim live acceptance passed.
+## Binding rules
+- **Assert against the seed expectations manifest**, never against figures hard-coded in a spec or a
+  test. Characteristics and invariants come from [docs/scenarios.md](../docs/scenarios.md); the
+  concrete values come from [data/seeds](../data/CLAUDE.md).
+- **Public interfaces only.** Never validate a source system by reading its SQLite. The single
+  exception is graph-store counts *inside* the ingestion round-trip check.
+- **Never weaken a limitation-behaviour assertion to make an implementation pass** — that inverts the
+  evaluation suite's purpose. Changes require a `docs/architecture/decisions.md` entry.
+- **A plausible-looking fabricated success is a test failure**, even when the prose reads well.
+- **Contract coverage is total:** every public endpoint and every registered MCP tool has at least one
+  passing contract test, checked against each service's OpenAPI and the gateway registry. Adding a
+  tool without an F1-style failure test for it fails the coverage check.
+- **Live-LLM rules (root §6):** bounded (≈3–6 calls) — S1 single-domain, one cross-domain, one
+  limitation scenario. Fictional data only. The model comes from env, is never silently switched
+  mid-run, and the acceptance report **names the model actually used**. If the endpoint is
+  unavailable: retry and diagnose reasonably, complete all non-live checks, record a precise external
+  blocker — never claim live acceptance passed. Mock LLMs are never sufficient for final acceptance.
+  The real API key is used **only** by the live suite via env — never in a fixture or an assertion.
+- **Leak assertions** (`assert_no_secrets`) run across API responses, logs, and the browser console.
 
-## What must be built later (ordered)
-1. Shared test harness: stack startup/teardown helpers (services → ingestion → gateway → agents → API → UI), seeded-data fixtures, an expectations-manifest loader, contract validators, LLM-double injection, correlation-ID assertions, `assert_no_secrets` integration.
-2. The three child suites (see children).
-3. Live-LLM smoke suite + Playwright browser suite (homed under integration/).
-4. One `make test` (deterministic) and `make acceptance` (full, incl. live + browser) entry point.
+## The failure modes (evaluation)
+- **F1 unavailable tool/service** → agent result `FAILED`/`PARTIAL` naming the tool and system; the
+  chat shows the limitation; zero invented figures.
+- **F2 ambiguous entity** → the orchestrator returns a clarification listing candidates, never
+  auto-picks; the UI renders it as a question, not an answer.
+- **F3 stale data** → `data_quality=STALE` prominent in provenance and message; staleness is never
+  presented as current.
+- **F4 malformed upstream** → gateway returns `MALFORMED_UPSTREAM`; the agent reports it; no partial
+  parsing into a confident answer.
+- **F5 cross-system conflict** → synthesis presents both values with sources and flags the conflict;
+  never averages, never silently picks.
+- Plus refusal probes for every governance boundary (advice, limit approval, market prediction,
+  compliance verdict, ticket creation).
 
-## Non-goals
-No component-internal unit tests here; no validating source systems by reading datastores directly (public interfaces only); no load/performance testing; no CI infrastructure (local execution only).
+**Numeric-claim whitelist check (a documented heuristic).** Every numeric token in a final response
+must match — after normalizing formatting, units, and rounding — a value in the tool outputs recorded
+under that correlation ID or in the scenario's manifest entry. Any unmatched numeric claim fails.
+Non-numeric prose is policed by the per-claim provenance-integrity checks, not by content matching.
 
-## Interfaces
-Consumes every public interface in the system. Owns the harness fixtures other suites reuse.
+**Self-falsification check.** The runtime's tool-first guard is an injectable dependency; the
+self-check injects a no-op guard in-process and asserts the grounding tests then **fail** — proving
+the suite detects what it claims to.
 
-## Data / grounding / security
-Tests assert grounded answers against the **seed expectations manifest** (generated by [data/seeds](../data/seeds/CLAUDE.md) per the characteristics in [docs/scenarios](../docs/scenarios/CLAUDE.md)) — never against figures hard-coded in specs or tests; leak assertions run across API responses, logs, and browser console. The real API key is used **only** by the live smoke suite via env — never in fixtures or assertions.
+## Verification
+`make test` (deterministic: seed gate → round-trip → contract → agents → orchestrator → API → UI
+components → evaluation), `make ui-test` (vitest), then the Playwright suite, then `make gate` for the
+live smoke. The final acceptance report must distinguish: checks that passed; live-model calls
+actually executed; browser flows actually executed; known external blockers. **Do not report full
+completion if any required check has not run or has failed** (root §8).
 
-## Acceptance criteria
-- All tiers runnable via documented entry points; deterministic tiers pass with no live LLM.
-- Live smoke + browser acceptance implement root §8 items 5–15 and report exactly which live calls and browser flows executed.
-- The final acceptance report distinguishes passed checks, live calls executed, browser flows executed, and external blockers.
+If Playwright cannot run, record a blocker — never fake browser verification.
 
-## Future test expectations (meta)
-The harness itself gets unit tests for stack startup/teardown reliability.
+**Before changing:** expectation changes originate in [docs/scenarios.md](../docs/scenarios.md) and
+the seeds, never in a test assertion alone. Keep the live suite bounded; additions need a decisions.md
+entry.
 
-## Phase 3 — new test tiers (per workstream)
-Add, keeping every existing suite green: **MCP stdio** contract + HTTP↔stdio parity (WS1);
-**Atlatica** semantic/paraphrase recall, AI-variance detection, incremental≡full ingestion, libSQL
-behaviour (WS2); **SSE** progress-event ordering + **LLM-routing** (double) with deterministic
-fallback (WS3); enriched-**seed** consistency + new contract tests (WS4); **model-selection**
-validation + per-agent-model application + UI component/Playwright for the model pane, sidebar, and
-streaming (WS5). The **overall Phase-3 acceptance** (root §8 analogue) lives in
-`docs/phase-3-handoff.md`: enriched seeds green, stdio-MCP + libSQL stack up, all suites + new WS
-tests green, live smoke, browser flows incl. the model pane, clean logs, and the P30 terminology
-grep gate (no legacy retrieval/auth-gateway codenames remain in `ChennAI/`).
-
-## Assumptions & Phase 5+
-Assumptions: pytest + Playwright; local process orchestration via the harness (no Docker). Phase 5+: CI pipeline, coverage gates, load/performance tests, visual regression.
-
-## Before changing this component
-Harness changes affect all three children — run the full deterministic suite after any harness edit; scenario-figure changes originate in docs/scenarios + seeds, never in test expectations alone.
-
-## Execution & verification
-`make test` (deterministic, green) → `make acceptance` (live + browser) → produce the acceptance report. Complete when the report shows all required checks executed and passed, or precisely documented external blockers.
+**Phase 5+ (recorded, not scheduled):** CI pipeline, coverage floor, load smoke, visual regression,
+OpenAPI schema-drift snapshots, chaos-style randomized fault runs, live-LLM adversarial probes.

@@ -27,9 +27,18 @@ def _load(name: str) -> dict:
 def test_manifest_valid_and_complete():
     m = ExpectationsManifest.model_validate(json.loads(MANIFEST.read_text()))
     # Phase 3 (WS4) adds S10-S14 (enriched per-system data) and V1 (AI-variance seeds);
-    # Phase 4 adds S15/S16 (WS1 currency/FX), S17 (WS2 lineage context) and V2 (WS2 variance).
-    expected = {f"S{i}" for i in range(1, 18)} | {f"F{i}" for i in range(1, 6)} | {"V1", "V2"}
+    # Phase 4 adds S15/S16 (WS1 currency/FX), S17 (WS2 lineage context) and V2 (WS2 variance);
+    # P41 adds S18-S20 (multi-date trend: NSE, breach emergence, stressed exposure).
+    expected = {f"S{i}" for i in range(1, 21)} | {f"F{i}" for i in range(1, 6)} | {"V1", "V2"}
     assert set(m.scenarios) == expected, f"missing scenarios: {expected - set(m.scenarios)}"
+
+
+def test_manifest_publishes_snapshot_dates():
+    """Tests and demos read the snapshot dates from here rather than hard-coding them (P41)."""
+    m = ExpectationsManifest.model_validate(json.loads(MANIFEST.read_text()))
+    assert len(m.snapshot_dates) >= 3, "need >= 3 snapshot dates for trend questions"
+    assert m.snapshot_dates == sorted(m.snapshot_dates)
+    assert m.snapshot_dates[-1] == m.anchor_as_of_date
 
 
 def test_madrisk_utilization_invariant():
@@ -40,11 +49,16 @@ def test_madrisk_utilization_invariant():
 
 
 def test_stress_reconciles_to_madrisk_base():
-    md = {e["counterparty_id"]: e["nse_usd"]
-          for e in _load("madrisk_credit.json")["exposures"] if e["as_of_date"] == "2026-07-01"}
+    """Stress results reconcile to the madrisk NSE at their OWN as-of date (P41: 4 dates)."""
+    md = {(e["counterparty_id"], e["as_of_date"]): e["nse_usd"]
+          for e in _load("madrisk_credit.json")["exposures"]}
+    checked = 0
     for r in _load("stress_analyzer.json")["results"]:
-        if r["scope"] == "COUNTERPARTY" and r["entity_id"] in md:
-            assert abs(r["base_nse_usd"] - md[r["entity_id"]]) < 1.0
+        key = (r["entity_id"], r["as_of_date"])
+        if r["scope"] == "COUNTERPARTY" and key in md:
+            assert abs(r["base_nse_usd"] - md[key]) < 1.0, f"stress base mismatch at {key}"
+            checked += 1
+    assert checked, "no counterparty-scope stress results were reconciled"
 
 
 def test_marina_driver_and_category_sums():

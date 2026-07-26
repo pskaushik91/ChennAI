@@ -70,11 +70,13 @@ needs_stack = pytest.mark.skipif(
 
 client = StdioGatewayToolClient()
 
+pytestmark = pytest.mark.anyio
+
 
 # ---- discovery (no services needed) ----------------------------------------
 
-def test_stdio_discovery_lists_all_tools_with_compliant_descriptions():
-    tools = client.list_tools(agent=None)
+async def test_stdio_discovery_lists_all_tools_with_compliant_descriptions():
+    tools = await client.list_tools(agent=None)
     assert len(tools) == EXPECTED_TOOL_COUNT
     assert set(TOOL_ARGS) == {t["name"] for t in tools}
     for t in tools:
@@ -86,27 +88,27 @@ def test_stdio_discovery_lists_all_tools_with_compliant_descriptions():
         assert t["input_schema"].get("type") == "object"
 
 
-def test_stdio_discovery_is_scoped_per_agent():
-    limmon_tools = {t["name"] for t in client.list_tools(agent="limmon")}
+async def test_stdio_discovery_is_scoped_per_agent():
+    limmon_tools = {t["name"] for t in await client.list_tools(agent="limmon")}
     # Phase 4 (WS3): lms gains its own limit-audit tool + the single cross-domain FX tool.
     assert limmon_tools == {"limits.get_status", "limits.get_breaches", "limits.get_limit_audit",
                          "marina.get_fx_rates", "lineage.get_metadata"}
-    orch_tools = {t["name"] for t in client.list_tools(agent="orchestrator")}
+    orch_tools = {t["name"] for t in await client.list_tools(agent="orchestrator")}
     assert len(orch_tools) == EXPECTED_TOOL_COUNT
 
 
-def test_stdio_scope_denied_returns_structured_error():
-    inv = client.invoke("credit_risk.get_nse", {"counterparty_id": "GS_001_NYC"},
+async def test_stdio_scope_denied_returns_structured_error():
+    inv = await client.invoke("credit_risk.get_nse", {"counterparty_id": "GS_001_NYC"},
                         agent="limmon", correlation_id="stdio-scope-test")
     assert inv.ok is False
     assert inv.error_code == "SCOPE_ERROR"
     assert "not permitted" in (inv.error_message or "")
 
 
-def test_stdio_unknown_tool_and_bad_input_errors():
-    inv = client.invoke("credit_risk.does_not_exist", {}, agent=None, correlation_id="stdio-unknown")
+async def test_stdio_unknown_tool_and_bad_input_errors():
+    inv = await client.invoke("credit_risk.does_not_exist", {}, agent=None, correlation_id="stdio-unknown")
     assert inv.ok is False and inv.error_code == "NOT_FOUND"
-    inv = client.invoke("credit_risk.get_nse", {}, agent=None, correlation_id="stdio-bad-input")
+    inv = await client.invoke("credit_risk.get_nse", {}, agent=None, correlation_id="stdio-bad-input")
     assert inv.ok is False and inv.error_code == "VALIDATION_ERROR"
 
 
@@ -114,8 +116,8 @@ def test_stdio_unknown_tool_and_bad_input_errors():
 
 @needs_stack
 @pytest.mark.parametrize("tool_name", sorted(TOOL_ARGS))
-def test_stdio_invoke_round_trip_with_envelope(tool_name):
-    inv = client.invoke(tool_name, TOOL_ARGS[tool_name], agent=None,
+async def test_stdio_invoke_round_trip_with_envelope(tool_name):
+    inv = await client.invoke(tool_name, TOOL_ARGS[tool_name], agent=None,
                         correlation_id=f"stdio-rt-{tool_name}")
     assert inv.ok, f"{tool_name}: {inv.error_code} {inv.error_message}"
     data = inv.data
@@ -125,10 +127,10 @@ def test_stdio_invoke_round_trip_with_envelope(tool_name):
 
 @needs_stack
 @pytest.mark.parametrize("tool_name", sorted(TOOL_ARGS))
-def test_http_stdio_payload_parity(tool_name):
+async def test_http_stdio_payload_parity(tool_name):
     """Same tool, same args, same correlation ID → byte-identical data payloads (P24)."""
     cid = f"parity-{tool_name}"
-    stdio_inv = client.invoke(tool_name, TOOL_ARGS[tool_name], agent=None, correlation_id=cid)
+    stdio_inv = await client.invoke(tool_name, TOOL_ARGS[tool_name], agent=None, correlation_id=cid)
     assert stdio_inv.ok, f"stdio {tool_name}: {stdio_inv.error_code}"
     r = httpx.post(
         f"{GATEWAY_HTTP}/tools/{tool_name}/invoke",

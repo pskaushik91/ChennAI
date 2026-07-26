@@ -32,7 +32,10 @@ def _up() -> bool:
         return False
 
 
-pytestmark = pytest.mark.skipif(not _up(), reason="full stack not running; run `make dev-up`.")
+pytestmark = [
+    pytest.mark.anyio,
+    pytest.mark.skipif(not _up(), reason="full stack not running; run `make dev-up`."),
+]
 
 
 def _invoke(tool: str, args: dict, agent: str | None = None) -> dict:
@@ -91,10 +94,10 @@ _PARITY_CASES = {
 
 
 @pytest.mark.parametrize("tool,args", sorted(_PARITY_CASES.items()))
-def test_new_tool_http_stdio_parity(tool, args):
+async def test_new_tool_http_stdio_parity(tool, args):
     cid = f"phase4-{tool}"
     stdio = StdioGatewayToolClient()
-    stdio_inv = stdio.invoke(tool, args, agent=None, correlation_id=cid)
+    stdio_inv = await stdio.invoke(tool, args, agent=None, correlation_id=cid)
     assert stdio_inv.ok, f"stdio {tool}: {stdio_inv.error_code}"
     http = httpx.post(f"{GATEWAY}/tools/{tool}/invoke",
                       json={"agent": None, "arguments": args, "correlation_id": cid}, timeout=15)
@@ -102,7 +105,7 @@ def test_new_tool_http_stdio_parity(tool, args):
     assert json.dumps(stdio_inv.data, sort_keys=True) == json.dumps(http.json()["data"], sort_keys=True)
 
 
-def test_s17_orchestrator_lineage_context_no_llm():
+async def test_s17_orchestrator_lineage_context_no_llm():
     """The orchestrator answers an S17 lineage question from Atlatica (chain + desk + document),
     with no LLM call and provenance tagged to atlatica."""
     from agents.orchestrator.orchestrator import run_orchestrator
@@ -117,7 +120,7 @@ def test_s17_orchestrator_lineage_context_no_llm():
                     raise AssertionError("lineage-context path must not call the LLM")
 
     s17 = MANIFEST["S17"]["expected"]
-    r = run_orchestrator(
+    r = await run_orchestrator(
         question="Where does the FX rate used in NSE reporting come from, and which desk and "
                  "document cover it?",
         history=None, llm=_NoLLM(), model="scripted", correlation_id="t-s17-orch",

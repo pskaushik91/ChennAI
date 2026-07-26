@@ -19,7 +19,13 @@ from pathlib import Path
 from data.canonical import load_registry
 from data.canonical.loader import Registry
 
-from .common import AnchorFact, to_native
+from .common import (
+    ARCHETYPE_POOL,
+    AnchorFact,
+    snapshot_targets,
+    to_native,
+    utilization_path,
+)
 from .gen_atlas import generate_atlas
 from .gen_fx import FxSeries, generate_fx
 from .gen_limmon import generate_limmon
@@ -52,6 +58,17 @@ _FX_BREACH_NATIVE = 1_200_000_000.0  # constant EUR exposure across the window
 _FX_BREACH_TARGET_UTIL = 1.02        # anchor-date USD utilization target (breach)
 # S15 — a representative non-USD counterparty for the cross-currency answer.
 _FX_SAMPLE_CP = "DB_002_FRA"
+
+# Phase 5 (P41) — pinned behaviour archetypes for the scenario-critical counterparties, so the
+# demo storylines are stable while every other name draws from ARCHETYPE_POOL.
+_PINNED_ARCHETYPES = {
+    "GS_001_NYC": "CLIMB",           # S1/S18: rises into the warning band over three months
+    "DB_002_FRA": "DETERIORATE",     # S2/S19: the limit breach emerges rather than appearing
+    "MS_005_NYC": "IMPROVE",         # came down after a peak
+    "COR_017_NYC": "VOLATILE",       # choppy, no net direction
+    "CITI_009_NYC": "STEP",          # flat, then a new facility drawn
+    "JPM_004_NYC": "SPIKE_RECOVER",  # one-off mid-window event that reverted
+}
 
 _LIMIT_RANGES_USD = {
     "BANK": (1_000_000_000, 3_000_000_000),
@@ -124,16 +141,18 @@ def _fx_fields(currency: str, native: float | None, rate: float | None, as_of: s
 
 def generate_madrisk(
     reg: Registry, rng: random.Random, fx: FxSeries
-) -> tuple[dict, dict, dict, dict, dict, dict[str, AnchorFact]]:
-    """Build the madrisk-credit artifact, S1/S10/S15/S16 manifest entries, and per-cp anchor facts."""
+) -> tuple[dict, dict, dict, dict, dict, dict, dict[str, dict[str, AnchorFact]]]:
+    """Build the madrisk artifact, S1/S10/S15/S16/S18 manifest entries, and per-date cp facts."""
     dates = reg.calendar["daily_dates"]
     anchor = reg.anchor_as_of_date
-    prior = dates[-2] if len(dates) >= 2 else dates[0]
+    snapshots = reg.snapshot_dates
+    # The date a movement question compares the anchor against: the previous snapshot (P41).
+    prior = snapshots[-2] if len(snapshots) >= 2 else dates[0]
     product_lookup = {p["product_id"]: p["product_name"] for p in reg.products}
 
     counterparties_out = []
     exposures = []
-    anchor_facts: dict[str, AnchorFact] = {}
+    archetype_by_cp: dict[str, str] = {}
     s1_entry = None
 
     for idx, cp in enumerate(reg.counterparties):
@@ -145,6 +164,14 @@ def generate_madrisk(
         cp_rng = random.Random(f"{RANDOM_SEED}:{cid}")
         limit = _limit_for(cp_rng, etype)
         anchor_util = _anchor_util(cp_rng, cid, idx)
+        # Archetype is drawn AFTER limit/anchor_util so those keep their established values.
+        archetype = _PINNED_ARCHETYPES.get(cid) or cp_rng.choice(ARCHETYPE_POOL)
+        archetype_by_cp[cid] = archetype
+        # Deterministic daily path through the snapshot targets (exact on snapshot dates).
+        util_by_date = utilization_path(
+            dates, snapshots, snapshot_targets(anchor_util, archetype), archetype,
+            lambda d, _cid=cid: random.Random(f"{RANDOM_SEED}:util:{_cid}:{d}").uniform(-1.0, 1.0),
+        )
 
         # S16: fixed USD limit sized so the anchor-date USD utilization is a breach (~102%).
         fx_breach_limit = None
@@ -161,30 +188,25 @@ def generate_madrisk(
 
         for d in dates:
             rate = fx.rate(ccy, d)
+            # Per-DAY sub-stream: money-field draws no longer depend on how many dates precede
+            # this one, so the date set can change without shifting every downstream value.
+            day_rng = random.Random(f"{RANDOM_SEED}:{cid}:{d}")
             if cid == _FX_BREACH_CP:
                 # FX-driven: constant native exposure, fixed USD limit; USD utilization tracks EUR.
                 limit_usd = fx_breach_limit
                 nse_native = _FX_BREACH_NATIVE
                 nse = round(nse_native * rate, 2)
                 utilization_pct = round(nse / limit_usd * 100.0, 4)
-                coll_native = round(nse_native * cp_rng.uniform(0.10, 0.30), minor)
+                coll_native = round(nse_native * day_rng.uniform(0.10, 0.30), minor)
                 collateral = round(coll_native * rate, 2)
                 limit_native = round(limit_usd / rate, minor)  # display twin of the USD limit
                 fx_row = {"currency": ccy, "nse_native": nse_native, "limit_native": limit_native,
                           "collateral_native": coll_native, "fx_rate_used": rate, "fx_as_of": d}
             else:
-                if d == anchor:
-                    util = anchor_util
-                elif d == prior:
-                    # A modest move so "why did it change?" is answerable. Warning names
-                    # rose into the band; others drift slightly, staying in their band.
-                    delta = -0.05 if cid in _WARNING_TARGETS else cp_rng.uniform(-0.03, 0.03)
-                    util = max(0.05, min(0.99, anchor_util + delta))
-                else:
-                    util = max(0.05, min(0.99, anchor_util + cp_rng.uniform(-0.06, 0.04)))
+                util = util_by_date[d]
 
                 nse0 = _round_millions(limit * util)
-                coll0 = _round_millions(nse0 * cp_rng.uniform(0.10, 0.30))
+                coll0 = _round_millions(nse0 * day_rng.uniform(0.10, 0.30))
                 if ccy == "USD":
                     nse, limit_usd, collateral = nse0, limit, coll0
                     fx_row = {"currency": "USD", "nse_native": None, "limit_native": None,
@@ -199,14 +221,14 @@ def generate_madrisk(
                               "collateral_native": coll_native, "fx_rate_used": rate, "fx_as_of": d}
                 utilization_pct = round(nse / limit_usd * 100.0, 4)
 
-            products = _split_products(cp_rng, nse, product_lookup)
+            products = _split_products(day_rng, nse, product_lookup)
             if fx_row["currency"] != "USD":
                 # Display native per product (breakdown stays USD-exact against NSE).
                 for p in products:
                     p["exposure_native"] = round(p["exposure_usd"] / fx_row["fx_rate_used"], reg.minor_units(fx_row["currency"]))
             # Phase 3 (WS4): PFE >= NSE >= MtM by construction.
-            pfe = max(nse, _round_millions(nse * cp_rng.uniform(1.08, 1.35)))
-            mtm = min(nse, _round_millions(nse * cp_rng.uniform(0.55, 0.92)))
+            pfe = max(nse, _round_millions(nse * day_rng.uniform(1.08, 1.35)))
+            mtm = min(nse, _round_millions(nse * day_rng.uniform(0.55, 0.92)))
 
             exposures.append({
                 "counterparty_id": cid,
@@ -224,18 +246,21 @@ def generate_madrisk(
             if cid == "GS_001_NYC" and d == anchor:
                 s1_nse, s1_limit, s1_util, s1_coll = nse, limit_usd, utilization_pct, collateral
 
-    # Phase 3 (WS4): intraday snapshots on the anchor date. Early snapshots drift around
-    # the close; the FINAL snapshot equals the daily-close NSE exactly (reconciliation).
+    # Phase 3 (WS4): intraday snapshots — since P41 on EVERY snapshot date, not just the anchor,
+    # so "how did the day develop?" is answerable historically too. Early snapshots drift around
+    # the close; the FINAL snapshot of each day equals that day's close NSE exactly.
     intraday = []
     intraday_times = ["09:00:00", "12:00:00", "15:00:00", "17:30:00"]
+    snapshot_set = set(snapshots)
     for e in exposures:
-        if e["as_of_date"] != anchor:
+        if e["as_of_date"] not in snapshot_set:
             continue
         cid = e["counterparty_id"]
+        d = e["as_of_date"]
         ccy = e["currency"]
         rate = e["fx_rate_used"]
         minor = reg.minor_units(ccy)
-        snap_rng = random.Random(f"{RANDOM_SEED}:intraday:{cid}")
+        snap_rng = random.Random(f"{RANDOM_SEED}:intraday:{cid}:{d}")
         for i, t in enumerate(intraday_times):
             if i == len(intraday_times) - 1:
                 # Final snapshot reconciles EXACTLY to the daily close (USD + native).
@@ -248,8 +273,8 @@ def generate_madrisk(
                 snap_native, snap_nse = to_native(snap0, rate, minor)
             intraday.append({
                 "counterparty_id": cid,
-                "as_of_date": anchor,
-                "timestamp": f"{anchor}T{t}",
+                "as_of_date": d,
+                "timestamp": f"{d}T{t}",
                 "nse_usd": snap_nse,
                 "utilization_pct": round(snap_nse / e["limit_usd"] * 100.0, 4),
                 "currency": ccy,
@@ -258,22 +283,32 @@ def generate_madrisk(
                 "fx_as_of": e["fx_as_of"],
             })
 
-    # Per-counterparty anchor facts (reused to reconcile stress/lms), with prior utilization.
-    by_cp_anchor = {e["counterparty_id"]: e for e in exposures if e["as_of_date"] == anchor}
-    by_cp_prior = {e["counterparty_id"]: e for e in exposures if e["as_of_date"] == prior}
+    # Per-counterparty facts at EVERY snapshot date (reused to reconcile stress/lms). Each
+    # carries the previous snapshot's utilization so movement questions have a baseline.
     name_by_id = {c["counterparty_id"]: c for c in counterparties_out}
-    for cid, e in by_cp_anchor.items():
-        anchor_facts[cid] = AnchorFact(
-            counterparty_id=cid,
-            display_name=name_by_id[cid]["display_name"],
-            entity_type=name_by_id[cid]["entity_type"],
-            nse_usd=e["nse_usd"], limit_usd=e["limit_usd"],
-            utilization_pct=e["utilization_pct"], collateral_usd=e["collateral_usd"],
-            prior_utilization_pct=by_cp_prior[cid]["utilization_pct"],
-            currency=e["currency"], nse_native=e["nse_native"], limit_native=e["limit_native"],
-            fx_rate_used=e["fx_rate_used"], fx_as_of=e["fx_as_of"],
-            minor_units=reg.minor_units(e["currency"]),
-        )
+    by_date: dict[str, dict[str, dict]] = {
+        d: {e["counterparty_id"]: e for e in exposures if e["as_of_date"] == d} for d in snapshots
+    }
+    facts_by_date: dict[str, dict[str, AnchorFact]] = {}
+    for i, d in enumerate(snapshots):
+        prev = snapshots[i - 1] if i else d
+        facts_by_date[d] = {
+            cid: AnchorFact(
+                counterparty_id=cid,
+                display_name=name_by_id[cid]["display_name"],
+                entity_type=name_by_id[cid]["entity_type"],
+                nse_usd=e["nse_usd"], limit_usd=e["limit_usd"],
+                utilization_pct=e["utilization_pct"], collateral_usd=e["collateral_usd"],
+                prior_utilization_pct=by_date[prev][cid]["utilization_pct"],
+                as_of_date=d, archetype=archetype_by_cp[cid],
+                currency=e["currency"], nse_native=e["nse_native"], limit_native=e["limit_native"],
+                fx_rate_used=e["fx_rate_used"], fx_as_of=e["fx_as_of"],
+                minor_units=reg.minor_units(e["currency"]),
+            )
+            for cid, e in by_date[d].items()
+        }
+    by_cp_anchor = by_date[anchor]
+    anchor_facts = facts_by_date[anchor]
 
     # Build S1 manifest entry from the generated GS_001_NYC anchor record.
     # Locate prior-date utilization for the movement invariant.
@@ -305,14 +340,51 @@ def generate_madrisk(
     artifact = {
         "source_system": "madrisk-credit",
         "anchor_as_of_date": anchor,
+        "snapshot_dates": snapshots,
         "counterparties": counterparties_out,
         "exposures": exposures,
         "intraday": intraday,
     }
 
+    # ---- S18 (P41): NSE utilization trend across the snapshot dates -----------
+    # The CLIMB subject rises month over month, crossing into the warning band by the anchor.
+    s18_subject = "GS_001_NYC"
+    s18_points = [
+        {
+            "as_of_date": d,
+            "nse_usd": by_date[d][s18_subject]["nse_usd"],
+            "utilization_pct": by_date[d][s18_subject]["utilization_pct"],
+            "flag": _util_flag(by_date[d][s18_subject]["utilization_pct"]),
+        }
+        for d in snapshots
+    ]
+    s18_entry = {
+        "scenario_id": "S18",
+        "description": "NSE utilization trend across the month-end snapshots plus the current date.",
+        "counterparty_id": s18_subject,
+        "as_of_date": anchor,
+        "prior_as_of_date": prior,
+        "expected": {
+            "display_name": reg.display_name(s18_subject),
+            "archetype": archetype_by_cp[s18_subject],
+            "snapshot_dates": snapshots,
+            "points": s18_points,
+            "total_change_pp": round(
+                s18_points[-1]["utilization_pct"] - s18_points[0]["utilization_pct"], 4
+            ),
+        },
+        "invariants": [
+            "one exposure record exists at every snapshot date",
+            "utilization_pct rises monotonically across the snapshot dates (CLIMB archetype)",
+            "the first snapshot is below the warning threshold and the anchor is inside it",
+            "each utilization_pct == round(nse_usd/limit_usd*100, 4)",
+        ],
+    }
+
     # S10 manifest: PFE/MtM + intraday reconciliation for the S1 subject.
     gs_anchor = by_cp_anchor["GS_001_NYC"]
-    gs_snaps = [s for s in intraday if s["counterparty_id"] == "GS_001_NYC"]
+    gs_snaps = [s for s in intraday if s["counterparty_id"] == "GS_001_NYC"
+                and s["as_of_date"] == anchor]
     s10_entry = {
         "scenario_id": "S10",
         "description": "PFE/mark-to-market metrics + intraday snapshots reconciling to the daily close.",
@@ -390,7 +462,7 @@ def generate_madrisk(
             "each nse_usd == round(nse_native * fx_rate_used, 2)",
         ],
     }
-    return artifact, s1_entry, s10_entry, s15_entry, s16_entry, anchor_facts
+    return artifact, s1_entry, s10_entry, s15_entry, s16_entry, s18_entry, facts_by_date
 
 
 def _check_invariants(artifact: dict, s1_entry: dict, s16_entry: dict) -> None:
@@ -423,19 +495,25 @@ def _check_invariants(artifact: dict, s1_entry: dict, s16_entry: dict) -> None:
         raise ValueError(f"S16 crossing broken: {a['utilization_pct']} -> {b['utilization_pct']}")
     if not (b["fx_rate_used"] > a["fx_rate_used"]):
         raise ValueError("S16 requires the currency to strengthen (rate_b > rate_a)")
-    # Intraday: 4 chronologically ordered snapshots per counterparty; final == daily close.
-    anchor_close = {e["counterparty_id"]: e["nse_usd"]
-                    for e in artifact["exposures"] if e["as_of_date"] == artifact["anchor_as_of_date"]}
-    by_cp_snaps: dict[str, list[dict]] = {}
+    # Intraday: 4 chronologically ordered snapshots per counterparty PER SNAPSHOT DATE (P41);
+    # each day's final snapshot equals that day's close.
+    snapshots = artifact["snapshot_dates"]
+    close_by_date = {
+        d: {e["counterparty_id"]: e["nse_usd"]
+            for e in artifact["exposures"] if e["as_of_date"] == d}
+        for d in snapshots
+    }
+    by_key: dict[tuple[str, str], list[dict]] = {}
     for s in artifact["intraday"]:
-        by_cp_snaps.setdefault(s["counterparty_id"], []).append(s)
-    for cid, snaps in by_cp_snaps.items():
+        by_key.setdefault((s["counterparty_id"], s["as_of_date"]), []).append(s)
+    for (cid, d), snaps in by_key.items():
         if [s["timestamp"] for s in snaps] != sorted(s["timestamp"] for s in snaps):
-            raise ValueError(f"intraday snapshots out of order for {cid}")
-        if abs(snaps[-1]["nse_usd"] - anchor_close[cid]) > 1e-6:
-            raise ValueError(f"final intraday snapshot != daily close for {cid}")
-    if set(by_cp_snaps) != set(anchor_close):
-        raise ValueError("intraday coverage does not match anchor-date counterparties")
+            raise ValueError(f"intraday snapshots out of order for {cid} {d}")
+        if abs(snaps[-1]["nse_usd"] - close_by_date[d][cid]) > 1e-6:
+            raise ValueError(f"final intraday snapshot != daily close for {cid} {d}")
+    expected_keys = {(cid, d) for d in snapshots for cid in close_by_date[d]}
+    if set(by_key) != expected_keys:
+        raise ValueError("intraday coverage does not match (counterparty, snapshot date) pairs")
     u = s1_entry["expected"]["utilization_pct"]
     if not (85 < u <= 100):
         raise ValueError(f"S1 utilization {u} not in warning band (85,100]")
@@ -446,36 +524,71 @@ def _check_invariants(artifact: dict, s1_entry: dict, s16_entry: dict) -> None:
         raise ValueError("no warning-band counterparty at anchor date")
     if not any(x < 70 for x in anchor_utils):
         raise ValueError("distribution not realistic: no sub-70% counterparties")
+    # Every snapshot date must be fully populated — a trend question comparing dates would
+    # otherwise silently compare a complete date against a partial one.
+    cp_count = len({e["counterparty_id"] for e in artifact["exposures"]})
+    for d in snapshots:
+        n = len({e["counterparty_id"] for e in artifact["exposures"] if e["as_of_date"] == d})
+        if n != cp_count:
+            raise ValueError(f"snapshot {d} covers {n}/{cp_count} counterparties")
+
+
+def _check_trend(madrisk: dict, s18_entry: dict) -> None:
+    """Trend invariants (P41): archetypes must actually produce the shape they promise."""
+    points = s18_entry["expected"]["points"]
+    utils = [p["utilization_pct"] for p in points]
+    if utils != sorted(utils):
+        raise ValueError(f"S18 CLIMB subject is not monotonically rising: {utils}")
+    if utils[0] > 85.0:
+        raise ValueError(f"S18 first snapshot {utils[0]} should start below the warning band")
+    if not (85.0 < utils[-1] <= 100.0):
+        raise ValueError(f"S18 anchor utilization {utils[-1]} not in the warning band")
+    # Snapshot values must be reproducible from the stored NSE/limit at each date.
+    by_key = {(e["counterparty_id"], e["as_of_date"]): e for e in madrisk["exposures"]}
+    for p in points:
+        e = by_key[(s18_entry["counterparty_id"], p["as_of_date"])]
+        if abs(round(e["nse_usd"] / e["limit_usd"] * 100.0, 4) - p["utilization_pct"]) > 1e-6:
+            raise ValueError(f"S18 point {p['as_of_date']} does not reconcile to the exposure row")
 
 
 def _check_cross_system(
-    madrisk: dict, stress: dict, lms: dict, marina: dict, anchor: str, conflict_cp: str
+    madrisk: dict, stress: dict, lms: dict, marina: dict, snapshots: list[str], conflict_cp: str
 ) -> None:
-    """Cross-system reconciliation invariants (F5 conflict pair exempted, decision P18)."""
-    anchor_nse = {e["counterparty_id"]: e["nse_usd"]
-                  for e in madrisk["exposures"] if e["as_of_date"] == anchor}
+    """Cross-system reconciliation invariants (F5 conflict pair exempted, decision P18).
 
-    # Stress: every stressed result reconciles to the madrisk base NSE it echoes.
+    Since P41 these hold at EVERY snapshot date, not just the anchor — otherwise a comparison
+    across dates could reconcile at one end and diverge at the other.
+    """
+    nse_by_date = {
+        d: {e["counterparty_id"]: e["nse_usd"]
+            for e in madrisk["exposures"] if e["as_of_date"] == d}
+        for d in snapshots
+    }
+
+    # Stress: every stressed result reconciles to the madrisk base NSE at ITS OWN as-of date.
     for r in stress["results"]:
         if r["scope"] != "COUNTERPARTY":
             continue
-        base = anchor_nse.get(r["entity_id"])
+        base = nse_by_date.get(r["as_of_date"], {}).get(r["entity_id"])
         if base is not None and abs(base - r["base_nse_usd"]) > 1.0:
-            raise ValueError(f"stress base_nse mismatch for {r['entity_id']}")
+            raise ValueError(f"stress base_nse mismatch for {r['entity_id']} {r['as_of_date']}")
         expected_uplift = round((r["stressed_nse_usd"] - r["base_nse_usd"]) / r["base_nse_usd"] * 100.0, 4)
         if abs(expected_uplift - r["uplift_pct"]) > 1e-3:
             raise ValueError(f"stress uplift arithmetic broken for {r['entity_id']}/{r['scenario_id']}")
 
-    # LimMon: entity-level utilized reconciles to madrisk NSE, EXCEPT the intentional F5 conflict.
+    # LimMon: entity-level utilized reconciles to madrisk NSE at the row's own date,
+    # EXCEPT the intentional F5 conflict.
     for lim in lms["limits"]:
         if lim["level"] != "ENTITY":
             continue
         cid = lim["counterparty_id"]
         if cid == conflict_cp:
             continue  # F5 exemption
-        base = anchor_nse.get(cid)
+        base = nse_by_date.get(lim["as_of_date"], {}).get(cid)
         if base is not None and abs(base - lim["utilized_usd"]) > 1.0:
-            raise ValueError(f"LimMon entity utilized does not reconcile to madrisk NSE for {cid}")
+            raise ValueError(
+                f"LimMon entity utilized does not reconcile to madrisk NSE for {cid} {lim['as_of_date']}"
+            )
 
     # Marina: category RWA sums to total per period; movement drivers sum to delta.
     for period, cats in marina["rwa_by_period"].items():
@@ -540,17 +653,22 @@ def main() -> None:
     rng = random.Random(RANDOM_SEED)
     anchor = reg.anchor_as_of_date
 
-    fx, fx_series = generate_fx(reg, anchor)
-    madrisk, s1_entry, s10_entry, s15_entry, s16_entry, anchor_facts = generate_madrisk(reg, rng, fx_series)
-    _check_invariants(madrisk, s1_entry, s16_entry)
+    snapshots = reg.snapshot_dates
 
-    stress, s3_entry, s11_entry = generate_stress(reg, anchor_facts, anchor)
-    lms, s2_entry, f5_entry, s12_entry = generate_limmon(reg, anchor_facts, anchor)
+    fx, fx_series = generate_fx(reg, anchor)
+    (madrisk, s1_entry, s10_entry, s15_entry, s16_entry, s18_entry,
+     facts_by_date) = generate_madrisk(reg, rng, fx_series)
+    _check_invariants(madrisk, s1_entry, s16_entry)
+    _check_trend(madrisk, s18_entry)
+    anchor_facts = facts_by_date[anchor]
+
+    stress, s3_entry, s11_entry, s20_entry = generate_stress(reg, facts_by_date, snapshots)
+    lms, s2_entry, f5_entry, s12_entry, s19_entry = generate_limmon(reg, facts_by_date, snapshots)
     marina, s4_entry, s13_entry = generate_marina(reg, anchor)
     atlas, s5_entry, f2_entry, f3_entry, v1_entry, s17_entry, v2_entry = generate_atlas(reg, anchor)
     work, s6_entry, s9_entry, s14_entry = generate_work(reg, anchor)
 
-    _check_cross_system(madrisk, stress, lms, marina, anchor, f5_entry["counterparty_id"])
+    _check_cross_system(madrisk, stress, lms, marina, snapshots, f5_entry["counterparty_id"])
 
     scenarios = {
         "S1": s1_entry, "S2": s2_entry, "S3": s3_entry, "S4": s4_entry, "S5": s5_entry,
@@ -558,6 +676,7 @@ def main() -> None:
         "S10": s10_entry, "S11": s11_entry, "S12": s12_entry, "S13": s13_entry,
         "S14": s14_entry, "V1": v1_entry, "S15": s15_entry, "S16": s16_entry,
         "S17": s17_entry, "V2": v2_entry,
+        "S18": s18_entry, "S19": s19_entry, "S20": s20_entry,
     }
     scenarios.update(_cross_domain_entries(anchor_facts, anchor))
     scenarios.update(_f1_f4_entries())
@@ -568,6 +687,9 @@ def main() -> None:
         "generated_at": f"{anchor}T00:00:00+00:00",
         "seed": RANDOM_SEED,
         "anchor_as_of_date": anchor,
+        # The dates every date-stamped system carries data on (P41) — tests and demos read
+        # these instead of hard-coding literals.
+        "snapshot_dates": snapshots,
         "scenarios": scenarios,
     }
 

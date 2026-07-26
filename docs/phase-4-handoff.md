@@ -114,8 +114,8 @@ Contracts-first ordering applies inside each workstream too: a component must no
 the contracts it consumes exist (root §4).
 
 ### WS1 — Multi-currency + FX
-([data/canonical](../data/canonical/CLAUDE.md), [data/seeds](../data/seeds/CLAUDE.md),
-[platform/contracts](../platform/contracts/CLAUDE.md), [services/*](../services/CLAUDE.md))
+([data/canonical](../data/CLAUDE.md), [data/seeds](../data/CLAUDE.md),
+[platform/contracts](../platform/CLAUDE.md), [services/*](../services/CLAUDE.md))
 
 **Build (steps in order):**
 1. **Canonical model** (`data/canonical`): add a currency reference set — USD (base) plus 4–6
@@ -164,8 +164,8 @@ the contracts it consumes exist (root §4).
 - FX endpoint live and contract-tested; full prior pytest baseline still green.
 
 ### WS2 — Contextual data enrichment + Atlatica/lineage upgrades
-([data/seeds](../data/seeds/CLAUDE.md), [services/atlas-lineage](../services/atlas-lineage/CLAUDE.md),
-[knowledge/atlatica](../knowledge/atlatica/CLAUDE.md))
+([data/seeds](../data/CLAUDE.md), [services/atlas-lineage](../services/CLAUDE.md),
+[knowledge/atlatica](../knowledge/CLAUDE.md))
 
 **Build (steps in order):**
 1. **Enriched lineage universe** (`data/seeds` → atlas-lineage artifact; additive data only, no
@@ -212,8 +212,8 @@ the contracts it consumes exist (root §4).
 - Existing Atlatica + retrieval suites green unmodified.
 
 ### WS3 — Agent tool-surface expansion
-([platform/contracts](../platform/contracts/CLAUDE.md),
-[mcp/shared-gateway](../mcp/shared-gateway/CLAUDE.md), [agents/*](../agents/CLAUDE.md))
+([platform/contracts](../platform/CLAUDE.md),
+[mcp/shared-gateway](../mcp/CLAUDE.md), [agents/*](../agents/CLAUDE.md))
 
 **Build (steps in order):**
 1. **Contracts:** input models for each new tool (validated at the gateway on both transports).
@@ -264,7 +264,7 @@ the contracts it consumes exist (root §4).
 - All Phase-3 gateway/agent suites green (15 original tools untouched in name and shape).
 
 ### WS4 — UI accessibility
-([interfaces/analyst-ui](../interfaces/analyst-ui/CLAUDE.md))
+([interfaces/analyst-ui](../interfaces/CLAUDE.md))
 
 **Build (steps in order):**
 1. Add `@axe-core/playwright` (dev-dependency) and an `a11y.spec.ts` auditing these states:

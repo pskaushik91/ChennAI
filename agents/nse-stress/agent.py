@@ -155,34 +155,18 @@ def _build_result(
     if data is None and stress is not None:
         return AgentStatus.OK, extra_claims + stress_claims, stress_warnings, []
 
-    dq = DataQuality(data["data_quality"])
-    src = data["source_system"]
-    as_of = data["as_of_date"]
-    name = data.get("display_name", data["counterparty_id"])
-    nse = float(data["nse_usd"])
-    limit = float(data["limit_usd"])
+    # A trend turn calls this tool once per reporting date (P41); build claims for EVERY result
+    # so each date is separately grounded and attributable, not just the last one fetched.
+    nse_results = guard.get_all(NSE_TOOL) or [data]
+    data = nse_results[-1]  # the current state drives the warning banner + product matching
+    multi_date = len({d["as_of_date"] for d in nse_results}) > 1
+
+    claims: list[Claim] = []
+    for d in nse_results:
+        claims.extend(_nse_claims(d, label_dates=multi_date))
+
     util = float(data["utilization_pct"])
-    collateral = float(data["collateral_usd"])
     flag = _flag_for(util)
-    # Phase 4 (WS1): FX-aware money display — native + USD + rate for non-USD booking currencies.
-    ccy = data.get("currency", "USD")
-    rate = data.get("fx_rate_used")
-    fx_as_of = data.get("fx_as_of")
-
-    claims = [
-        Claim(text=money_claim_text(f"{name} NSE is", nse, currency=ccy, native=data.get("nse_native"),
-                                    rate=rate, fx_as_of=fx_as_of) + f" as of {as_of}.",
-              value=nse, unit="USD", source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq),
-        Claim(text=money_claim_text("Approved credit limit is", limit, currency=ccy,
-                                    native=data.get("limit_native"), rate=rate, fx_as_of=fx_as_of) + ".",
-              value=limit, unit="USD", source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq),
-        Claim(text=f"Utilization is {format_pct(util)} ({flag}).", value=util, unit="%",
-              source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq),
-        Claim(text=money_claim_text("Posted collateral is", collateral, currency=ccy,
-                                    native=data.get("collateral_native"), rate=rate, fx_as_of=fx_as_of) + ".",
-              value=collateral, unit="USD", source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq),
-    ]
-
     warnings: list[str] = []
     if flag == "WARNING":
         warnings.append(
@@ -207,6 +191,42 @@ def _build_result(
             )
 
     return AgentStatus.OK, extra_claims + claims + stress_claims, warnings + stress_warnings, []
+
+
+def _nse_claims(data: dict, label_dates: bool = False) -> list[Claim]:
+    """The four grounded NSE claims for ONE as-of date.
+
+    ``label_dates`` stamps the date into every claim's text — essential on a trend turn, where
+    otherwise two dates' figures would read as contradictory statements about the same thing.
+    """
+    dq = DataQuality(data["data_quality"])
+    src = data["source_system"]
+    as_of = data["as_of_date"]
+    name = data.get("display_name", data["counterparty_id"])
+    nse = float(data["nse_usd"])
+    limit = float(data["limit_usd"])
+    util = float(data["utilization_pct"])
+    collateral = float(data["collateral_usd"])
+    flag = _flag_for(util)
+    # Phase 4 (WS1): FX-aware money display — native + USD + rate for non-USD booking currencies.
+    ccy = data.get("currency", "USD")
+    rate = data.get("fx_rate_used")
+    fx_as_of = data.get("fx_as_of")
+    on = f" as of {as_of}" if label_dates else ""
+
+    return [
+        Claim(text=money_claim_text(f"{name} NSE is", nse, currency=ccy, native=data.get("nse_native"),
+                                    rate=rate, fx_as_of=fx_as_of) + f" as of {as_of}.",
+              value=nse, unit="USD", source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq),
+        Claim(text=money_claim_text("Approved credit limit is", limit, currency=ccy,
+                                    native=data.get("limit_native"), rate=rate, fx_as_of=fx_as_of) + f"{on}.",
+              value=limit, unit="USD", source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq),
+        Claim(text=f"Utilization{on} is {format_pct(util)} ({flag}).", value=util, unit="%",
+              source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq),
+        Claim(text=money_claim_text("Posted collateral is", collateral, currency=ccy,
+                                    native=data.get("collateral_native"), rate=rate, fx_as_of=fx_as_of) + f"{on}.",
+              value=collateral, unit="USD", source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq),
+    ]
 
 
 def fx_rate_claims_or_empty(fx: Optional[dict]) -> list[Claim]:
@@ -333,7 +353,7 @@ def build_spec() -> AgentSpec:
     )
 
 
-def answer(
+async def answer(
     question: str,
     history: Optional[list[dict]],
     llm: Any,
@@ -345,7 +365,7 @@ def answer(
     memory_context: Optional[str] = None,
 ) -> AgentResult:
     """Answer an NSE/stress question end-to-end via the tool-first loop."""
-    return run_agent(
+    return await run_agent(
         spec=build_spec(),
         question=question,
         history=history,

@@ -88,7 +88,7 @@ Full per-component detail lives in each `CLAUDE.md`'s new **"Phase 3"** block. R
 - **Acceptance:** deterministic enriched dataset, all invariants green, new surfaces validate via HTTP,
   AI-variance seeds present and detectable by WS2.
 
-### WS2 — Atlatica: libSQL + RAGi + AI Variance + incremental ([knowledge/atlatica](../knowledge/atlatica/CLAUDE.md))
+### WS2 — Atlatica: libSQL + RAGi + AI Variance + incremental ([knowledge/atlatica](../knowledge/CLAUDE.md))
 - **Build (all behind the unchanged retrieval API):** swap `graph_store.py` to **libSQL** (mirror
   `memory/store.py`, P25); add **RAGi** embeddings/semantic search on top of the lexical fallback (P26,
   optional `OPENAI_EMBED_MODEL`); add **AI Variance** flags (STALE/low-completeness/missing-owner/orphan
@@ -99,7 +99,7 @@ Full per-component detail lives in each `CLAUDE.md`'s new **"Phase 3"** block. R
 - **Acceptance:** existing endpoint contracts unchanged; semantic recall improved; variance works;
   incremental equivalent to full; graph on libSQL.
 
-### WS1 — Real MCP transport ([mcp/shared-gateway](../mcp/shared-gateway/CLAUDE.md), [agents/](../agents/CLAUDE.md))
+### WS1 — Real MCP transport ([mcp/shared-gateway](../mcp/CLAUDE.md), [agents/](../agents/CLAUDE.md))
 - **Build:** wrap `gateway_app/registry.py` in a **stdio MCP server** (official `mcp` SDK) with the same
   15 tools/descriptions/scoping/errors; add a **stdio MCP client** path to `agents/_runtime/gateway.py`
   (env-selected); keep the HTTP surface (P24).
@@ -108,7 +108,7 @@ Full per-component detail lives in each `CLAUDE.md`'s new **"Phase 3"** block. R
 - **Acceptance:** with `GATEWAY_TRANSPORT=stdio`, all specialists drive tools over stdio MCP end-to-end
   (S1/S2/cross-domain unchanged); HTTP suite still green; scope guard + namespacing preserved.
 
-### WS3 — Streaming + LLM routing ([interfaces/api](../interfaces/api/CLAUDE.md), [agents/orchestrator](../agents/orchestrator/CLAUDE.md))
+### WS3 — Streaming + LLM routing ([interfaces/api](../interfaces/CLAUDE.md), [agents/orchestrator](../agents/CLAUDE.md))
 - **Build:** an SSE endpoint emitting `classifying → resolving_entities → agent_running:<name> →
   synthesizing → final` via an orchestrator progress callback (non-streaming stays the fallback); an
   **LLM classifier** used only when deterministic routing is ambiguous/zero-match/cross-domain (P28).
@@ -116,7 +116,7 @@ Full per-component detail lives in each `CLAUDE.md`'s new **"Phase 3"** block. R
   and falls back to deterministic on error; non-streaming unchanged.
 - **Acceptance:** live progress in the UI; better routing on hard turns; fallback intact.
 
-### WS5 — UI polish + per-agent model selector ([interfaces/analyst-ui](../interfaces/analyst-ui/CLAUDE.md))
+### WS5 — UI polish + per-agent model selector ([interfaces/analyst-ui](../interfaces/CLAUDE.md))
 - **Build:** streaming render of the SSE stream; conversation-history persistence + a **multi-conversation
   session sidebar**; a **model pane** listing the orchestrator + 6 specialists and letting the user pick
   **nano/mini per agent**, sent per request as `agent_models` (P29). Contract/config: add

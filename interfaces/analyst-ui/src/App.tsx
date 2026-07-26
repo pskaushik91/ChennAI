@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { sendChatStream } from "./api";
+import { applyProgress, progressLabel } from "./progress";
 import type {
   AgentModel,
   AgentModels,
@@ -33,12 +34,8 @@ function loadTheme(): Theme {
   }
 }
 
-const PROGRESS_LABELS: Record<string, string> = {
-  classifying: "Classifying the question…",
-  resolving_entities: "Resolving entities…",
-  agent_running: "Consulting specialist",
-  synthesizing: "Synthesizing grounded answer…",
-};
+// Progress labelling lives in ./progress so it can be unit-tested (P45: several specialists
+// can be in flight at once, so the label describes a set, not a single "current" agent).
 
 function newConversation(): Conversation {
   return {
@@ -183,9 +180,9 @@ export function App() {
     const onProgress = (ev: ProgressEventData) => {
       updateActive((m) =>
         m.map((msg, i) =>
-          i === m.length - 1 && msg.kind === "pending"
-            ? { kind: "pending", stage: ev.stage, agent: ev.agent }
-            : msg,
+          // Fold into the previous pending state instead of replacing it, so specialists that
+          // are still running stay visible when another one reports in (P45).
+          i === m.length - 1 && msg.kind === "pending" ? applyProgress(msg, ev) : msg,
         ),
       );
     };
@@ -235,13 +232,6 @@ export function App() {
 
   function setAgentModel(agent: string, model: AgentModel) {
     setAgentModels((m) => ({ ...m, [agent]: model }));
-  }
-
-  function progressLabel(m: { stage?: string; agent?: string | null }): string {
-    if (!m.stage) return "Consulting source systems…";
-    if (m.stage === "agent_running")
-      return `${PROGRESS_LABELS.agent_running}: ${m.agent ?? "…"}…`;
-    return PROGRESS_LABELS[m.stage] ?? "Working…";
   }
 
   return (
@@ -328,7 +318,11 @@ export function App() {
                     <span></span>
                     <span></span>
                   </div>
-                  <div className="pending-note" data-stage={m.stage ?? "connecting"}>
+                  <div
+                    className="pending-note"
+                    data-stage={m.stage ?? "connecting"}
+                    data-agents={Object.keys(m.agents ?? {}).join(",")}
+                  >
                     {progressLabel(m)}
                   </div>
                 </div>

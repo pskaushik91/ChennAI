@@ -8,7 +8,7 @@ part; the orchestrator owns the single user-facing answer.
 Design (decisions P14–P16, Phase 3 P28/P29):
 - **Conversational ownership:** conversational turns get ONE orchestrator reply (no specialists, no
   provenance). Capability answers are grounded in the **live tool manifest** the orchestrator has
-  access to (its gateway scope is `{"*"}` — all 15 tools across the six subsystems + lineage,
+  access to (its gateway scope is `{"*"}` — every registered tool across the six subsystems + lineage,
   including every sub-agent's tools). Awareness ≠ invocation.
 - **Deterministic-first routing (P15):** a keyword classifier fast-paths clearly single-domain turns
   to one specialist. Routing is testable without a live model.
@@ -29,22 +29,41 @@ Design (decisions P14–P16, Phase 3 P28/P29):
 
 from __future__ import annotations
 
+import asyncio
 import json
+import os
 import re
 from typing import Any, Callable, Optional
 
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
 from chennai_platform.observability import get_logger
+from chennai_platform.shared import ANCHOR_AS_OF_DATE
 
-from agents._runtime import GatewayToolClient, RegistryResolver, make_gateway_client
+from agents._runtime import (
+    GatewayToolClient,
+    RegistryResolver,
+    make_gateway_client,
+    material_findings_directive,
+)
 from agents._runtime.retrieval_client import RetrievalClient
 from agents.load import load_agent_module
 from agents.orchestrator import knowledge_tools
 
 logger = get_logger("orchestrator")
 
-# progress(stage, agent) — consumed by the API's SSE endpoint (P28). Never raises upstream.
-ProgressCallback = Callable[[str, Optional[str]], None]
+# progress(stage, agent, status) — consumed by the API's SSE endpoint (P28/P45). Never raises
+# upstream. ``status`` is set only on ``agent_finished``.
+ProgressCallback = Callable[[str, Optional[str], Optional[str]], None]
+
+# Parallel fan-out limits (P45). Env-overridable, same pattern as the gateway/retrieval clients.
+#   timeout — a specialist can legitimately make ~12 model round-trips (5 tool-loop iterations +
+#     6 narration iterations + a flush), so this is generous; it exists to stop a hung provider
+#     stalling the whole turn, and sits below the UI/live-smoke client timeouts so a timeout
+#     surfaces as an honest partial answer rather than a client-side hang.
+#   concurrency — the LLM router caps at 3 agents, but deterministic keyword routing can match
+#     all six; this bounds concurrent provider load without throttling any realistic turn.
+SPECIALIST_TIMEOUT_SECONDS = float(os.environ.get("SPECIALIST_TIMEOUT_SECONDS", "90"))
+MAX_CONCURRENT_SPECIALISTS = int(os.environ.get("MAX_CONCURRENT_SPECIALISTS", "4"))
 
 # Domain → specialist agent. Keyword sets are ordered; a turn may match several (cross-domain).
 _ROUTES: list[tuple[str, list[str]]] = [
@@ -102,7 +121,7 @@ _ROUTER_SYSTEM = (
 )
 
 
-def llm_route(question: str, history: Optional[list[dict]], llm: Any, model: str) -> Optional[dict]:
+async def llm_route(question: str, history: Optional[list[dict]], llm: Any, model: str) -> Optional[dict]:
     """LLM triage (P28): conversational vs data (+ which agents). Used only when the deterministic
     keyword route is empty or multi-domain.
 
@@ -114,7 +133,7 @@ def llm_route(question: str, history: Optional[list[dict]], llm: Any, model: str
         for turn in (history or [])[-4:]:  # a little context helps "it"/"that" style follow-ups
             msgs.append({"role": turn.get("role", "user"), "content": turn.get("content", "")})
         msgs.append({"role": "user", "content": question[:2000]})
-        resp = llm.chat.completions.create(
+        resp = await llm.chat.completions.create(
             model=model, temperature=0, response_format={"type": "json_object"}, messages=msgs
         )
         data = json.loads(resp.choices[0].message.content or "{}")
@@ -141,12 +160,13 @@ _SUBSYSTEM_LABELS = {
 }
 
 
-def _capability_manifest(gateway: GatewayToolClient) -> str:
+async def _capability_manifest(gateway: GatewayToolClient) -> str:
     """Build a compact capability summary from the LIVE tool registry the orchestrator can access.
 
     The orchestrator's gateway scope is ``{"*"}`` so ``list_tools`` returns every tool across all
-    subsystems, including every sub-agent's tools. Memoized per process; awareness never implies
-    invocation. Degrades to a minimal roster if the gateway is unreachable.
+    subsystems, including every sub-agent's tools. The count is deliberately not hard-coded here —
+    the manifest is built from whatever the live registry returns. Memoized per process; awareness
+    never implies invocation. Degrades to a minimal roster if the gateway is unreachable.
     """
     key = "manifest"
     if key in _MANIFEST_CACHE:
@@ -155,7 +175,7 @@ def _capability_manifest(gateway: GatewayToolClient) -> str:
     for name, purpose in _AGENT_PURPOSE.items():
         lines.append(f"  - {name}: {purpose}")
     try:
-        tools = gateway.list_tools("orchestrator")
+        tools = await gateway.list_tools("orchestrator")
     except Exception:
         tools = []
     if tools:
@@ -195,12 +215,12 @@ _CONVERSATION_SYSTEM = (
 )
 
 
-def _conversational_reply(
+async def _conversational_reply(
     question: str, history: Optional[list[dict]], llm: Any, model: str,
     gateway: GatewayToolClient, memory_context: Optional[str], correlation_id: str,
 ) -> AgentResult:
     """One friendly orchestrator reply for a conversational turn — no specialists, no provenance."""
-    system = _CONVERSATION_SYSTEM.format(manifest=_capability_manifest(gateway))
+    system = _CONVERSATION_SYSTEM.format(manifest=await _capability_manifest(gateway))
     if memory_context:
         system += (
             "\n\nConversation memory (continuity only, never a data source — do not state figures "
@@ -211,7 +231,7 @@ def _conversational_reply(
         messages.append({"role": turn.get("role", "user"), "content": turn.get("content", "")})
     messages.append({"role": "user", "content": question})
     try:
-        resp = llm.chat.completions.create(model=model, temperature=0.3, messages=messages)
+        resp = await llm.chat.completions.create(model=model, temperature=0.3, messages=messages)
         narrative = (resp.choices[0].message.content or "").strip()
     except Exception as e:
         logger.info("conversational reply failed: %s", type(e).__name__,
@@ -224,6 +244,23 @@ def _conversational_reply(
         )
     return AgentResult(agent="orchestrator", status=AgentStatus.OK, claims=[], warnings=[],
                        limitations=[], correlation_id=correlation_id, narrative=narrative)
+
+
+def _failed_specialist(name: str, exc: BaseException, correlation_id: str) -> AgentResult:
+    """Placeholder result for a specialist that timed out or raised (P45).
+
+    Carries ZERO claims, so no provenance is fabricated for the domain we failed to reach — the
+    honesty is structural, not prompt-dependent (root rules 3 and 4). Only the exception TYPE is
+    ever user-visible; the detail stays in the logs (root §6).
+    """
+    if isinstance(exc, (TimeoutError, asyncio.TimeoutError)):
+        msg = (f"The {name} specialist did not respond within "
+               f"{int(SPECIALIST_TIMEOUT_SECONDS)}s, so its part of this answer is missing.")
+    else:
+        msg = (f"The {name} specialist failed ({type(exc).__name__}), so its part of this "
+               "answer is missing.")
+    return AgentResult(agent=name, status=AgentStatus.FAILED, claims=[], warnings=[],
+                       limitations=[msg], correlation_id=correlation_id, narrative=None)
 
 
 def _clarification(alias: str, candidates: list[dict], correlation_id: str) -> AgentResult:
@@ -256,7 +293,7 @@ def _is_lineage_context(question: str) -> bool:
                                                   ("come from", "comes from", "sourced", "originate"))
 
 
-def _lineage_context_reply(question: str, retrieval: Optional[RetrievalClient],
+async def _lineage_context_reply(question: str, retrieval: Optional[RetrievalClient],
                            correlation_id: str) -> Optional[AgentResult]:
     """Answer a lineage-grounded question from the retrieval API (chain + owning desk + document).
 
@@ -266,13 +303,13 @@ def _lineage_context_reply(question: str, retrieval: Optional[RetrievalClient],
     if retrieval is None:
         return None
     # Anchor on the concept the question is about; default to NSE (the reported metric).
-    search = retrieval.search_concepts(question)
+    search = await retrieval.search_concepts(question)
     anchor = "ATTR-NSE"
     if search and search.get("items"):
         attr = next((m for m in search["items"] if m["kind"] == "Attribute"), None)
         if attr:
             anchor = attr["concept_id"]
-    lin = retrieval.lineage(anchor, "upstream")
+    lin = await retrieval.lineage(anchor, "upstream")
     if not lin or not lin.get("edges"):
         return None
 
@@ -295,7 +332,7 @@ def _lineage_context_reply(question: str, retrieval: Optional[RetrievalClient],
 
     # Best-effort: the desk and document Atlatica links to the FX/reporting context. The lexical
     # matcher keys on single terms, so search the anchor term "FX".
-    ctx = retrieval.search_concepts("FX") or {}
+    ctx = await retrieval.search_concepts("FX") or {}
     items = ctx.get("items", [])
     desk = next((m for m in items if m["kind"] == "Desk"), None)
     doc = next((m for m in items if m["kind"] == "Document"
@@ -323,7 +360,7 @@ def _lineage_context_reply(question: str, retrieval: Optional[RetrievalClient],
                        limitations=[], correlation_id=correlation_id, narrative=narrative)
 
 
-def _detect_ambiguous(question: str, resolver: RegistryResolver,
+async def _detect_ambiguous(question: str, resolver: RegistryResolver,
                       retrieval: Optional[RetrievalClient]) -> Optional[tuple[str, list[dict]]]:
     hits = resolver.find_ambiguous(question)
     if not hits:
@@ -331,7 +368,7 @@ def _detect_ambiguous(question: str, resolver: RegistryResolver,
     alias, candidates = hits[0]
     # Prefer confirming through Atlatica retrieval (layering rule 2); fall back to the resolver.
     if retrieval is not None:
-        res = retrieval.resolve_entity(alias)
+        res = await retrieval.resolve_entity(alias)
         if res and res.get("status") == "AMBIGUOUS":
             candidates = [{"counterparty_id": c["counterparty_id"], "display_name": c["display_name"]}
                           for c in res.get("candidates", [])] or candidates
@@ -426,7 +463,7 @@ def _assistant_msg_to_dict(msg: Any) -> dict:
     return out
 
 
-def _run_enrichment_loop(
+async def _run_enrichment_loop(
     llm: Any, model: str, messages: list[dict], retrieval: Optional[RetrievalClient],
     as_of_fallback: str,
 ) -> tuple[Optional[str], list[Claim]]:
@@ -442,7 +479,7 @@ def _run_enrichment_loop(
             kwargs: dict = {"model": model, "temperature": 0, "messages": messages}
             if tools:
                 kwargs.update(tools=tools, tool_choice="auto")
-            resp = llm.chat.completions.create(**kwargs)
+            resp = await llm.chat.completions.create(**kwargs)
             msg = resp.choices[0].message
             tool_calls = getattr(msg, "tool_calls", None)
             if not tool_calls:
@@ -453,7 +490,7 @@ def _run_enrichment_loop(
                     args = json.loads(tc.function.arguments or "{}")
                 except json.JSONDecodeError:
                     args = {}
-                result = knowledge_tools.dispatch(tc.function.name, args, retrieval)
+                result = await knowledge_tools.dispatch(tc.function.name, args, retrieval)
                 if result.get("available"):
                     claim = _atlatica_claim(tc.function.name, result, as_of_fallback)
                     if claim is not None:
@@ -463,7 +500,7 @@ def _run_enrichment_loop(
                     "content": json.dumps(result, default=str),
                 })
         # Exhausted enrichment iterations — ask once for the final answer, no more tools.
-        resp = llm.chat.completions.create(
+        resp = await llm.chat.completions.create(
             model=model, temperature=0,
             messages=messages + [{"role": "user", "content": "Now write the final answer for the user."}],
         )
@@ -472,7 +509,7 @@ def _run_enrichment_loop(
         return None, prov
 
 
-def _synthesize(
+async def _synthesize(
     llm: Any, model: str, question: str, results: list[AgentResult],
     retrieval: Optional[RetrievalClient] = None,
 ) -> tuple[Optional[str], list[Claim]]:
@@ -494,12 +531,16 @@ def _synthesize(
     fact_block = "\n\n".join(
         f"From {label}:\n" + "\n".join(f"- {t}" for t in texts) for label, texts in grouped.items()
     )
-    as_of_fallback = next((c.as_of_date for r in results for c in r.claims), "2026-07-01")
+    # Specialists compute material findings (e.g. a HARD BREACH row) in code. Passing only claim texts
+    # dropped them here, so a cross-domain answer could narrate a clean status from one row of a
+    # hierarchy while the code-computed severity badge said BREACH.
+    fact_block += material_findings_directive([w for r in results for w in r.warnings])
+    as_of_fallback = next((c.as_of_date for r in results for c in r.claims), ANCHOR_AS_OF_DATE)
     messages: list[dict] = [
         {"role": "system", "content": _SYNTHESIS_SYSTEM},
         {"role": "user", "content": f"User question: {question}\n\nGrounded facts:\n{fact_block}"},
     ]
-    return _run_enrichment_loop(llm, model, messages, retrieval, as_of_fallback)
+    return await _run_enrichment_loop(llm, model, messages, retrieval, as_of_fallback)
 
 
 _ENRICH_SINGLE_SYSTEM = (
@@ -525,14 +566,14 @@ _ENRICH_SINGLE_SYSTEM = (
 )
 
 
-def _enrich_single(
+async def _enrich_single(
     llm: Any, model: str, question: str, result: AgentResult, retrieval: RetrievalClient,
 ) -> tuple[Optional[str], list[Claim]]:
     """Single-domain: keep the specialist's own (richer) narrative and only weave in Atlatica
     context. Returns ``(narrative_or_None, provenance_claims)``; None narrative means keep the
     specialist's original. Called only when retrieval is present, so it never runs in the
     deterministic (retrieval-absent) suites."""
-    as_of_fallback = next((c.as_of_date for c in result.claims), "2026-07-01")
+    as_of_fallback = next((c.as_of_date for c in result.claims), ANCHOR_AS_OF_DATE)
     # The specialist's narrative already states every grounded figure; feed only that as the answer
     # to enrich (no separate fact block — that invited the model to echo scaffolding into the reply).
     messages: list[dict] = [
@@ -542,7 +583,7 @@ def _enrich_single(
             f"{result.narrative or ''}"
         )},
     ]
-    return _run_enrichment_loop(llm, model, messages, retrieval, as_of_fallback)
+    return await _run_enrichment_loop(llm, model, messages, retrieval, as_of_fallback)
 
 
 def _atlatica_claim(tool_name: str, result: dict, as_of_fallback: str) -> Optional[Claim]:
@@ -583,7 +624,7 @@ def _atlatica_claim(tool_name: str, result: dict, as_of_fallback: str) -> Option
                  as_of_date=as_of, data_quality=DataQuality.COMPLETE)
 
 
-def _merge(results: list[AgentResult], question: str, correlation_id: str,
+async def _merge(results: list[AgentResult], question: str, correlation_id: str,
            agents: list[str], llm: Any, model: str,
            retrieval: Optional[RetrievalClient] = None) -> AgentResult:
     claims = [c for r in results for c in r.claims]
@@ -599,7 +640,7 @@ def _merge(results: list[AgentResult], question: str, correlation_id: str,
     narrative: Optional[str] = None
     atlatica_claims: list[Claim] = []
     if claims:
-        narrative, atlatica_claims = _synthesize(llm, model, question, results, retrieval)
+        narrative, atlatica_claims = await _synthesize(llm, model, question, results, retrieval)
     if narrative is None:
         narrative = _sectioned_narrative(results, agents)
         atlatica_claims = []  # fell back to the deterministic narrative; no enrichment was used
@@ -607,9 +648,16 @@ def _merge(results: list[AgentResult], question: str, correlation_id: str,
         # F5 stays code-enforced: the flagged discrepancy is appended regardless of the prose.
         narrative = (narrative or "") + "\n\n> ⚠️ " + " ".join(conflicts)
 
-    status = AgentStatus.OK if claims else (
-        AgentStatus.FAILED if all(r.status == AgentStatus.FAILED for r in results) else AgentStatus.OK
-    )
+    # P45: a specialist that timed out or failed contributes no claims but DOES contribute a
+    # limitation. If some domains answered and others didn't, the turn is honestly PARTIAL —
+    # grounded for what we reached, explicit about what we didn't.
+    if not claims:
+        status = (AgentStatus.FAILED if all(r.status == AgentStatus.FAILED for r in results)
+                  else AgentStatus.OK)
+    elif any(r.status == AgentStatus.FAILED for r in results):
+        status = AgentStatus.PARTIAL
+    else:
+        status = AgentStatus.OK
     # Atlatica context claims are appended so the answer's provenance visibly credits the knowledge
     # layer (they carry value=None — meaning/structure, never a live figure).
     return AgentResult(agent="orchestrator", status=status, claims=claims + atlatica_claims,
@@ -617,7 +665,7 @@ def _merge(results: list[AgentResult], question: str, correlation_id: str,
                        narrative=narrative)
 
 
-def run_orchestrator(
+async def run_orchestrator(
     question: str,
     history: Optional[list[dict]],
     llm: Any,
@@ -634,10 +682,10 @@ def run_orchestrator(
     resolver = resolver or RegistryResolver()
     agent_models = agent_models or {}
 
-    def _emit(stage: str, agent: Optional[str] = None) -> None:
+    def _emit(stage: str, agent: Optional[str] = None, status: Optional[str] = None) -> None:
         if progress is not None:
             try:
-                progress(stage, agent)
+                progress(stage, agent, status)
             except Exception:  # progress is telemetry; never break the answer
                 pass
 
@@ -653,15 +701,15 @@ def run_orchestrator(
     _emit("classifying")
     agents = classify(question)
     if not agents:
-        route = llm_route(question, history, llm, orch_model)
+        route = await llm_route(question, history, llm, orch_model)
         if route is None or route["kind"] == "conversational" or not route.get("agents"):
             logger.info("route=conversational", extra={"correlation_id": correlation_id})
-            return _conversational_reply(
+            return await _conversational_reply(
                 question, history, llm, orch_model, gateway, memory_context, correlation_id
             )
         agents = route["agents"]
     elif len(agents) > 1:
-        refined = llm_route(question, history, llm, orch_model)
+        refined = await llm_route(question, history, llm, orch_model)
         if refined and refined["kind"] == "data" and refined.get("agents"):
             logger.info("route llm=%s (deterministic=%s)", ",".join(refined["agents"]),
                         ",".join(agents), extra={"correlation_id": correlation_id})
@@ -670,31 +718,64 @@ def run_orchestrator(
     # 1b. Lineage-grounded question (S17) → answer from Atlatica's knowledge graph (chain + owning
     #     desk + document), never live figures. Falls through to normal routing if not grounded.
     if _is_lineage_context(question):
-        lc = _lineage_context_reply(question, retrieval, correlation_id)
+        lc = await _lineage_context_reply(question, retrieval, correlation_id)
         if lc is not None:
             logger.info("route=lineage-context", extra={"correlation_id": correlation_id})
             return lc
 
     # 2. F2 — ambiguous entity → clarify, never auto-pick.
     _emit("resolving_entities")
-    amb = _detect_ambiguous(question, resolver, retrieval)
+    amb = await _detect_ambiguous(question, resolver, retrieval)
     if amb is not None:
         logger.info("route=clarify ambiguous=%s", amb[0], extra={"correlation_id": correlation_id})
         return _clarification(amb[0], amb[1], correlation_id)
 
     logger.info("route agents=%s", ",".join(agents), extra={"correlation_id": correlation_id})
 
-    # 3. Run specialists (grounded, tool-first). Sequential — each is independent.
-    #    Each runs on its per-request model selection, defaulting to the configured model (P29).
+    # 3. Run specialists (grounded, tool-first) — in PARALLEL (P45). Each is independent, and each
+    #    spends nearly all its time awaiting the model and the gateway, so a cross-domain turn now
+    #    costs roughly the slowest specialist instead of the sum. Each runs on its per-request model
+    #    selection, defaulting to the configured model (P29).
+    #
+    #    Isolation: one specialist timing out or raising must not discard the others' completed
+    #    work, so each is wrapped individually and degrades into an explicit limitation instead.
+    sem = asyncio.Semaphore(MAX_CONCURRENT_SPECIALISTS)  # per-request: never bind a module-level
+    #                                                      Semaphore, it would latch onto whichever
+    #                                                      event loop touched it first.
+
+    async def _run_one(name: str) -> AgentResult:
+        async with sem:
+            _emit("agent_started", name)  # inside the semaphore: report running, not queued
+            result = await asyncio.wait_for(
+                load_agent_module(name).answer(
+                    question=question, history=history, llm=llm, model=_model_for(name),
+                    correlation_id=correlation_id, gateway=gateway, resolver=resolver,
+                    memory_context=memory_context,
+                ),
+                timeout=SPECIALIST_TIMEOUT_SECONDS,
+            )
+            _emit("agent_finished", name, result.status.value)
+            return result
+
+    raw = await asyncio.gather(*(_run_one(n) for n in agents), return_exceptions=True)
+
+    # gather preserves INPUT order regardless of completion order — required, because
+    # _sectioned_narrative zips agents with results positionally, _merge flattens claims in
+    # results order, and the API reads claims[0].as_of_date.
     results: list[AgentResult] = []
-    for name in agents:
-        _emit("agent_running", name)
-        mod = load_agent_module(name)
-        results.append(mod.answer(
-            question=question, history=history, llm=llm, model=_model_for(name),
-            correlation_id=correlation_id, gateway=gateway, resolver=resolver,
-            memory_context=memory_context,
-        ))
+    for name, outcome in zip(agents, raw):
+        if isinstance(outcome, asyncio.CancelledError):
+            # The client hung up / the user pressed Stop. gather(return_exceptions=True) captures a
+            # child's CancelledError instead of propagating it; re-raise, or a cancelled turn would
+            # masquerade as every specialist "failing".
+            raise outcome
+        if isinstance(outcome, BaseException):
+            logger.info("specialist failed name=%s err=%s", name, type(outcome).__name__,
+                        extra={"correlation_id": correlation_id})
+            _emit("agent_finished", name, AgentStatus.FAILED.value)
+            results.append(_failed_specialist(name, outcome, correlation_id))
+        else:
+            results.append(outcome)
 
     # 4. Single-domain: the specialist already did the domain work and wrote the answer. Keep its
     #    (richer) narrative; when Atlatica is reachable and there are grounded claims, weave in brief
@@ -706,7 +787,7 @@ def run_orchestrator(
         r.agent = "orchestrator"
         if r.claims and retrieval is not None:
             _emit("synthesizing")
-            narrative, atlatica_claims = _enrich_single(llm, orch_model, question, r, retrieval)
+            narrative, atlatica_claims = await _enrich_single(llm, orch_model, question, r, retrieval)
             if narrative:
                 r.narrative = narrative
             if atlatica_claims:
@@ -715,4 +796,4 @@ def run_orchestrator(
 
     # 5. Cross-domain: orchestrator synthesizes ONE grounded answer from the specialists' claims.
     _emit("synthesizing")
-    return _merge(results, question, correlation_id, agents, llm, orch_model, retrieval)
+    return await _merge(results, question, correlation_id, agents, llm, orch_model, retrieval)

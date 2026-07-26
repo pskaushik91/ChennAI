@@ -19,6 +19,10 @@ sys.path.insert(0, str(ROOT))
 from agents.load import load_agent_module  # noqa: E402
 from chennai_platform.contracts import AgentStatus  # noqa: E402
 import json as _json
+
+import pytest  # noqa: E402
+
+pytestmark = pytest.mark.anyio
 _REGISTRY = __import__("pathlib").Path(__file__).resolve().parents[2] / "data" / "canonical" / "registry.json"
 CP_TOTAL = len(_json.loads(_REGISTRY.read_text())["counterparties"]) if _REGISTRY.exists() else 0
 
@@ -54,7 +58,7 @@ class ScriptedLLM:
         self._script = list(script)
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
-    def _create(self, **kwargs):
+    async def _create(self, **kwargs):
         # Scripted messages drive the main loop; once exhausted, any further call (e.g. the
         # narration/calculator loop) returns a plain final answer with no tool calls.
         if not self._script:
@@ -62,14 +66,14 @@ class ScriptedLLM:
         return _Resp(self._script.pop(0))
 
 
-def test_nse_agent_warning_flow_grounded():
+async def test_nse_agent_warning_flow_grounded():
     llm = ScriptedLLM([
         _message(tool_calls=[_tool_call("c1", "resolve_counterparty", {"name": "Goldman"})]),
         _message(tool_calls=[_tool_call("c2", "credit_risk.get_nse",
                                         {"counterparty_id": "GS_001_NYC", "as_of_date": "2026-07-01"})]),
         _message(content="I have the data."),
     ])
-    result = nse_agent.answer(
+    result = await nse_agent.answer(
         question="Is our Goldman Sachs stress exposure within limits?",
         history=None, llm=llm, model="scripted", correlation_id="test-cid-1",
     )
@@ -84,13 +88,13 @@ def test_nse_agent_warning_flow_grounded():
     assert result.narrative
 
 
-def test_nse_agent_lists_counterparties_grounded():
+async def test_nse_agent_lists_counterparties_grounded():
     # "which counterparties do you have?" -> list tool -> grounded OK (not a refusal).
     llm = ScriptedLLM([
         _message(tool_calls=[_tool_call("c1", "credit_risk.list_counterparties", {"limit": 100})]),
         _message(content="Here is the list."),
     ])
-    result = nse_agent.answer(
+    result = await nse_agent.answer(
         question="Can you list the counterparties you have data about?",
         history=None, llm=llm, model="scripted", correlation_id="test-cid-list",
     )
@@ -103,14 +107,14 @@ def test_nse_agent_lists_counterparties_grounded():
     assert not result.limitations
 
 
-def test_nse_agent_utilization_overview_grounds_full_table():
+async def test_nse_agent_utilization_overview_grounds_full_table():
     # "table of all counterparties' utilization" -> single bulk tool -> one grounded claim per counterparty.
     llm = ScriptedLLM([
         _message(tool_calls=[_tool_call("c1", "credit_risk.get_utilization_overview",
                                         {"as_of_date": "2026-07-01"})]),
         _message(content="Here is the table."),
     ])
-    result = nse_agent.answer(
+    result = await nse_agent.answer(
         question="Give me all counterparties with their utilization as a table.",
         history=None, llm=llm, model="scripted", correlation_id="test-cid-overview",
     )
@@ -123,11 +127,11 @@ def test_nse_agent_utilization_overview_grounds_full_table():
                for c in result.claims)
 
 
-def test_nse_agent_conversational_reply_makes_no_data_claims():
+async def test_nse_agent_conversational_reply_makes_no_data_claims():
     # A greeting: the model replies naturally with no tool calls. Grounding is preserved because
     # NO data claims / provenance are produced — the runtime never fabricates figures.
     llm = ScriptedLLM([_message(content="Hi! I can help with NSE utilization, limits, and more.")])
-    result = nse_agent.answer(
+    result = await nse_agent.answer(
         question="Hi", history=None, llm=llm, model="scripted", correlation_id="test-cid-hi",
     )
     assert result.status == AgentStatus.OK
@@ -135,14 +139,14 @@ def test_nse_agent_conversational_reply_makes_no_data_claims():
     assert result.narrative and "Hi!" in result.narrative
 
 
-def test_nse_agent_failed_tool_gives_friendly_nudge():
+async def test_nse_agent_failed_tool_gives_friendly_nudge():
     # LLM calls the NSE tool for an unknown counterparty -> tool fails -> friendly nudge,
     # never a fabricated figure. Requires gateway + madrisk running.
     llm = ScriptedLLM([
         _message(tool_calls=[_tool_call("c1", "credit_risk.get_nse", {"counterparty_id": "NOPE_000_XXX"})]),
         _message(content="Let me check."),
     ])
-    result = nse_agent.answer(
+    result = await nse_agent.answer(
         question="What is NOPE_000_XXX utilization?", history=None, llm=llm, model="scripted",
         correlation_id="test-cid-nudge",
     )

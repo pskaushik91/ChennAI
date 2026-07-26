@@ -4,7 +4,7 @@
 PY := ./.venv/bin/python
 PIP := ./.venv/bin/pip
 
-.PHONY: help setup seeds ingest ingest-full dev-up dev-down test test-contract gate ui-install ui-test clean
+.PHONY: help setup seeds ingest ingest-full dev-up dev-down test test-contract gate gen gen-check ui-install ui-test clean
 
 help:
 	@echo "ChennAI targets:"
@@ -15,6 +15,8 @@ help:
 	@echo "  dev-up       start sims(8101-8106), retrieval(8200), gateway(8300), api(8400), ui(5173)"
 	@echo "               (agents use the stdio MCP transport by default — GATEWAY_TRANSPORT=stdio, P24)"
 	@echo "  dev-down     stop the stack"
+	@echo "  gen          regenerate the derived architecture/tool artifacts"
+	@echo "  gen-check    fail if those artifacts are stale (also asserted by the contract suite)"
 	@echo "  test         run all pytest suites"
 	@echo "  ui-test      run UI component tests (vitest)"
 	@echo "  gate         run the live-LLM gate smoke (needs .env + stack)"
@@ -46,6 +48,14 @@ dev-up:
 
 dev-down:
 	bash scripts/dev_down.sh
+
+# Derive the UI architecture metadata, tool catalogue, and mcp/CLAUDE.md registry tables from
+# registry.py + the agent specs + the FastAPI routes, so they cannot drift (see the script docstring).
+gen:
+	PYTHONPATH=$(CURDIR) $(PY) scripts/gen_artifacts.py
+
+gen-check:
+	PYTHONPATH=$(CURDIR) $(PY) scripts/gen_artifacts.py --check
 
 test:
 	PYTHONPATH=$(CURDIR) $(PY) -m pytest tests -q

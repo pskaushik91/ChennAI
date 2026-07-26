@@ -154,22 +154,22 @@ _UNAVAILABLE = {
 }
 
 
-def dispatch(name: str, args: dict[str, Any], retrieval: Optional[RetrievalClient]) -> dict:
+async def dispatch(name: str, args: dict[str, Any], retrieval: Optional[RetrievalClient]) -> dict:
     """Execute a knowledge tool. None-safe: returns {'available': False, ...} when retrieval is
     absent, unreachable, or the concept is unknown — never fabricates."""
     if retrieval is None:
         return dict(_UNAVAILABLE)
     if name == "atlatica_search_concepts":
-        payload = retrieval.search_concepts(str(args.get("query", "")).strip())
+        payload = await retrieval.search_concepts(str(args.get("query", "")).strip())
         return _trim_search(payload) if payload else dict(_UNAVAILABLE)
     if name == "atlatica_get_concept":
-        payload = retrieval.concept_detail(str(args.get("concept_id", "")).strip())
+        payload = await retrieval.concept_detail(str(args.get("concept_id", "")).strip())
         return _trim_concept(payload) if payload else dict(_UNAVAILABLE)
     if name == "atlatica_get_lineage":
         direction = str(args.get("direction", "upstream")).strip() or "upstream"
-        payload = retrieval.lineage(str(args.get("concept_id", "")).strip(), direction)
+        payload = await retrieval.lineage(str(args.get("concept_id", "")).strip(), direction)
         return _trim_lineage(payload) if payload else dict(_UNAVAILABLE)
     if name == "atlatica_data_quality_anomalies":
-        payload = retrieval.variance()
+        payload = await retrieval.variance()
         return _trim_variance(payload) if payload else dict(_UNAVAILABLE)
     return {"available": False, "error": f"unknown knowledge tool '{name}'"}

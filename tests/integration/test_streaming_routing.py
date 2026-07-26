@@ -24,6 +24,8 @@ from agents._runtime import RegistryResolver  # noqa: E402
 from agents.orchestrator import orchestrator as orch  # noqa: E402
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality  # noqa: E402
 
+pytestmark = pytest.mark.anyio
+
 
 class OrchestratorLLM:
     """A double for the orchestrator's three LLM uses, dispatched by system-prompt marker:
@@ -37,7 +39,7 @@ class OrchestratorLLM:
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
         self.calls = 0
 
-    def _create(self, messages=None, **kwargs):
+    async def _create(self, messages=None, **kwargs):
         self.calls += 1
         system = messages[0]["content"] if messages else ""
         if "triage" in system:
@@ -58,7 +60,7 @@ class BoomLLM:
     def __init__(self):
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
-    def _create(self, **kwargs):
+    async def _create(self, **kwargs):
         raise RuntimeError("model unavailable")
 
 
@@ -68,8 +70,8 @@ def fake_agents(monkeypatch):
     calls: list[tuple[str, str]] = []
 
     def fake_load(name):
-        def answer(question, history, llm, model, correlation_id, gateway=None,
-                   resolver=None, memory_context=None, **kw):
+        async def answer(question, history, llm, model, correlation_id, gateway=None,
+                         resolver=None, memory_context=None, **kw):
             calls.append((name, model))
             return AgentResult(agent=name, status=AgentStatus.OK, claims=[], warnings=[],
                                limitations=[], correlation_id=correlation_id,
@@ -80,72 +82,92 @@ def fake_agents(monkeypatch):
     return calls
 
 
-def _run(question, llm, *, agent_models=None, progress=None):
-    return orch.run_orchestrator(
+async def _run(question, llm, *, agent_models=None, progress=None):
+    return await orch.run_orchestrator(
         question=question, history=None, llm=llm, model="default-model",
         correlation_id="ws3-test", gateway=SimpleNamespace(), resolver=RegistryResolver(),
         retrieval=None, memory_context=None, agent_models=agent_models, progress=progress,
     )
 
 
-def test_deterministic_single_domain_skips_router(fake_agents):
+async def test_deterministic_single_domain_skips_router(fake_agents):
     llm = OrchestratorLLM(route={"kind": "data", "agents": ["jira"]})  # would mis-route if consulted
-    _run("What is Goldman Sachs NSE utilization?", llm)
+    await _run("What is Goldman Sachs NSE utilization?", llm)
     assert llm.calls == 0  # clear single-domain turn never reaches the router (fast path)
     assert [a for a, _ in fake_agents] == ["nse-stress"]
 
 
-def test_greeting_routes_to_single_conversational_reply(fake_agents):
+async def test_greeting_routes_to_single_conversational_reply(fake_agents):
     """A greeting is answered once by the orchestrator — NEVER fanned out to specialists."""
     llm = OrchestratorLLM(route={"kind": "conversational"}, greeting="Hi there! How can I help?")
-    result = _run("Hi", llm)
+    result = await _run("Hi", llm)
     assert fake_agents == []  # no specialist ran
     assert result.agent == "orchestrator" and result.claims == []
     assert result.narrative == "Hi there! How can I help?"
 
 
-def test_router_routes_zero_match_data_turn(fake_agents):
+async def test_router_routes_zero_match_data_turn(fake_agents):
     llm = OrchestratorLLM(route={"kind": "data", "agents": ["capital-rwa"]})
-    _run("How healthy is the bank's balance sheet this quarter?", llm)
+    await _run("How healthy is the bank's balance sheet this quarter?", llm)
     assert [a for a, _ in fake_agents] == ["capital-rwa"]
 
 
-def test_router_error_on_zero_match_falls_back_to_conversational(fake_agents):
-    result = _run("How healthy is the bank's balance sheet this quarter?", BoomLLM())
+async def test_router_error_on_zero_match_falls_back_to_conversational(fake_agents):
+    result = await _run("How healthy is the bank's balance sheet this quarter?", BoomLLM())
     assert fake_agents == []  # honest single-voice nudge, no specialist invented
     assert result.agent == "orchestrator" and result.claims == []
     assert result.narrative  # static fallback greeting/nudge
 
 
-def test_router_invalid_agent_names_fall_back_to_conversational(fake_agents):
+async def test_router_invalid_agent_names_fall_back_to_conversational(fake_agents):
     llm = OrchestratorLLM(route={"kind": "data", "agents": ["made-up-agent"]})
-    result = _run("How healthy is the bank's balance sheet this quarter?", llm)
+    result = await _run("How healthy is the bank's balance sheet this quarter?", llm)
     assert fake_agents == [] and result.claims == []
 
 
-def test_progress_events_fire_in_order(fake_agents):
-    stages: list[tuple[str, str | None]] = []
+async def test_progress_events_fire_in_order(fake_agents):
+    """Bookends stay ordered; the per-specialist pairs interleave arbitrarily (P45).
+
+    Specialists now run concurrently, so asserting an exact event list would assert a scheduling
+    accident. What must hold is the lifecycle: fixed stages in order, and every specialist
+    starting before it finishes.
+    """
+    stages: list[tuple[str, str | None, str | None]] = []
     llm = OrchestratorLLM(route={"kind": "data", "agents": ["nse-stress", "limmon"]})
-    _run("Show NSE and limit status for Thames Energy", llm,
-         progress=lambda s, a: stages.append((s, a)))
-    assert stages == [
-        ("classifying", None),
-        ("resolving_entities", None),
-        ("agent_running", "nse-stress"),
-        ("agent_running", "limmon"),
-        ("synthesizing", None),
-    ]
+    await _run("Show NSE and limit status for Thames Energy", llm,
+               progress=lambda s, a, st=None: stages.append((s, a, st)))
+
+    names = [s for s, _, _ in stages]
+    assert names[0] == "classifying"
+    assert names[1] == "resolving_entities"
+    assert names[-1] == "synthesizing"
+
+    started = [a for s, a, _ in stages if s == "agent_started"]
+    finished = [a for s, a, _ in stages if s == "agent_finished"]
+    assert set(started) == set(finished) == {"nse-stress", "limmon"}
+    assert len(started) == len(finished) == 2  # exactly one pair each, no duplicates
+    for agent in started:
+        assert names.index("agent_started") <= [i for i, (s, a, _) in enumerate(stages)
+                                                if s == "agent_started" and a == agent][0]
+        start_i = next(i for i, (s, a, _) in enumerate(stages) if s == "agent_started" and a == agent)
+        end_i = next(i for i, (s, a, _) in enumerate(stages) if s == "agent_finished" and a == agent)
+        assert start_i < end_i, f"{agent} finished before it started"
+
+    # synthesizing happens only after every specialist has reported in.
+    assert max(i for i, (s, _, _) in enumerate(stages) if s == "agent_finished") < len(stages) - 1
+    # Every finish carries the specialist's outcome so the UI can badge it.
+    assert all(st == "OK" for s, _, st in stages if s == "agent_finished")
 
 
-def test_per_agent_models_applied(fake_agents):
+async def test_per_agent_models_applied(fake_agents):
     llm = OrchestratorLLM(route={"kind": "data", "agents": ["nse-stress", "limmon"]})
-    _run("Show NSE and limit status for Thames Energy", llm,
+    await _run("Show NSE and limit status for Thames Energy", llm,
          agent_models={"nse-stress": "gpt-5.4-mini"})
     assert dict(fake_agents) == {"nse-stress": "gpt-5.4-mini", "limmon": "default-model"}
 
 
-def test_f2_clarification_unchanged(fake_agents):
-    result = _run("What is Meridian's NSE utilization?",
+async def test_f2_clarification_unchanged(fake_agents):
+    result = await _run("What is Meridian's NSE utilization?",
                   OrchestratorLLM(route={"kind": "data", "agents": ["nse-stress"]}))
     assert result.claims == [] and "Meridian".lower() in (result.narrative or "").lower()
     assert fake_agents == []  # no specialist ran
@@ -171,11 +193,11 @@ def _cross_domain_results():
     ]
 
 
-def test_synthesize_restates_grounded_figures():
+async def test_synthesize_restates_grounded_figures():
     narrative = ("For Goldman, NSE is $2.37B as of 2026-07-01, and the FX Derivatives sub-limit "
                  "is in HARD breach ($0.31B vs $0.30B).")
     llm = OrchestratorLLM(synthesis=narrative)
-    merged = orch._merge(_cross_domain_results(), "Goldman NSE and limit breaches?",
+    merged = await orch._merge(_cross_domain_results(), "Goldman NSE and limit breaches?",
                          "c", ["nse-stress", "limmon"], llm, "default-model")
     assert merged.narrative == narrative
     # Provenance is code-derived: both specialists' claims are preserved for the API layer.
@@ -183,8 +205,8 @@ def test_synthesize_restates_grounded_figures():
     assert "---" not in merged.narrative  # one flowing answer, not stitched sections
 
 
-def test_synthesize_falls_back_to_sections_on_llm_error():
-    merged = orch._merge(_cross_domain_results(), "Goldman NSE and limit breaches?",
+async def test_synthesize_falls_back_to_sections_on_llm_error():
+    merged = await orch._merge(_cross_domain_results(), "Goldman NSE and limit breaches?",
                          "c", ["nse-stress", "limmon"], BoomLLM(), "default-model")
     # Deterministic sectioned fallback (source-labelled) still produces a grounded, traceable answer.
     assert merged.narrative and "---" in merged.narrative
@@ -236,7 +258,7 @@ def _api_client_with_scripted_llm():
             self._script = list(script)
             self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
-        def _create(self, **kwargs):
+        async def _create(self, **kwargs):
             if not self._script:
                 return SimpleNamespace(choices=[SimpleNamespace(
                     message=_msg(content="Grounded narrative."))])
@@ -266,8 +288,13 @@ def test_sse_stream_ordered_events_then_final():
     names = [n for n, _ in events]
     stages = [d["stage"] for _, d in events]
     assert names[-1] == "final" and stages[-1] == "final"
-    assert stages[:3] == ["classifying", "resolving_entities", "agent_running"]
-    assert events[2][1]["agent"] == "nse-stress"
+    assert stages[:2] == ["classifying", "resolving_entities"]
+    # Specialists run in parallel (P45), so assert the lifecycle rather than a fixed position.
+    assert stages[2] == "agent_started" and events[2][1]["agent"] == "nse-stress"
+    assert "agent_finished" in stages
+    finished = [d for n, d in events if d.get("stage") == "agent_finished"]
+    assert [d["agent"] for d in finished] == ["nse-stress"]
+    assert all(d["status"] for d in finished)  # outcome always reported
     final = events[-1][1]["response"]
     assert final["provenance"] and final["source_systems"] == ["madrisk-credit"]
     # No secrets in the stream (redaction is a no-op on clean text).

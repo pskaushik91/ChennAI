@@ -1,47 +1,76 @@
 # platform/ — Cross-Cutting Python Foundations
 
-## Purpose & boundary
-Shared Python code that every backend component depends on: canonical contract models, common utilities, the single OpenAI-compatible LLM client, observability helpers, and secret-handling utilities. This is the only code any two components may both import. It contains **no business logic, no service endpoints, no agents**.
+## What it is
+The one installable package (`chennai_platform`) every backend component imports — the only code any
+two components may both depend on. Four subpackages:
 
-## Links
-- Parent: [Root specification](../CLAUDE.md)
-- Children: [shared/](shared/CLAUDE.md) · [contracts/](contracts/CLAUDE.md) · [observability/](observability/CLAUDE.md) · [security/](security/CLAUDE.md)
-- Consumers: everything under [services/](../services/CLAUDE.md), [knowledge/](../knowledge/CLAUDE.md), [mcp/](../mcp/CLAUDE.md), [agents/](../agents/CLAUDE.md), [interfaces/api](../interfaces/api/CLAUDE.md), [data/seeds](../data/seeds/CLAUDE.md), [tests/](../tests/CLAUDE.md).
+- **`contracts/`** — the machine-authoritative definition of every shape that crosses a component
+  boundary. **The highest-blast-radius component in the repo.**
+- **`shared/`** — config loading, the single OpenAI-compatible LLM client, correlation IDs, money/date
+  formatting, the reporting `calendar`, typed errors.
+- **`observability/`** — structured JSON logging, correlation-ID middleware, tool-call audit records.
+- **`security/`** — secret redaction, env validation, `assert_no_secrets` for leak tests.
 
-## Governing source documents
-- [Hallucination prevention doc](<../../ChennAI_hallucination prevention and data grounding.md>) — response-envelope fields (source_system, as_of_date, data_quality) that contracts must enforce
-- [Platform documentation](<../../ChennAI_Credit_Risk_Platform_Documentation.md>) — LLM-agnostic client principle (the POC uses one env-configured OpenAI-compatible client)
+No FastAPI apps, routes, agents, MCP servers, business logic, or DB access live here, and platform
+code never re-exports component code.
 
-## What must be built later (ordered)
-1. `contracts/` package first — everything else depends on it (see [contracts/CLAUDE.md](contracts/CLAUDE.md)).
-2. `shared/` — config loading, LLM client, common helpers.
-3. `observability/` — structured logging + correlation-ID propagation.
-4. `security/` — secret-redaction and env-validation utilities.
-5. Package layout expectation when implementation begins: one installable Python package (e.g. `chennai_platform`) with subpackages `contracts`, `shared`, `observability`, `security`; installed editable into each service's environment (or used via a shared workspace layout). No `src/` folders exist yet by design.
+## Binding rules
 
-## Non-goals
-- No FastAPI apps, routes, agents, MCP servers, or DB access here.
-- No component may import another component's internals through this package — platform code never re-exports component code.
+### Contracts are the single source of truth
+If a shape crosses a component boundary it is defined **here and only here** — nowhere else.
+Duplicating a schema in a service, agent, or the UI is a defect; the final-acceptance grep checks it.
+
+- **Envelope**, on every data-bearing response: `source_system`, `as_of_date` (ISO date),
+  `data_quality` (`COMPLETE|PARTIAL|STALE`), `correlation_id`. Money is **numeric USD** — never a
+  formatted string like `"2.09B"`. Phase-4 FX fields are additive; USD stays the reporting and
+  threshold currency.
+- **Error shape**, on all REST + MCP:
+  `{"error": {"code", "message", "correlation_id", "details"}}` with deterministic codes
+  (`NOT_FOUND`, `VALIDATION_ERROR`, `UPSTREAM_UNAVAILABLE`, `MALFORMED_UPSTREAM`, `STALE_DATA`,
+  `AMBIGUOUS_ENTITY`, `INTERNAL_ERROR`).
+- **REST conventions:** base path `/api/v1`, `GET /health` (liveness) + `GET /ready` (readiness incl.
+  DB check) outside it, `limit`/`offset` + `total` pagination, filtering by canonical IDs and dates.
+- **Agent-result schema:** `{agent, status: OK|PARTIAL|FAILED|REFUSED, claims: [{text, value?,
+  source_system, tool, as_of_date, data_quality}], warnings, limitations, correlation_id}` —
+  per-claim provenance is mandatory. A free-text-only result is invalid.
+- **Validation is a grounding mechanism.** A response that fails validation is malformed upstream
+  data, surfaced as a limitation — never silently coerced.
+- **Additive changes preferred:** new fields optional, so existing consumers keep validating.
+
+### Secrets
+`ChennAI/.env` is opaque (root §6). Values from env are never logged, printed, serialized, or
+included in an exception — error messages name the missing *variable*, never its value. Redaction is
+applied to every log record, not assumed. `redact()` must catch the configured key even when embedded
+in a larger string. `.env` and `*.db` stay git-ignored; never force-add.
+
+### LLM access
+`get_llm_client()` / `get_async_llm_client()` (its `AsyncOpenAI` twin, used on the async agent/API
+path — P45) are the **only** LLM entry points in the entire POC. Both build from config alone: no
+hard-coded provider endpoint, no hard-coded model name anywhere. Both set a bounded per-request
+timeout (`LLM_TIMEOUT_SECONDS`, default 60) — the SDK default of 600 s lets one stalled provider call
+outlast a whole specialist budget (observed live, P45). `ALLOWED_MODELS = {gpt-5.4-nano,
+gpt-5.4-mini}` is the fixed set the UI may select per agent; the API enforces it at its boundary.
+Deterministic test doubles are injectable for non-live tests.
 
 ## Interfaces
-Owns: the Python contract models/JSON Schemas, `get_llm_client()`, `load_config()`, `get_logger()`, redaction helpers. Consumed by import only.
+Owns the Pydantic v2 models (which double as the JSON-Schema source), `load_config()`,
+`get_llm_client()` / `get_async_llm_client()`, `new_correlation_id()`, formatting helpers,
+`get_logger()`, correlation middleware, audit logging, `redact()`, `validate_env()`,
+`assert_no_secrets()`. Consumed by import only — by every service, the gateway, all agents,
+retrieval, the public API, seeds, and the test suites.
 
-## Data / grounding / security
-Owns no data and no storage. Defines (in `contracts`) the envelope every data response carries: `source_system`, `as_of_date`, `data_quality (COMPLETE|PARTIAL|STALE)`, `correlation_id`. Config comes only from process env / `ChennAI/.env`; values are never logged (enforced via [security/](security/CLAUDE.md) redaction).
+Correlation-ID header: `X-Correlation-ID`, accepted or generated, returned on every response.
 
-## Acceptance criteria
-- All four subpackages import cleanly; type checking passes.
-- Every downstream component consumes contracts from here (no duplicated schema definitions elsewhere — verified by grep in final acceptance).
-- LLM client works with `OPENAI_API_KEY`/`OPENAI_MODEL`/`OPENAI_BASE_URL` from env without any hard-coded endpoint or key.
+## Verification
+Type check + unit tests (config with fake env, redaction, envelope validation, leak tests asserting
+no secret substrings in logs or exception text), then the full [contract suite](../tests/CLAUDE.md) —
+which is effectively this component's acceptance test. One correlation ID must trace a chat question
+end-to-end (UI → API → orchestrator → agent → MCP tool → service), and every MCP tool call must
+produce exactly one audit record.
 
-## Future test expectations
-Fast deterministic unit tests for config loading (with fake env), redaction, envelope validation; no live LLM required except one bounded smoke test owned by [tests/](../tests/CLAUDE.md).
+**Before changing:** any schema change is a breaking-change candidate for every consumer. Identify
+them all (services, gateway, agents, retrieval, API, UI types, tests), update them together, rerun
+the full contract suite, and log it in `docs/architecture/decisions.md`.
 
-## Assumptions & Phase 5+
-Assumption: Pydantic v2 models double as the JSON-Schema source of truth. Phase 3 adds new contract shapes (agent_models, SSE progress, retrieval semantic/variance, WS4 fields) — see `platform/contracts`. Phase 4 (P34): FX/currency + expanded tool-surface shapes (see `platform/contracts`). Phase 5+: publish contracts as a versioned internal package.
-
-## Before changing this component
-Any change here is a breaking change candidate for every consumer: run contract tests project-wide, update [docs/contracts](../docs/contracts/CLAUDE.md), and check each child CLAUDE listed above.
-
-## Execution & verification
-`pip install -e` the package, run its unit tests and type check, then run the full contract test suite. Complete when all consumers build and contract tests pass against these definitions.
+**Phase 5+ (recorded, not scheduled):** versioned per-contract packaging, retry/budget middleware,
+OpenTelemetry, per-domain audit stores when the MCP servers split.

@@ -34,10 +34,13 @@ from agents.orchestrator.orchestrator import _detect_ambiguous, _detect_conflict
 from agents.load import load_agent_module  # noqa: E402
 
 MANIFEST = ROOT / "data" / "seeds" / "_out" / "manifest.json"
-pytestmark = pytest.mark.skipif(
-    not (madrisk_db.db_ready() and marina_db.db_ready() and MANIFEST.exists()),
-    reason="DBs not seeded; run `make seeds`.",
-)
+pytestmark = [
+    pytest.mark.anyio,
+    pytest.mark.skipif(
+        not (madrisk_db.db_ready() and marina_db.db_ready() and MANIFEST.exists()),
+        reason="DBs not seeded; run `make seeds`.",
+    ),
+]
 
 madrisk = TestClient(madrisk_main.app)
 marina = TestClient(marina_main.app)
@@ -64,8 +67,8 @@ def test_f1_fault_hook_off_by_default():
 
 
 # ---- F2: ambiguous alias --------------------------------------------------
-def test_f2_ambiguous_alias_not_autopicked():
-    amb = _detect_ambiguous("How exposed are we to Meridian?", RegistryResolver(), retrieval=None)
+async def test_f2_ambiguous_alias_not_autopicked():
+    amb = await _detect_ambiguous("How exposed are we to Meridian?", RegistryResolver(), retrieval=None)
     assert amb is not None and len(amb[1]) >= 2
 
 
@@ -110,7 +113,7 @@ def test_f5_conflict_detected_and_flagged():
 
 
 # ---- tool-first guard (agents rule 1) -------------------------------------
-def test_guard_blocks_synthesis_without_tool_result():
+async def test_guard_blocks_synthesis_without_tool_result():
     """An LLM that tries to answer without calling any data tool yields FAILED, no claims."""
     from types import SimpleNamespace
 
@@ -118,20 +121,20 @@ def test_guard_blocks_synthesis_without_tool_result():
         def __init__(self):
             self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
-        def _create(self, **kwargs):
+        async def _create(self, **kwargs):
             # Never emits a tool call — just tries to answer directly.
             msg = SimpleNamespace(content="Goldman utilization is 87%.", tool_calls=None)
             return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
 
     class DeadGateway:
-        def list_tools(self, agent=None):
+        async def list_tools(self, agent=None):
             return []
 
-        def invoke(self, *a, **k):
+        async def invoke(self, *a, **k):
             return ToolInvocation(tool="x", ok=False, error_code="UPSTREAM_UNAVAILABLE")
 
     mod = load_agent_module("nse-stress")
-    result = mod.answer(question="What is Goldman utilization?", history=None, llm=NoToolLLM(),
+    result = await mod.answer(question="What is Goldman utilization?", history=None, llm=NoToolLLM(),
                         model="none", correlation_id="c", gateway=DeadGateway(),
                         resolver=RegistryResolver(), guard=ToolFirstGuard())
     # No tool result recorded -> no grounded claims (conversational OK, never a fabricated figure).

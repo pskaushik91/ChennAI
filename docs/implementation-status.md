@@ -338,7 +338,7 @@ change and left running.)
 
 Post-acceptance product-owner requests, delivered after Phase 4 was closed.
 
-**Why:** (1) rebrand the limit system "LMS/OMAI" → **"LimMon"**; (2) a finished answer auto-scrolled to
+**Why:** (1) rebrand the limit system (legacy label "LMS" plus a second legacy acronym) → **"LimMon"**; (2) a finished answer auto-scrolled to
 its *bottom*, so long replies had to be scrolled back up to read from the start; (3) no way to cancel an
 in-flight response.
 
@@ -370,16 +370,233 @@ clean. Seed regeneration **byte-identical** (data tokens intact: `source_system:
 verified the new answer lands at its top and that Stop cancels cleanly (pending dropped, input
 re-enabled, follow-up works) — temp spec removed after the run. **Live (gpt-5.4-nano via `.env`):** a
 LimMon limit-breach turn returns a grounded **BREACH** with `source_system:lms` provenance. Logs clean
-(no tracebacks; no secret-shaped tokens). Final grep gate: no user-facing or symbol-name `LMS`/`OMAI`
-remains — only the intentionally-kept data tokens/handles.
+(no tracebacks; no secret-shaped tokens). Final grep gate: no user-facing or symbol-name legacy
+limit-system label remains — only the intentionally-kept data tokens/handles.
 
-**Flagged for the owner:** the governance term **"OMAI"** in decision **D5** (MadAuth JWT / Quill / OMAI
-/ MRM/NAC) and the governance docs — a production *governance-framework* name, not the limit system —
-was also renamed to "LimMon" per the literal instruction; those ~4 mentions can be reverted independently
-if that was unintended.
+**Flagged for the owner at the time — now RESOLVED (2026-07-25, decision P44):** the rename was applied
+by token, so a second legacy acronym naming a production *governance framework* (listed in **D5** beside
+MadAuth JWT, Quill, and MRM/NAC) was rewritten to "LimMon" too. That made four lines assert limit
+monitoring was an unimplemented governance concept, contradicting the running LimMon service. Resolved by
+**narrowing D5 to auth/governance only and removing the legacy acronym entirely** (per owner instruction
+it must not appear in the repo), while stating LimMon's implemented status explicitly in all four places.
+See **P44**.
 
 **Environment:** the local stack (`make dev-up`) was left **running** (UI http://localhost:5173, API
 :8400) so the UX changes can be exercised; `make dev-down` stops it.
 
 ### External blockers
 - None. Live endpoint + browser automation reachable; exercised on fictional POC data only.
+
+## Post-Phase-4 — multi-date reporting snapshots for trend questions (2026-07-25, decisions P41/P42)
+
+**Why:** the product owner asked for data "as of three different dates" so users can ask how figures
+moved over time. An audit showed the platform was only partly time-aware — madrisk exposures had 90
+daily dates and marina had 6 quarters, but **LimMon limits, stress results and madrisk intraday were
+each a single anchor-date snapshot**, so limit-utilization and stress trends were unanswerable. Where
+daily history did exist it was i.i.d. noise around a fixed level, so "the trend" would have been jitter
+narrated as signal.
+
+**What changed**
+- **Calendar:** `SNAPSHOT_DATES` (`2026-04-30`, `2026-05-31`, `2026-06-30` + anchor `2026-07-01`)
+  defined once in `platform/chennai_platform/shared/calendar.py`, imported by `data/canonical/build.py`,
+  published as `calendar.snapshot_dates` and manifest `snapshot_dates`. `Registry.validate()` now checks
+  snapshots are ascending, all present in the daily calendar, and end at the anchor.
+- **Seeds:** stress results and LimMon limits are generated at every snapshot date (312 → 1,248 and
+  182 → 728 rows); intraday extended to every snapshot date (144 → 576). Per-counterparty **behaviour
+  archetypes** (`STABLE`/`CLIMB`/`DETERIORATE`/`IMPROVE`/`VOLATILE`/`SPIKE_RECOVER`/`STEP`) replace the
+  shared drift model — the book now reads 12 rising, 10 falling, 14 flat. Per-day RNG sub-streams make
+  the generator robust to date-set changes. Cross-system reconciliation now asserted at **every**
+  snapshot date, not just the anchor.
+- **Scenarios S18/S19/S20:** NSE utilization trend (78.0 → 81.0 → 85.0 → 87.0, crossing into WARNING),
+  limit-breach emergence (NONE → WARNING → BREACH → BREACH), stressed-exposure trend (base moves, uplift
+  constant ~48%). Generation fails if their invariants break.
+- **LimMon service:** `limits` re-keyed to `PRIMARY KEY (limit_id, as_of_date)`; the loader reads each
+  row's own date instead of stamping the anchor. No query change — `db.effective_date()` already did P20.
+- **Marina (P42):** period-scoped envelopes report the resolved period's **end date** instead of always
+  the anchor; `resolve_period` now selects latest-on-or-before per P20 (it previously fell back to
+  *latest*, so a historical request silently got newer data).
+- **Agents:** every specialist's system prompt now names the available reporting dates
+  (`snapshot_dates_sentence()`), since the "no new tools" decision means the model must know which dates
+  it may ask for. The orchestrator's two hard-coded `"2026-07-01"` fallbacks now use the shared constant.
+- **Two runtime defects found by the new tests and fixed** — these blocked trend answers regardless of
+  the data: `ToolFirstGuard` keyed successes by tool name, so calling one tool once per date kept only
+  the last date; `build_standard_result` likewise built claims from the last call only. Both now handle
+  repeated calls (one claim round per call, `[as of <date>]` stamped into text when a tool spans dates).
+  `_severity_from_claims` took the max across all dates, so an April breach kept a red badge forever —
+  now scoped to the latest date present.
+
+**Checks run**
+- `pytest tests` → **256 passed** (baseline 237; +9 multi-date contract, +3 trend integration,
+  +6 trend runtime, +1 manifest snapshot_dates). 0 skipped.
+- UI `vitest` → **28 passed**.
+- Seed regeneration **byte-identical** across two runs (P32 preserved).
+- **Playwright → 12 passed, 16 failed** — every failure is the same sanitized banner ("The service hit
+  an internal error…"), and the API log shows 18 × `RuntimeError: Missing required LLM configuration
+  variable(s): OPENAI_API_KEY, OPENAI_MODEL`. The 12 that pass are the ones that never need a model
+  answer (initial page, overlays, theme, architecture pane). **Not a regression from this change** —
+  the failure occurs at config load, before any request handling.
+- **Live smoke (`make gate`) → could not run**, same cause. A sixth turn (**S18 trend**, asserting the
+  answer's provenance spans ≥ 2 reporting dates) has been added to `scripts/live_smoke.py` and is ready
+  to execute once credentials are available.
+
+### Live verification (executed 2026-07-25, model `gpt-5.4-nano`)
+
+The provider 500s described earlier were **transient** and cleared on retry; both allowed models
+(`gpt-5.4-nano`, `gpt-5.4-mini`) returned 200 on re-test. Full live acceptance then ran:
+
+- **`make gate` — 6/6 turns passed**, including the new **S18** turn asserting the answer's
+  provenance spans >= 2 reporting dates (it spanned all four). Model named in the report: `gpt-5.4-nano`.
+- **Playwright — 28/28 passed** (1.3m), including the a11y specs (zero serious/critical) and the
+  keyboard-only flow.
+- **Live trend answers verified by hand:** the S18 question returns a per-date table
+  (78.01 / 81.01 / 85.01 / 86.99%), `calculate`-derived deltas (+8.98 / +5.98 / +1.98 pp), direction,
+  and the OK->WARNING transition; the S19 question correctly concludes the breach was
+  "building" (OK -> WARNING -> BREACH) rather than new. Severity reflects the current date only.
+- **Logs clean:** no tracebacks, no unhandled errors, no secret-shaped tokens (a `sk-` grep hit was
+  the substring in "madri**sk-**credit").
+
+**Two narration-layer defects were found only by these live runs** (the deterministic doubles passed
+throughout) and are recorded as **P43**: `_narrate` never received the alias->entity resolution, so the
+agent claimed "Goldman Sachs" was absent from data it had just fetched; and `_extract_rows` missed both
+the list-of-responses shape and flat single-record responses, leaving the calculator's `rows` empty.
+Both fixed and covered by tests. Final counts: **259 pytest + 28 vitest + 28 Playwright**, all green.
+
+### External blockers
+- **None.** Earlier in this session the OpenAI API returned HTTP 500 for every authenticated request
+  — including `GET /v1/models` and `gpt-4o-mini` — while unauthenticated calls returned a correct 401.
+  It resolved on retry with no code change; recorded because it cost a full verification cycle.
+- **Environment note:** `.env` was initially absent from this checkout (it lives in the sibling
+  original project `/Users/pskaushik/projects/rAIsk/ChennAI/`). The owner added one containing
+  `OPENAI_API_KEY`; `OPENAI_MODEL=gpt-5.4-nano` was appended to match the original. The key was
+  displayed in the working session, so **rotating it is recommended**.
+- **Fixed during this work (was a live risk):** this checkout had **no `.gitignore`**, so the newly
+  added `.env` was untracked-but-committable — `git add -A` would have committed a real API key. A
+  `.gitignore` (based on the original project's) now covers `.env`, `.venv/`, `__pycache__/`,
+  `*.sqlite`, `data/seeds/_out/`, `node_modules/`, `.run/` and Playwright artifacts. Note the
+  previously committed `__pycache__/*.pyc` files remain tracked (gitignore does not untrack); they
+  can be removed with `git rm -r --cached` at the owner's discretion.
+
+## Post-Phase-4 — documentation accuracy pass (2026-07-25, decision P44)
+
+Documentation-only. **No code, tests, seeds, IDs, `source_system` tokens, tool names, or display
+strings changed.** Triggered by a full doc-vs-code audit of the repo.
+
+**Why:** (1) fourteen places in the `CLAUDE.md` tree and in live docstrings had drifted behind the
+code — stale prose, not stale behaviour; (2) P40's token-wise rename had swept a production
+*governance-framework* acronym in with the limit system, so **D5 and root §9 asserted that limit
+monitoring was an unimplemented governance concept** while LimMon runs on 8103 with three gateway
+tools and its own agent.
+
+**What changed**
+- **Semantic correction (P44):** D5 narrowed to **auth/governance only** (MadAuth JWT, Quill,
+  MRM/NAC); the legacy acronym **removed repo-wide** per owner instruction rather than restored; and
+  **LimMon's implemented status stated explicitly** in D5, root §9's D5 row, and both affected lines
+  of `docs/governance/CLAUDE.md` (which now also instructs `enterprise-concepts-map.md` not to list
+  limit monitoring as out of scope). P40 and this file keep their dates/counts; the "flagged for the
+  owner" item is closed as resolved.
+- **Stale `lms/` directory links** fixed in `agents/CLAUDE.md`, `agents/orchestrator/CLAUDE.md`, and
+  `services/CLAUDE.md` (children lists, port line, Phase-3 note). `data/canonical/CLAUDE.md`'s `lms`
+  deliberately left — it is the `source_system_id`, a kept data token.
+- **Tool counts/scopes brought current (post-P37):** the gateway spec's 13-row table → the full
+  **22-row** table with per-tool complete-data notes; the scoping matrix → a table matching
+  `AGENT_SCOPES` incl. the tool-level `marina.get_fx_rates` grants; all **six** agent specs' tool
+  lists updated, each pointing at `agent.py build_spec().gateway_tool_names` as authoritative. The
+  Phase-3 "15 tools" text is retained as historical fact behind an explicit historical note.
+- **Live docstrings corrected:** `gateway_app/registry.py` (no longer claims Phase-1 `credit_risk.*`
+  only), `api_app/main.py` + `__init__.py` (orchestrator route, not the Phase-1 direct route),
+  `orchestrator.py` (two "all 15 tools" claims → count-free), `_runtime/resolver.py` (the deliberate
+  P21 coexistence of both resolution paths, not a "Phase-2 stand-in").
+
+**Checks run (all green)**
+- `pytest tests` → **259 passed**, 0 skipped, against a live `make dev-up` stack — identical to the
+  P43 baseline, confirming the edits are non-functional.
+- All five edited Python modules import cleanly; `registry.TOOLS` = 22; `scoped_tools("nse-stress")` = 9.
+- Relative-link check across all 50 `CLAUDE.md` files + `docs/**/*.md` → **zero broken internal links**.
+- Legacy-acronym grep inside `ChennAI/` → **zero** word-boundary hits (`grep -rnw`; a plain substring
+  search still matches unrelated identifiers containing those four letters, e.g. the plural of
+  "domain", so the gate is a word-boundary grep).
+
+**Note of record:** the 68 unresolvable links to the six upstream architecture documents are a
+**checkout-layout artifact, not link rot** — those files live at `rAIsk/*.md`, one level above the
+*original* project, while this checkout is at `rAIsk/gitrepos/ChennAI/`. Root §2/§10 declare them
+external and read-only, so they are intentionally left as-is.
+
+### External blockers
+- None. API-key rotation is owner-handled and closed.
+
+## Post-Phase-4 — parallel specialist fan-out (P45)
+
+**Date:** 2026-07-26
+
+**Why.** The orchestrator dispatched specialists in a sequential `for` loop whose own comment read
+"Sequential — each is independent". Six spec locations claimed parallelism (root `CLAUDE.md` §5
+rule 6, `agents/orchestrator/CLAUDE.md` ×4, `agents/CLAUDE.md`, `docs/phase-2-handoff.md`), no ADR
+recorded the deviation, and no parallelism test existed despite one being claimed. Alongside it:
+no per-specialist timeout, no failure isolation, no concurrency cap.
+
+**What changed**
+- **Full asyncio conversion** of the I/O chain: gateway clients (`httpx.AsyncClient`; the stdio
+  path's `ThreadPoolExecutor` sync bridge **deleted**), retrieval client, `knowledge_tools.dispatch`,
+  the shared runtime loop, all six specialist `answer()`s, every LLM-calling orchestrator helper,
+  and the API's `_handle_chat`/endpoints.
+- **`get_async_llm_client()`** added beside the sync factory (which stays for Atlatica ingestion).
+- **Fan-out** via `asyncio.gather(return_exceptions=True)` — input order preserved, which three
+  downstream consumers depend on — bounded by `MAX_CONCURRENT_SPECIALISTS` (4) and
+  `asyncio.wait_for(SPECIALIST_TIMEOUT_SECONDS)` (90 s), both env-overridable. The `Semaphore` is
+  per-request, never module-level (event-loop affinity).
+- **Isolation:** a timed-out/raising specialist becomes `FAILED` with zero claims and one
+  limitation; `_merge` returns `PARTIAL` when some domains answered and others didn't. Only the
+  exception *type* is user-visible. `CancelledError` is re-raised.
+- **`_result_to_chat`** now accepts `PARTIAL` (it branched on `OK`, so `PARTIAL` would have
+  silently discarded the grounded answer) and reports `data_quality=PARTIAL`.
+- **SSE:** `asyncio.Queue` + `create_task`, and it now **cancels the orchestrator on client
+  disconnect** — the old daemon thread could not be cancelled, so Stop left the fan-out running.
+- **Progress events:** `agent_running` → `agent_started`/`agent_finished` + a `status` field;
+  ordering guarantee weakened to lifecycle invariants. UI folds events into a **set** of in-flight
+  specialists (new `src/progress.ts`, extracted so it is unit-testable).
+- **`load_agent_module` cached** + `preload_all()` — a prerequisite, since it previously re-ran
+  `exec_module` on every call.
+- **Tests use `anyio`** (already installed, plugin registered) — no new dependency, `make test`
+  unchanged. First `tests/conftest.py` added.
+
+**Checks run (all green)**
+- `pytest tests` → **267 passed** (259 pre-existing + 8 new in
+  `tests/integration/test_orchestrator_parallel.py`).
+- Same suite green under **`-W error::RuntimeWarning`** (the un-awaited-coroutine gate, the highest
+  -value guard for this change) and under **`PYTHONASYNCIODEBUG=1`**.
+- `npx vitest run` → **41 passed** (+14 for `src/progress.ts`); `npx tsc -b --noEmit` clean.
+- **Staged for provability:** the I/O chain was converted to async *while keeping the loop
+  sequential*, so all 259 pre-existing tests — including the exact progress-event ordering
+  assertion — passed unchanged before any semantics moved.
+- **Falsification:** the concurrency test was verified to actually detect serialization —
+  `MAX_CONCURRENT_SPECIALISTS=1` fails it with "expected 3 concurrent specialists, saw 1".
+
+**Live verification (2026-07-26, model `gpt-5.4-nano`, `GATEWAY_TRANSPORT=stdio`)**
+- `scripts/live_smoke.py` → **6/6 turns passed** (S1, S15, S16, S17, S18, F2).
+- **Parallelism proven on the wire:** a cross-domain SSE turn emitted `agent_started(nse-stress)` →
+  `agent_started(limmon)` → `agent_finished(limmon)` → `agent_finished(nse-stress)` — both in flight
+  before either finished, completion order inverted vs. start order, merged order still routed order.
+- **PARTIAL proven against a real dead dependency:** with the `lms` simulator killed, the cross-domain
+  turn returned HTTP 200 / `data_quality=PARTIAL`, kept the grounded NSE figures, and named
+  `limits.get_status` / LimMon / `UPSTREAM_UNAVAILABLE` in `limitations`. No LimMon figure invented.
+- **28 Playwright** specs green; **267 pytest** re-run green after the timeout fix.
+- Logs across all nine services: no unhandled exceptions, no secret-shaped tokens.
+
+**One real bug found by the live gate (fixed)**
+- A live S18 turn hung ~15.5 min. Root cause was **not** the async conversion: the OpenAI SDK
+  defaults to a **600 s per-request timeout**, so a stalled provider call outlasted every budget.
+  Fixed by setting `LLM_TIMEOUT_SECONDS` (default **60**) on both client factories.
+- Correction to an earlier diagnosis recorded here: the timeout surfacing at 934 s against a 600 s
+  deadline was read as a blocked event loop. It is not — `asyncio.wait_for` raises only after the
+  inner coroutine finishes cancelling. Re-measured on plain asyncio, uvloop, and under uvicorn:
+  **16–22 s**, max event-loop gap 0.24 s. The hang was provider-side and is now bounded.
+
+**Assumptions of record**
+- Deferred with reasons in P45: HTTP client pooling (event-loop affinity vs. the process-global
+  `_STATE`), persistent stdio MCP sessions (cancel-scope conflict with `wait_for`), intra-specialist
+  tool-call parallelism (P41 index-ordering in `results.py`), async memory store.
+- `SPECIALIST_TIMEOUT_SECONDS` stays at **90**: the heaviest legitimate turn (S18, ~12 model
+  round-trips) measured 16–22 s, so 90 s is ~4× headroom and now sits above the 60 s per-call bound.
+
+### External blockers
+- None.

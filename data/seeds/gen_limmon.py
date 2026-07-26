@@ -69,19 +69,30 @@ def _severity(utilized: float, limit: float) -> str:
     return "CRITICAL"
 
 
-def generate_limmon(
-    reg: Registry, anchor_facts: dict[str, AnchorFact], anchor: str
-) -> tuple[dict, dict[str, Any], dict[str, Any], dict[str, Any]]:
+def _limits_for_date(
+    reg: Registry, facts: dict[str, AnchorFact], as_of: str, breach_factor: float,
+    soft_breach_factor: float,
+) -> list[dict]:
+    """Build the full limit hierarchy for ONE as-of date.
+
+    Granted limits are constant across dates (madrisk holds them constant too), so utilization
+    moves only because exposure moved. ``breach_factor`` / ``soft_breach_factor`` drive the S2
+    product sub-limits so those breaches *emerge* over the window rather than appearing from
+    nowhere at the anchor.
+    """
     limits: list[dict] = []
 
     for idx, cp in enumerate(reg.counterparties):
         cid = cp["counterparty_id"]
-        fact = anchor_facts[cid]
+        fact = facts[cid]
         auth = _AUTHORITIES[idx % len(_AUTHORITIES)]
         legal_entities = cp.get("legal_entities", [])[:2] or [
             {"legal_entity_id": f"{cid}-LE1", "display_name": cp["display_name"]}
         ]
 
+        # The granted limit is the madrisk limit (constant across dates, as madrisk holds it);
+        # utilization is the madrisk NSE at THIS date, so the pair reconciles per snapshot and
+        # the utilization trend is driven by exposure moving, not by the denominator shifting.
         entity_limit = fact.limit_usd
         entity_utilized = fact.nse_usd
         if cid == _CONFLICT_CP:
@@ -97,6 +108,7 @@ def generate_limmon(
             "utilization_pct": round(entity_utilized / entity_limit * 100.0, 4),
             "limit_type": "HARD", "breach_status": _severity(entity_utilized, entity_limit),
             "expiry_date": _EXPIRY, "approving_authority": auth, "status": "ACTIVE",
+            "as_of_date": as_of,
         })
 
         # Sub-entity limits split the entity limit (0.6 / 0.4), utilization varied but ≤ limit.
@@ -114,6 +126,7 @@ def generate_limmon(
                 "utilization_pct": round(sub_util / sub_limit * 100.0, 4) if sub_limit else 0.0,
                 "limit_type": "HARD", "breach_status": _severity(sub_util, sub_limit),
                 "expiry_date": _EXPIRY, "approving_authority": auth, "status": "ACTIVE",
+                "as_of_date": as_of,
             })
 
             # Product limits under the FIRST sub-entity only (keeps volume ~100+, not thousands).
@@ -122,12 +135,13 @@ def generate_limmon(
                     prod_limit = round_millions(sub_limit * (0.5 if k == 0 else 0.35))
                     utilized = round_millions(prod_limit * (0.55 + 0.1 * k))
                     limit_type = "HARD"
-                    # S2 deliberate breaches.
+                    # S2/S19 deliberate breaches — the factor is date-driven so the breach
+                    # builds across the snapshots (clean at 04-30, over the line by 06-30).
                     if cid == _HARD_BREACH_CP and pid == "PRD-FXD":
-                        utilized = round_millions(prod_limit * 1.03)  # HARD breach
+                        utilized = round_millions(prod_limit * breach_factor)
                     elif cid == _SOFT_BREACH_CP and pid == "PRD-BND":
                         limit_type = "SOFT"
-                        utilized = round_millions(prod_limit * 1.02)  # SOFT breach
+                        utilized = round_millions(prod_limit * soft_breach_factor)
                     limits.append({
                         "limit_id": f"LMS-{cid}-{le['legal_entity_id']}-{pid}", "level": "PRODUCT",
                         "parent_id": sub_id, "counterparty_id": cid, "display_name": fact.display_name,
@@ -137,6 +151,7 @@ def generate_limmon(
                         "utilization_pct": round(utilized / prod_limit * 100.0, 4) if prod_limit else 0.0,
                         "limit_type": limit_type, "breach_status": _severity(utilized, prod_limit),
                         "expiry_date": _EXPIRY, "approving_authority": auth, "status": "ACTIVE",
+                        "as_of_date": as_of,
                     })
 
     # ---- Phase 3 (WS4): temporary / pending limits -------------------------
@@ -154,7 +169,7 @@ def generate_limmon(
         "limit_usd": temp_limit_usd,
         "utilization_pct": round(hard_prod["utilized_usd"] / temp_limit_usd * 100.0, 4),
         "breach_status": _severity(hard_prod["utilized_usd"], temp_limit_usd),
-        "expiry_date": "2026-09-30", "status": "TEMPORARY",
+        "expiry_date": "2026-09-30", "status": "TEMPORARY", "as_of_date": as_of,
     })
 
     # PENDING_APPROVAL entity-limit increase for a healthy counterparty.
@@ -170,11 +185,44 @@ def generate_limmon(
         "utilization_pct": round(pending_base["utilized_usd"] / pending_limit_usd * 100.0, 4),
         "breach_status": _severity(pending_base["utilized_usd"], pending_limit_usd),
         "approving_authority": "Board Risk Committee", "status": "PENDING_APPROVAL",
+        "as_of_date": as_of,
     })
 
     # ---- Phase 4 (WS1): currency + native twins + FX provenance ------------
     # Runs before the audit chains + manifest so they read the final stored figures.
-    _fx_pass(limits, anchor_facts)
+    _fx_pass(limits, facts)
+    return limits
+
+
+# S2/S19 (P41): the hard breach builds across the snapshots — comfortably inside the limit at
+# the first month-end, into the warning band, then over the line. The soft breach appears only
+# in the final month. Both are still breaches at the anchor, so S2 is unchanged.
+_HARD_BREACH_FACTORS = {0: 0.82, 1: 0.94, 2: 1.01, 3: 1.03}
+_SOFT_BREACH_FACTORS = {0: 0.80, 1: 0.88, 2: 0.97, 3: 1.02}
+
+
+def generate_limmon(
+    reg: Registry, facts_by_date: dict[str, dict[str, AnchorFact]], snapshots: list[str]
+) -> tuple[dict, dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]:
+    anchor = snapshots[-1]
+    anchor_facts = facts_by_date[anchor]
+    limits: list[dict] = []
+    for i, d in enumerate(snapshots):
+        limits.extend(_limits_for_date(
+            reg, facts_by_date[d], d,
+            breach_factor=_HARD_BREACH_FACTORS.get(i, 1.03),
+            soft_breach_factor=_SOFT_BREACH_FACTORS.get(i, 1.02),
+        ))
+
+    # Rows the manifest + audit chains describe are the CURRENT (anchor-date) ones.
+    at_anchor = [r for r in limits if r["as_of_date"] == anchor]
+    hard_prod = next(r for r in at_anchor if r["counterparty_id"] == _HARD_BREACH_CP
+                     and r["level"] == "PRODUCT" and r["product_id"] == "PRD-FXD"
+                     and r["status"] == "ACTIVE")
+    temp_id = f"{hard_prod['limit_id']}-TEMP"
+    pending_base = next(r for r in at_anchor if r["counterparty_id"] == _PENDING_CP
+                        and r["level"] == "ENTITY" and r["status"] == "ACTIVE")
+    pending_id = f"{pending_base['limit_id']}-PEND"
 
     # ---- Phase 3 (WS4): limit-change audit history -------------------------
     # Chains link (prior -> new) and terminate at the currently stored amount.
@@ -195,20 +243,21 @@ def generate_limmon(
                 "reason": reason,
             })
 
-    gs_entity = next(r for r in limits if r["counterparty_id"] == "GS_001_NYC" and r["level"] == "ENTITY")
+    gs_entity = next(r for r in at_anchor if r["counterparty_id"] == "GS_001_NYC"
+                     and r["level"] == "ENTITY")
     _audit_chain(gs_entity, [
         ("2026-02-14", "Credit Committee", round_millions(gs_entity["limit_usd"] * 0.75),
          "Annual review: limit increased in line with trading growth."),
         ("2026-05-20", "Group Risk", round_millions(gs_entity["limit_usd"] * 0.90),
          "Interim uplift approved after collateral agreement upgrade."),
     ])
-    db_entity = next(r for r in limits if r["counterparty_id"] == _HARD_BREACH_CP and r["level"] == "ENTITY")
+    db_entity = next(r for r in at_anchor if r["counterparty_id"] == _HARD_BREACH_CP
+                     and r["level"] == "ENTITY")
     _audit_chain(db_entity, [
         ("2026-04-02", "Regional Credit Authority", round_millions(db_entity["limit_usd"] * 0.85),
          "Annual review: limit re-baselined."),
     ])
-    _audit_chain(limits[-2] if limits[-2]["limit_id"] == temp_id else next(
-        r for r in limits if r["limit_id"] == temp_id), [
+    _audit_chain(next(r for r in at_anchor if r["limit_id"] == temp_id), [
         ("2026-06-25", "Credit Committee", hard_prod["limit_usd"],
          "Temporary uplift granted pending remediation of the FX Derivatives breach."),
     ])
@@ -216,16 +265,18 @@ def generate_limmon(
     artifact = {
         "source_system": "lms",
         "anchor_as_of_date": anchor,
+        "snapshot_dates": snapshots,
         "limits": limits,
         "limit_changes": limit_changes,
     }
 
-    # S2 manifest entry from the generated hard-breach + soft-breach product limits.
-    hard = next(r for r in limits if r["counterparty_id"] == _HARD_BREACH_CP
-                and r["level"] == "PRODUCT" and r["product_id"] == "PRD-FXD")
-    soft = next(r for r in limits if r["counterparty_id"] == _SOFT_BREACH_CP
+    # S2 manifest entry from the generated hard-breach + soft-breach product limits (anchor).
+    hard = next(r for r in at_anchor if r["counterparty_id"] == _HARD_BREACH_CP
+                and r["level"] == "PRODUCT" and r["product_id"] == "PRD-FXD"
+                and r["status"] == "ACTIVE")
+    soft = next(r for r in at_anchor if r["counterparty_id"] == _SOFT_BREACH_CP
                 and r["level"] == "PRODUCT" and r["product_id"] == "PRD-BND")
-    hard_entity = next(r for r in limits if r["counterparty_id"] == _HARD_BREACH_CP
+    hard_entity = next(r for r in at_anchor if r["counterparty_id"] == _HARD_BREACH_CP
                        and r["level"] == "ENTITY")
     s2_entry = {
         "scenario_id": "S2",
@@ -255,7 +306,7 @@ def generate_limmon(
     }
 
     # F5 conflict marker.
-    conflict_entity = next(r for r in limits if r["counterparty_id"] == _CONFLICT_CP
+    conflict_entity = next(r for r in at_anchor if r["counterparty_id"] == _CONFLICT_CP
                            and r["level"] == "ENTITY")
     f5_entry = {
         "scenario_id": "F5",
@@ -271,8 +322,8 @@ def generate_limmon(
     }
 
     # S12 manifest (Phase 3 WS4): temporary/pending states + audit-chain integrity.
-    temp_row = next(r for r in limits if r["limit_id"] == temp_id)
-    pending_row = next(r for r in limits if r["limit_id"] == pending_id)
+    temp_row = next(r for r in at_anchor if r["limit_id"] == temp_id)
+    pending_row = next(r for r in at_anchor if r["limit_id"] == pending_id)
     gs_chain = [c for c in limit_changes if c["limit_id"] == gs_entity["limit_id"]]
     s12_entry = {
         "scenario_id": "S12",
@@ -301,4 +352,39 @@ def generate_limmon(
             "audit chain terminates at the currently stored limit_usd",
         ],
     }
-    return artifact, s2_entry, f5_entry, s12_entry
+
+    # ---- S19 (P41): breach emergence across the snapshot dates ---------------
+    # The same product sub-limit, tracked month by month: clean → warning → breach.
+    s19_points = [
+        {
+            "as_of_date": r["as_of_date"],
+            "limit_usd": r["limit_usd"],
+            "utilized_usd": r["utilized_usd"],
+            "utilization_pct": r["utilization_pct"],
+            "breach_status": r["breach_status"],
+        }
+        for d in snapshots
+        for r in [next(x for x in limits if x["limit_id"] == hard["limit_id"]
+                       and x["as_of_date"] == d and x["status"] == "ACTIVE")]
+    ]
+    s19_entry = {
+        "scenario_id": "S19",
+        "description": "Limit-breach emergence: a product sub-limit moves from clean to breached across the snapshots.",
+        "counterparty_id": _HARD_BREACH_CP,
+        "as_of_date": anchor,
+        "prior_as_of_date": snapshots[-2],
+        "expected": {
+            "limit_id": hard["limit_id"],
+            "product_id": "PRD-FXD",
+            "limit_type": "HARD",
+            "snapshot_dates": snapshots,
+            "points": s19_points,
+        },
+        "invariants": [
+            "a limit record exists at every snapshot date for this limit_id",
+            "utilization_pct rises monotonically across the snapshot dates",
+            "the first snapshot is not breached and the anchor is BREACH",
+            "breach_status is code-computed from utilized_usd vs limit_usd, never narrated",
+        ],
+    }
+    return artifact, s2_entry, f5_entry, s12_entry, s19_entry

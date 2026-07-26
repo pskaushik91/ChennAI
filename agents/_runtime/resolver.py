@@ -1,9 +1,14 @@
-"""Entity resolution over the canonical registry (Phase-1 Atlatica stand-in).
+"""Entity resolution over the canonical registry (the fast, deterministic resolution path).
 
-Decision (Phase 1): entity resolution reads the canonical registry.json (static reference
-CONTEXT, not live data and not any service datastore) as a stand-in for the Atlatica
-retrieval API, which arrives in Phase 2. Resolution never fabricates: ambiguous names
-return candidates and are never auto-picked.
+Reads `data/canonical/registry.json` — static reference CONTEXT, not live data and not any
+service datastore, so layering rule 2 holds. Originally the Phase-1 stand-in for the Atlatica
+retrieval API; since Phase 2 both paths coexist deliberately (decision **P21**): the
+orchestrator confirms ambiguous aliases through the Atlatica retrieval service and falls back
+to this resolver when retrieval is unreachable, while the synthetic `resolve_counterparty`
+runtime tool uses this resolver directly (fast, deterministic, same canonical data — so the two
+always agree).
+
+Resolution never fabricates: ambiguous names return candidates and are never auto-picked.
 """
 
 from __future__ import annotations
