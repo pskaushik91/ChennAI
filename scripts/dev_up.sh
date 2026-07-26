@@ -31,6 +31,27 @@ start_py() { # name port app-dir uvicorn-target
       > "$RUN_DIR/$name.log" 2>&1 & echo $! > "$RUN_DIR/$name.pid" )
 }
 
+# The seed databases are GENERATED, not committed (deterministic — see data/seeds/generate.py).
+# Without them the simulators start but serve nothing, and the failure surfaces much later as an
+# empty/500 answer in the chat. Fail here instead, with the command that fixes it.
+missing=()
+for f in \
+  data/seeds/_out/manifest.json \
+  services/madrisk-credit/madrisk_credit.sqlite \
+  services/stress-analyzer/stress_analyzer.sqlite \
+  services/limmon/lms.sqlite \
+  services/marina/marina.sqlite \
+  services/atlas-lineage/atlas_lineage.sqlite \
+  services/work-management/work_management.sqlite
+do
+  [ -f "$ROOT/$f" ] || missing+=("$f")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+  echo "  ✗ seed data missing (${#missing[@]} file(s), e.g. ${missing[0]})" >&2
+  echo "    Run 'make seeds' first — the databases are generated, not committed." >&2
+  exit 1
+fi
+
 echo "ChennAI dev-up:"
 start_py madrisk-credit   8101 services/madrisk-credit  madrisk_app.main:app
 start_py stress-analyzer  8102 services/stress-analyzer  stress_app.main:app

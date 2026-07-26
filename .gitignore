@@ -1,0 +1,38 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# SQLite databases (built by seed loaders at setup time)
+*.sqlite
+*.sqlite3
+*.db
+
+# Generated seed artifacts / manifest (regenerable)
+data/seeds/_out/
+
+# Node / UI
+node_modules/
+interfaces/analyst-ui/dist/
+
+# OS
+.DS_Store
+
+# Chat-memory libSQL KG (regenerable per conversation)
+memory/_data/
+
+# Local process logs/pids from `make dev-up`
+.run/
+
+# Playwright artifacts
+interfaces/analyst-ui/test-results/
+interfaces/analyst-ui/playwright-report/
