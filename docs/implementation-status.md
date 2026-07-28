@@ -600,3 +600,55 @@ no per-specialist timeout, no failure isolation, no concurrency cap.
 
 ### External blockers
 - None.
+
+---
+
+## Post-Phase-4 — persistent stdio MCP sessions + lossless tool schemas (P47) — 2026-07-28
+
+Follow-on to an assessment of migrating the agent layer to the OpenAI Agents SDK, which concluded
+**do not migrate** (recorded under "Considered and rejected" in the root `CLAUDE.md` §9 and in P47).
+Two defects it surfaced were fixed directly instead.
+
+**What changed**
+- `agents/_runtime/gateway.py` — `StdioGatewayToolClient` now holds **one persistent MCP session per
+  agent identity** instead of spawning a server subprocess inside every `list_tools` and `invoke`.
+  A session-owner task holds the anyio context managers so `asyncio.wait_for` cancellation lands on
+  the borrower, not the scope owner — which is what made this safe where P45 deferred it. Loop-scoped
+  and self-healing; discovery cached per session.
+- `mcp/shared-gateway/gateway_app/stdio_server.py` — the correlation ID now arrives **per call** in
+  the MCP request's `_meta.correlationId` rather than being read from the process environment.
+  Mandatory once a process serves many turns, or every later audit record and envelope would carry
+  the first turn's ID. `GATEWAY_CORRELATION_ID` stays as the single-turn fallback.
+- `interfaces/api/api_app/main.py` — `create_app()` gains a `lifespan`: warms `_ensure_ready()` and
+  `preload_all()` (imported since Phase 4 but never called), and awaits `gateway.aclose()` on
+  shutdown. `GatewayToolClient` gains a no-op `aclose()` so both transports close identically.
+- `agents/_runtime/loop.py` — `_simplify_schema` copies and normalises rather than rebuilding from a
+  two-key allowlist, so validation constraints survive to the model. Verified purely additive across
+  all 22 tools; the only recovered fields today are the `limit`/`offset` bounds on
+  `credit_risk.list_counterparties` and `stress.list_scenarios`.
+
+`ToolInvocation`, both client signatures and the full error mapping are unchanged, so
+`agents/_runtime/loop.py`'s call sites were untouched.
+
+**Gate (2026-07-28, model `gpt-5.4-nano`, `GATEWAY_TRANSPORT=stdio`)**
+- **285 pytest** green with the stack up (283 baseline + 2 new regression tests), also green under
+  `-W error::RuntimeWarning` with `PYTHONASYNCIODEBUG=1`.
+- **41 vitest**, `tsc -b --noEmit` clean, **28 Playwright** specs green, `gen --check` clean.
+- `scripts/live_smoke.py` → **6/6 turns** (S1, S15, S16, S17, S18, F2).
+- Logs across all services: no unhandled exceptions, no secret-shaped tokens.
+
+**Measured on the running stack**
+- 7 tool calls for one agent → **1** server process (was 7); a second agent adds exactly one more.
+- Full Playwright suite: **23 tool calls served by 4 sessions across 16 distinct correlation IDs** —
+  the ID count is the proof the per-call `_meta` works; the old env scheme would have shown 4.
+- 6 sequential tool calls: **3158 ms → 55 ms**, i.e. ~0.52 s of process-spawn overhead per call.
+- Zero orphaned `gateway_app.stdio_server` processes after the suite and after `aclose()`.
+
+**Assumptions of record**
+- Still deferred from P45: HTTP client pooling, intra-specialist tool-call parallelism (P41
+  index-ordering in `results.py`), async memory store. Persistent stdio MCP sessions are now **done**.
+- `test_stdio_correlation_id_is_per_call_not_per_session` was self-falsified: with the per-call
+  `_meta` removed it fails as intended.
+
+### External blockers
+- None.

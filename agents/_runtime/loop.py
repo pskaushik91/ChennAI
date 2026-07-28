@@ -220,25 +220,51 @@ async def _openai_tools(gateway: GatewayToolClient, spec: AgentSpec) -> list[dic
     return tools
 
 
+# Pydantic stamps these on every field; they are bookkeeping the model doesn't need.
+_SCHEMA_NOISE = ("title", "default")
+
+
+def _clean_property(val: Any) -> dict:
+    """Normalise ONE property for the OpenAI tools schema, keeping its constraints.
+
+    Rebuilding each property from an allowlist of ``type`` + ``description`` silently discarded
+    every validation constraint on the way to the model — most visibly the 1..200 bound on
+    ``limit``, so the model could ask for 5000 and burn a turn on a VALIDATION_ERROR it had no
+    way to foresee. Copy the property instead, and normalise only what an OpenAI function schema
+    cannot express: a nullable ``anyOf`` union.
+    """
+    if not isinstance(val, dict):
+        return {"type": "string"}
+    entry = {k: v for k, v in val.items() if k not in _SCHEMA_NOISE and k != "anyOf"}
+    if "anyOf" in val:
+        branches = [b for b in val["anyOf"] if isinstance(b, dict) and b.get("type") != "null"]
+        chosen = branches[0] if branches else {"type": "string"}
+        # Constraints live INSIDE the chosen branch, not beside it: an Optional[int] with bounds
+        # renders as {"anyOf": [{"type": "integer", "minimum": 1, ...}, {"type": "null"}]}.
+        for key, value in chosen.items():
+            if key not in _SCHEMA_NOISE:
+                entry.setdefault(key, value)
+    entry.setdefault("type", "string")
+    # Recurse so nested shapes stay faithful too. No registered tool needs this today, but the
+    # flattening bug above was invisible for exactly as long as nothing exercised it.
+    if isinstance(entry.get("properties"), dict):
+        entry["properties"] = {k: _clean_property(v) for k, v in entry["properties"].items()}
+    if isinstance(entry.get("items"), dict):
+        entry["items"] = _clean_property(entry["items"])
+    return entry
+
+
 def _simplify_schema(schema: dict) -> dict:
     """Reduce a Pydantic JSON schema to the object schema OpenAI tools expect."""
     props = schema.get("properties", {})
-    required = schema.get("required", [])
-    clean_props: dict[str, Any] = {}
-    for key, val in props.items():
-        entry: dict[str, Any] = {}
-        # Collapse anyOf/nullable to a plain type where possible.
-        if "type" in val:
-            entry["type"] = val["type"]
-        elif "anyOf" in val:
-            non_null = [a.get("type") for a in val["anyOf"] if a.get("type") != "null"]
-            entry["type"] = non_null[0] if non_null else "string"
-        else:
-            entry["type"] = "string"
-        if val.get("description"):
-            entry["description"] = val["description"]
-        clean_props[key] = entry
-    return {"type": "object", "properties": clean_props, "required": required}
+    out: dict[str, Any] = {
+        "type": "object",
+        "properties": {key: _clean_property(val) for key, val in props.items()},
+        "required": schema.get("required", []),
+    }
+    if "$defs" in schema:  # carried through so any future $ref stays resolvable
+        out["$defs"] = schema["$defs"]
+    return out
 
 
 def _assistant_msg_to_dict(msg: Any) -> dict:

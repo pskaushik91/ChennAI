@@ -980,6 +980,8 @@ other specialist's completed work), and **no concurrency cap**.
   session must live inside one task and cancel scope, which conflicts directly with per-specialist
   `asyncio.wait_for` cancellation. Peak concurrent subprocesses is bounded by the semaphore (4),
   since each specialist's own tool calls stay serial.
+  *(Superseded by **P47**: a session-owner task holds the scope so cancellation lands on the
+  borrower, not the owner. The hazard was real; the conflict was avoidable.)*
 - **Intra-specialist tool-call parallelism.** `results.py` builds P41 trend claims by *index*
   across `guard.get_all(tool)` lists, so `record_success` ordering is load-bearing. The
   `for tc in tool_calls` loop stays serial.
@@ -1065,3 +1067,83 @@ clean. Live re-run of the original question now leads with *"Overall limit statu
 Derivatives sub-limit [PRODUCT] (103.1% of limit)"*, matching the badge and the manifest; the
 soft-breach counterparty (`JPM_004_NYC`) is reported as SOFT and still surfaced; a clean counterparty
 (`BARC_003_LON`) reports NONE with no warning and `severity=OK`.
+
+---
+
+## P47 — Persistent per-agent stdio MCP sessions, with the correlation ID moved into MCP `_meta`; lossless tool schemas
+
+**Context:** An assessment of migrating the agent layer onto the OpenAI Agents SDK concluded **do not
+migrate** — handoffs are incompatible with per-claim provenance (rule 4), code-side merging (P14/P23)
+and the per-specialist isolation semantics of P45; parallelism and sessions are already solved here;
+and the SDK's own top-level `agents` package collides with this repo's. That assessment is recorded
+under "Considered and rejected" in the root `CLAUDE.md` Phase 5+ backlog. It did, however, surface two
+defects that stand on their own merits, which this decision implements.
+
+**Defect 1 — a process spawn per tool call.** `StdioGatewayToolClient._with_session` was invoked from
+inside *both* `list_tools` and `invoke`, so every call paid a `python -m gateway_app.stdio_server`
+spawn, a full interpreter start with `chennai_platform` + registry imports, and an MCP `initialize`
+handshake. `scripts/dev_up.sh` sets `GATEWAY_TRANSPORT=stdio`, so this was the running stack's path: a
+single specialist turn cost six spawns. P45 deferred the fix on the grounds that "a long-lived session
+must live inside one task and cancel scope, which conflicts with per-specialist `asyncio.wait_for`
+cancellation" — correct about the hazard, but the conflict is avoidable (see below).
+
+**Defect 2 — tool schemas flattened on the way to the model.** `_simplify_schema` rebuilt each
+property from an allowlist of `type` + `description`, discarding every validation constraint. The
+model therefore never saw that `credit_risk.list_counterparties.limit` is bounded 1–200, so it could
+ask for 5000 and burn a turn on a `VALIDATION_ERROR` it had no way to foresee.
+
+**Decision:**
+
+- **One persistent MCP session per agent identity**, keyed on `GATEWAY_AGENT` — which is fixed per
+  server process by design, making it the natural pool key. Discovery is cached per session; the
+  registry is static and already treated as a build-time constant by `scripts/gen_artifacts.py`.
+- **The cancel-scope conflict is resolved with a session-owner task, not shared context managers.**
+  anyio requires the task that enters a cancel scope to exit it, and request handlers and a shutdown
+  hook are always different tasks. So one owner task enters `stdio_client`/`ClientSession`, publishes
+  the live session on a future, and parks on a stop event; callers only ever *borrow* the session, and
+  `asyncio.wait_for` cancellation lands on the borrower, never on the scope owner. Waiters shield the
+  shared future so one caller's timeout cannot cancel it out from under another.
+- **The correlation ID moves from the spawn environment into the MCP request's `_meta`.** This is not
+  optional: `GATEWAY_CORRELATION_ID` was read from the *server process* env, so a reused process would
+  stamp every later audit record and response envelope with the **first** turn's ID, silently breaking
+  the end-to-end trace that `platform/CLAUDE.md` makes an acceptance requirement. `_meta.correlationId`
+  is the stdio analogue of HTTP's `X-Correlation-ID` header, so this **improves** transport parity
+  rather than forking it; the env var remains as the fallback for a single-turn process.
+- **Sessions are loop-scoped and self-healing.** The pool resets when the running event loop changes
+  (a module-level client under a per-test loop is the common case), and a transport failure drops the
+  entry so the next call respawns instead of the client staying broken for the process lifetime.
+- **The API owns the lifetime.** `create_app()` gains a `lifespan` that warms `_ensure_ready()` and
+  `preload_all()` (previously imported and never called) and awaits `gateway.aclose()` on shutdown.
+  `GatewayToolClient` gains a no-op `aclose()` so both transports shut down identically.
+- **`_simplify_schema` copies and normalises instead of rebuilding.** It preserves constraints, enums,
+  `items` and nested `properties`, drops only `title`/`default`, and merges a nullable `anyOf`
+  branch's sibling keys up — which is where `minimum`/`maximum` actually live. Verified purely
+  additive: across all 22 tools the only difference from the previous output is the recovered bounds
+  on `limit`/`offset` for `credit_risk.list_counterparties` and `stress.list_scenarios`, with zero
+  type or description changes.
+
+**Scope honesty.** Defect 2's practical payoff is small: no registered tool uses enums, arrays or
+nested objects today, so the recursion added is future-proofing against a bug class that was invisible
+precisely because nothing exercised it. The measurable win is entirely Defect 1's.
+
+**Not changed:** `ToolInvocation`, both client method signatures, and the whole error mapping
+(`UPSTREAM_UNAVAILABLE` on transport failure, the `"validation error"` text-sniff → `VALIDATION_ERROR`,
+non-`data` body → `MALFORMED_UPSTREAM`) — so `agents/_runtime/loop.py` is untouched. Intra-specialist
+tool calls stay serial (P45: `results.py` builds trend claims by index, so ordering is load-bearing).
+
+**Verification:** **285 pytest** green with the stack up (283 baseline + 2 new), also under
+`-W error::RuntimeWarning` with `PYTHONASYNCIODEBUG=1`; **41 vitest**; `tsc -b --noEmit` clean;
+**28 Playwright**; `gen --check` clean; live smoke **6/6** on `gpt-5.4-nano`.
+
+Measured on the running stack:
+- 7 tool calls for one agent → **1** server process (was 7); a second agent adds exactly one more.
+- The full Playwright suite: **23 tool calls served by 4 sessions across 16 distinct correlation IDs**
+  — under the old env-based scheme those 23 calls would have carried only 4 IDs.
+- 6 sequential tool calls: **3158 ms → 55 ms** (~0.52 s of spawn overhead removed per call).
+- Zero orphaned `gateway_app.stdio_server` processes after the suite and after `aclose()`.
+
+Two regression tests in `tests/contract/test_mcp_stdio.py` pin the behaviour:
+`test_stdio_session_is_reused_across_calls` and
+`test_stdio_correlation_id_is_per_call_not_per_session`. The latter was self-falsified — with the
+per-call `_meta` removed, the observed envelope IDs are unrelated server-generated UUIDs and the test
+fails as intended.

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 # Repo root on sys.path so `agents` and `data` are importable (installed: chennai_platform).
@@ -247,8 +248,33 @@ def _agent_models_error_response(exc: _AgentModelsError, cid: str) -> JSONRespon
     )
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    """Warm the shared clients up front and shut the MCP sessions down cleanly.
+
+    The stdio gateway client holds one long-lived server subprocess per agent (P47), so it needs
+    a real shutdown hook — without one those children outlive the API. Startup work is
+    best-effort: a cold dependency must never stop the API from coming up (same rule as
+    ``preload_all``), it just falls back to the lazy ``_ensure_ready`` path on first request.
+    """
+    try:
+        _ensure_ready()
+        preload_all()
+    except Exception:  # noqa: BLE001 — warmup is an optimisation, never a startup gate
+        logger.info("startup warmup skipped", exc_info=False)
+    try:
+        yield
+    finally:
+        gateway = _STATE.get("gateway")
+        if gateway is not None and hasattr(gateway, "aclose"):
+            try:
+                await gateway.aclose()
+            except Exception:  # noqa: BLE001 — shutdown must not raise out of the lifespan
+                logger.info("gateway shutdown incomplete", exc_info=False)
+
+
 def create_app() -> FastAPI:
-    app = FastAPI(title="ChennAI Query API", version="0.1.0")
+    app = FastAPI(title="ChennAI Query API", version="0.1.0", lifespan=_lifespan)
 
     app.add_middleware(
         CORSMiddleware,

@@ -140,3 +140,61 @@ async def test_http_stdio_payload_parity(tool_name):
     assert r.status_code == 200, f"http {tool_name}: {r.status_code}"
     http_data = r.json()["data"]
     assert json.dumps(stdio_inv.data, sort_keys=True) == json.dumps(http_data, sort_keys=True)
+
+
+# ---- persistent session reuse (P47) ----------------------------------------
+
+@needs_stack
+async def test_stdio_session_is_reused_across_calls():
+    """One server process per agent identity, not one per call (P47).
+
+    The old client spawned an interpreter and re-ran the MCP handshake inside BOTH `list_tools`
+    and `invoke`, so a single specialist turn cost six process spawns.
+    """
+    from agents._runtime.gateway import StdioGatewayToolClient
+
+    pooled = StdioGatewayToolClient()
+    try:
+        await pooled.list_tools("nse-stress")
+        for i in range(3):
+            inv = await pooled.invoke("credit_risk.get_nse", {"counterparty_id": "GS_001_NYC"},
+                                      agent="nse-stress", correlation_id=f"reuse-{i}")
+            assert inv.ok, f"{inv.error_code} {inv.error_message}"
+        # 1 discovery + 3 invokes for one agent must share exactly one session.
+        assert list(pooled._sessions) == ["nse-stress"]
+        first = pooled._sessions["nse-stress"]
+
+        # A second agent gets its own session (GATEWAY_AGENT is fixed per process).
+        await pooled.invoke("limits.get_status", {"counterparty_id": "DB_002_FRA"},
+                            agent="limmon", correlation_id="reuse-limmon")
+        assert set(pooled._sessions) == {"nse-stress", "limmon"}
+        assert pooled._sessions["nse-stress"] is first, "nse-stress session was respawned"
+    finally:
+        await pooled.aclose()
+    assert pooled._sessions == {}, "aclose must release every session"
+
+
+@needs_stack
+async def test_stdio_correlation_id_is_per_call_not_per_session():
+    """Each call carries its OWN correlation ID even when the session is reused (P47).
+
+    The correlation ID used to be baked into the server process's environment at spawn. Once one
+    process serves many turns that would stamp every later audit record and envelope with the
+    FIRST turn's ID, silently breaking the end-to-end trace. It now travels per call in the MCP
+    request's `_meta` — the stdio analogue of HTTP's `X-Correlation-ID` header.
+    """
+    from agents._runtime.gateway import StdioGatewayToolClient
+
+    pooled = StdioGatewayToolClient()
+    sent = ["cid-alpha-1", "cid-bravo-2", "cid-charlie-3"]
+    try:
+        seen = []
+        for cid in sent:
+            inv = await pooled.invoke("credit_risk.get_nse", {"counterparty_id": "GS_001_NYC"},
+                                      agent="nse-stress", correlation_id=cid)
+            assert inv.ok, f"{inv.error_code} {inv.error_message}"
+            seen.append(inv.data["correlation_id"])
+        assert list(pooled._sessions) == ["nse-stress"], "calls must have shared one session"
+        assert seen == sent, "a reused session must not pin the correlation ID to the first call"
+    finally:
+        await pooled.aclose()

@@ -215,6 +215,12 @@ user-authored stress runs, worklogs/edit history, tick-level feeds, position-lev
 multi-release publishing, counterparty-level RWA drill-down, learned retrieval ranking, streaming
 ingestion); rate limiting / authn; cross-session user history; a docs site.
 
+**Considered and rejected:** migrating the agent layer onto the OpenAI Agents SDK. Its handoffs
+cannot carry per-claim provenance (rule 4) and would displace the code-side merge (P14/P23) and the
+P45 isolation semantics; its `output_type` would let the LLM author provenance; its Sessions are
+superseded by P12/P16; and its top-level `agents` package collides with this repo's. The two real
+defects the assessment surfaced were fixed directly instead — see **P47**.
+
 ## 10. Before changing this file
 
 This is the canonical index: any directory added, removed, or renamed must be reflected in §3 and in

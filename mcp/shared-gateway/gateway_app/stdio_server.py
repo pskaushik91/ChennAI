@@ -7,7 +7,10 @@ in a real MCP server (official ``mcp`` Python SDK) over stdio. Run one process p
 
 - ``GATEWAY_AGENT`` (optional) fixes the caller identity for the scope guard; unset means
   an unscoped caller (discovery/tests) exactly like the HTTP surface's ``agent=None``.
-- ``GATEWAY_CORRELATION_ID`` (optional) seeds the correlation ID for audit records.
+- The correlation ID travels **per call** in the MCP request's ``_meta.correlationId``, the
+  stdio analogue of the HTTP surface's per-request ``X-Correlation-ID`` header. A long-lived
+  session serves many turns, so it must not be a process-level constant.
+  ``GATEWAY_CORRELATION_ID`` (optional) remains as the fallback for a single-turn process.
 - Tool results are returned as JSON text content with the same body as the HTTP surface
   (``{"tool": ..., "data": ...}``); failures raise, which MCP surfaces as an ``isError``
   result whose text is the same structured error JSON the HTTP surface returns.
@@ -62,9 +65,25 @@ async def list_tools() -> list[types.Tool]:
     ]
 
 
+def _correlation_id() -> str:
+    """This call's correlation ID: request ``_meta`` first, then env, then a fresh one.
+
+    Reading it from the process env alone was safe only while a server process handled exactly
+    one call. With a persistent client session one process now serves many turns, so an env-only
+    read would stamp every later audit record with the FIRST turn's ID and silently break the
+    end-to-end trace (UI -> API -> orchestrator -> agent -> MCP tool -> service).
+    """
+    try:
+        meta = server.request_context.meta  # LookupError outside a request context
+    except LookupError:
+        meta = None
+    cid = getattr(meta, "correlationId", None) if meta is not None else None
+    return cid or os.environ.get("GATEWAY_CORRELATION_ID") or new_correlation_id()
+
+
 @server.call_tool()
 async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
-    cid = os.environ.get("GATEWAY_CORRELATION_ID") or new_correlation_id()
+    cid = _correlation_id()
     try:
         outcome = await execute_tool(name, arguments or {}, AGENT, cid)
     except ChennAIError as exc:

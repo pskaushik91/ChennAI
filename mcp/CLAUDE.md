@@ -90,6 +90,13 @@ Owns tool discovery + execution over both transports, and the registry config. C
 services' `/api/v1` REST APIs. Consumed by all [agents/](../agents/CLAUDE.md);
 `GATEWAY_TRANSPORT=stdio|http` selects the transport in the agent client.
 
+On stdio the client holds **one persistent server process per agent identity** (P47), so
+`GATEWAY_AGENT` is fixed for a process (it is the pool key) while the **correlation ID travels per
+call** in the MCP request's `_meta.correlationId` — the stdio analogue of HTTP's `X-Correlation-ID`.
+Reading it from the process environment would pin every turn to the first one's ID.
+`GATEWAY_CORRELATION_ID` remains only as the single-turn fallback. The API's lifespan owns session
+shutdown; a dropped session respawns on the next call.
+
 Knowledge retrieval is **not** wrapped here — agents call
 [knowledge/atlatica retrieval](../knowledge/CLAUDE.md) directly.
 

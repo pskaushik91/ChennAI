@@ -153,5 +153,12 @@ severity-presentation changes must sync with the UI badge semantics
 ([interfaces/](../interfaces/CLAUDE.md)) and [docs/scenarios.md](../docs/scenarios.md).
 
 **Phase 5+ (recorded, not scheduled):** BYOA-style agent registry; splitting a dedicated RWA-movement
-specialist back out (D12) only if routing quality demands it; pooled HTTP clients and persistent stdio
-MCP sessions (both deferred in P45 with reasons); multi-MCP client for the per-domain server split.
+specialist back out (D12) only if routing quality demands it; pooled HTTP clients (deferred in P45
+with reasons); multi-MCP client for the per-domain server split. Persistent stdio MCP sessions are
+**done** — P47.
+
+**Considered and rejected:** migrating the agent layer onto the OpenAI Agents SDK. Handoffs cannot
+carry per-claim provenance (rule 3) and would replace the code-side merge (P14/P23) and the P45
+isolation semantics; `output_type` would hand provenance authorship to the LLM; its Sessions are
+superseded by P12/P16; and its top-level `agents` package collides with this one. See P47 for the
+assessment and the two defects it did surface.
