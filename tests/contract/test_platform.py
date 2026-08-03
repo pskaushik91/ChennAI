@@ -21,7 +21,8 @@ from chennai_platform.contracts import (
 )
 from chennai_platform.security import redact_config, redact_text
 from chennai_platform.shared import format_pct, format_usd_billions, new_correlation_id
-from chennai_platform.shared.config import load_config
+from chennai_platform.shared.config import ALLOWED_MODELS, load_config
+from chennai_platform.shared.llm import MODEL_CALL_KWARGS, model_call_kwargs
 
 
 def test_format_helpers():
@@ -108,3 +109,36 @@ def test_error_response_shape():
         {"error": {"code": "NOT_FOUND", "message": "no such counterparty", "correlation_id": "c"}}
     )
     assert err.error.code == "NOT_FOUND"
+
+
+# --- Model allowlist + per-model provider quirks (P29, P50) ---------------------------------
+
+
+def test_allowed_models_is_the_fixed_ui_selectable_set():
+    # The UI mirrors this in interfaces/analyst-ui/src/types.ts — change both together.
+    assert ALLOWED_MODELS == frozenset({"gpt-5.4-nano", "gpt-5.6-luna"})
+
+
+def test_luna_requires_reasoning_effort_none_for_tool_calls():
+    # gpt-5.6-luna rejects function tools on /v1/chat/completions unless reasoning is switched
+    # off explicitly — even when the parameter is omitted entirely (P50). Every specialist would
+    # fail the moment a user selected Luna if this stopped being applied.
+    assert model_call_kwargs("gpt-5.6-luna") == {"reasoning_effort": "none"}
+
+
+def test_models_without_quirks_get_no_extra_kwargs():
+    # Keeps the change additive: nano and any configured OPENAI_MODEL call exactly as before.
+    assert model_call_kwargs("gpt-5.4-nano") == {}
+    assert model_call_kwargs("some-future-model") == {}
+
+
+def test_every_quirked_model_is_allow_listed():
+    # A quirk for a model nobody can select would be dead code hiding a mistake.
+    assert set(MODEL_CALL_KWARGS) <= set(ALLOWED_MODELS)
+
+
+def test_model_call_kwargs_returns_a_copy_callers_cannot_corrupt():
+    first = model_call_kwargs("gpt-5.6-luna")
+    first["reasoning_effort"] = "high"
+    first["injected"] = True
+    assert model_call_kwargs("gpt-5.6-luna") == {"reasoning_effort": "none"}

@@ -652,3 +652,105 @@ Two defects it surfaced were fixed directly instead.
 
 ### External blockers
 - None.
+
+## Post-Phase-4 — demo sign-in gate, conversation delete, GPT 5.6 Luna (P48–P51) — 2026-08-03
+
+Three product requests. Two of them turned out to need more than the obvious edit.
+
+**What changed**
+
+*F1 — demo sign-in gate (P48).* New `interfaces/analyst-ui/src/session.ts` (`SESSION_KEY`,
+`isAuthenticated`, `signIn`, `signOut`), `src/components/LoginScreen.tsx`, and `src/Root.tsx` which
+gates `App`. `main.tsx` renders `Root`. Credentials (`test`/`test`) are compared in the browser; the
+flag lives in **`sessionStorage`**, so a reload stays signed in and a new tab is gated again. The
+screen is deliberately bare: it was built showing the demo credentials and a "not authentication"
+note, and the product owner removed both, so what remains is the brand mark, two fields, the submit
+button and the fictional-demo disclaimer. The gate's cosmetic nature is recorded in `README.md`,
+`interfaces/CLAUDE.md` req 12 and P48; four tests pin that the credentials, the note, and any
+pre-filled field stay absent. **Theme ownership moved from `App` to `Root`**: the `data-theme` effect was
+inside `App`, which is not mounted behind the gate, so the landing page would have carried no theme at
+all and could not be light-theme axe-scanned. Root rule 10 was **narrowed, not repealed** — it now
+enumerates what remains forbidden (no IdP, no server session, no token, no per-user partition,
+unauthenticated API) and admits only the cosmetic gate.
+
+*F2 — conversation delete (P49).* `ConversationMemory.delete_conversation()` (edges before nodes;
+there are no FKs, so that ordering is what prevents edges pointing at removed nodes), new
+`ConversationDeleteResponse` contract, `DELETE /api/v1/conversations/{conversation_id}`,
+`deleteConversation()` in `api.ts` (fire-and-forget and cannot throw — an unhandled rejection would
+break the zero-console-errors assertion in five specs), `App.deleteConversation`, and a two-step
+in-row confirm in `Sidebar` with focus on **Cancel**. Delete is disabled while a stream is in flight,
+because the in-flight `updateActive` closure captures `active.id` and would silently discard the
+answer. `activeId` moves only when the deleted conversation was the active one.
+
+*F3 — `gpt-5.4-mini` → `gpt-5.6-luna` (P50).* Not a one-line swap. Probing the endpoint first showed
+`/v1/chat/completions` **refuses function tools** for Luna unless `reasoning_effort="none"` is sent
+explicitly — and the error fires even when the parameter is omitted entirely, because Luna's default
+effort is non-none (`"low"` fails too). Since every deterministic suite uses a doubled LLM, a bare
+allowlist swap would have gone green everywhere and then failed **every specialist** the first time a
+user picked Luna. Fixed with `MODEL_CALL_KWARGS` / `model_call_kwargs()` in
+`platform/chennai_platform/shared/llm.py`, spread at all **8** `chat.completions.create()` sites.
+Migrating the whole layer to `/v1/responses` was considered and rejected (root `CLAUDE.md` §9).
+
+**Two pre-existing defects found and fixed in passing**
+- **Light-theme contrast on the shared `.send` button.** Exposed by the new login page: near-white
+  `--blue-ink` on `--blue` is **3.48:1**, below AA. Every prior light-theme axe scan ran with the
+  composer empty, so Send was `disabled` — and axe skips disabled controls for contrast. New
+  `--blue-solid` token (`#0f6f9e` on light, **5.26:1**; unchanged on dark), plus a regression scan in
+  `enhancements.spec.ts` that types into the composer first so Send is enabled.
+- **`dev_up.sh` always started a duplicate Vite.** It probed the UI on `127.0.0.1` while Vite binds
+  the `localhost` name (::1 first on macOS), so every re-run launched a second Vite that died on
+  `strictPort: true` and overwrote `.run/analyst-ui.pid` with a dead pid — leaving `dev-down` unable
+  to stop the real one. Now probed on `localhost`; `make dev-up` is genuinely idempotent.
+- Also fixed per P49: `_lifespan` never called `_STATE["memory"].close()`, despite
+  `memory/CLAUDE.md` claiming it did, so the sync libSQL client's thread leaked on every shutdown.
+
+**Checks run (all green unless stated)**
+- **313 pytest** with the stack up (285 baseline + 28 new): `test_chat_memory.py` (9 — this
+  component's first test file ever), `test_api_conversations.py` (9), `test_model_selection_luna.py`
+  (5), 5 added to `test_platform.py`.
+- **75 vitest** (41 baseline + 34 new: `session.test.ts`, `LoginScreen.test.tsx`, `Root.test.tsx`,
+  `api.test.ts`, and 8 added to `Sidebar.test.tsx`). `tsc -b` clean.
+- **41 Playwright** (28 baseline + 13 new: 10 in `login.spec.ts`, plus the delete flow, the
+  delete-confirm axe scan, and the enabled-Send contrast scan). `gen-check` clean — `interfaces/api`
+  is not a generator source, so no artifact went stale.
+- The 28 pre-existing specs kept working via **one** new file, `e2e/fixtures.ts`, which overrides
+  Playwright's built-in `page` fixture to seed the session flag: six specs changed by exactly one
+  import line each and nothing else.
+- Server logs across all ten processes: no unhandled exceptions, no secret-shaped tokens, no
+  `OPENAI_API_KEY`.
+
+**Live calls actually executed**
+- `make model-check` (new, P51) — both allow-listed models served a plain call **and** a tool call,
+  confirmed by the provider's echoed `resp.model`; and the **negative control** passed: Luna's tool
+  call without `reasoning_effort="none"` still raises `BadRequestError`, so the shim is load-bearing
+  rather than decorative. (Echo is matched by prefix: nano echoes `gpt-5.4-nano-2026-03-17`, Luna
+  echoes `gpt-5.6-luna`.)
+- `make gate` — **7/7 turns** (S1, S15, S16, S17, S18, F2, and the new Luna turn). On the Luna turn
+  `tools_used` came back as `['credit_risk.get_nse', 'limits.get_status']` across
+  `['lms', 'madrisk-credit']`: Luna genuinely drove the tool-first loop rather than merely returning
+  200.
+- **Models actually used:** `gpt-5.4-nano` (the configured default from `.env`) and **`gpt-5.6-luna`**
+  for the orchestrator + nse-stress on the final gate turn and throughout the model-pane browser flow.
+- Self-falsification executed by hand: removing `**model_call_kwargs(model)` from a single call site
+  in `loop.py` makes `test_every_luna_call_sends_reasoning_effort_none` fail, naming the offending
+  call. Restored and re-verified green.
+
+**Known flake (pre-existing, not introduced here)**
+- The **S18** multi-date trend turn in `make gate` failed once (`covered only ['2026-07-01']`) and
+  passed on re-run with two dates. It depends on `gpt-5.4-nano` choosing to query several reporting
+  dates, which is model non-determinism in a turn that predates this work. `model_call_kwargs` returns
+  `{}` for nano — asserted by `test_models_without_quirks_get_no_extra_kwargs` — so nano's requests
+  are byte-identical to before these changes.
+
+**Assumptions of record**
+- The gate is cosmetic and must never be cited as a security control. Real authn/authz stays Phase 5+.
+- `_extract_facts` uses the configured default model and ignores `agent_models` by design (it is not
+  an agent), so "Luna everywhere" is not literally true for that one call.
+- Multi-tab resurrection is a known limitation: `localStorage` is shared and the persist effect
+  rewrites the whole array, so a second open tab can locally resurrect a deleted conversation. The
+  server-side graph stays purged. This already applied to rename and New chat.
+- Luna runs with reasoning off. If Luna-with-reasoning is ever required, that means a `/v1/responses`
+  path and should be taken as its own phase.
+
+### External blockers
+- None.

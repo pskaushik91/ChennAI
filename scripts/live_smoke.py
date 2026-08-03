@@ -24,6 +24,8 @@ from chennai_platform.shared.config import load_config  # noqa: E402
 
 API = "http://127.0.0.1:8400"
 QUESTION = "Is our Goldman Sachs stress exposure within limits? What is the utilization?"
+# The non-default allow-listed model, exercised end-to-end on the final turn (P50/P51).
+LUNA_MODEL = "gpt-5.6-luna"
 
 
 def _fail(msg: str) -> None:
@@ -149,11 +151,41 @@ def main() -> None:
         _fail("ambiguous clarification did not list candidates")
     print("  ✓ ambiguous alias produced a clarification with candidates (no fabricated figure)")
 
-    print("\n✓ LIVE SMOKE PASSED (6 turns) — S1 grounded WARNING; S15 cross-currency (native EUR + "
+    # ---- Non-default allow-listed model end-to-end (P50/P51) ----
+    # gpt-5.6-luna cannot call tools on /v1/chat/completions without reasoning_effort="none", so
+    # `tools_used` is the decisive assertion here, not the 200: it can only be populated if Luna
+    # actually returned a tool_call through the specialist loop. The acceptance check and the
+    # provider quirk are therefore the same assertion.
+    print(f"\nSubmitting S1 again with {LUNA_MODEL} selected for orchestrator + nse-stress …")
+    luna = httpx.post(f"{API}/api/v1/chat", json={
+        "message": QUESTION,
+        "agent_models": {"orchestrator": LUNA_MODEL, "nse-stress": LUNA_MODEL},
+    }, timeout=150)
+    if luna.status_code != 200:
+        _fail(f"{LUNA_MODEL} turn returned HTTP {luna.status_code}: {luna.text[:300]}")
+    if redact_text(luna.text) != luna.text:
+        _fail(f"{LUNA_MODEL} payload appears to contain a secret-shaped token")
+    lbody = luna.json()
+    if lbody.get("error_state"):
+        _fail(f"{LUNA_MODEL} turn carried an error_state: {lbody['error_state']}")
+    if not lbody.get("provenance"):
+        _fail(f"{LUNA_MODEL} turn produced no provenance (not grounded)")
+    if "madrisk-credit" not in lbody.get("source_systems", []):
+        _fail(f"{LUNA_MODEL} turn did not reach madrisk-credit")
+    if "credit_risk.get_nse" not in lbody.get("tools_used", []):
+        _fail(f"{LUNA_MODEL} turn did not call credit_risk.get_nse — the tool-first loop did not "
+              f"run on {LUNA_MODEL} (check model_call_kwargs / reasoning_effort)")
+    if not lbody.get("as_of_date"):
+        _fail(f"{LUNA_MODEL} turn had no as_of_date")
+    print(f"  ✓ {LUNA_MODEL} drove the tool-first loop: tools_used={lbody['tools_used']}, "
+          f"source_systems={lbody['source_systems']}, as_of={lbody['as_of_date']}")
+
+    print("\n✓ LIVE SMOKE PASSED (7 turns) — S1 grounded WARNING; S15 cross-currency (native EUR + "
           "USD); S16 FX-driven BREACH (code-derived); S17 lineage context via Atlatica; S18 "
           "multi-date utilization trend spanning several reporting dates; ambiguous alias "
-          "clarified with no fabricated figure.")
-    print(f"  Model actually used: {cfg.openai_model}")
+          f"clarified with no fabricated figure; and S1 re-run on {LUNA_MODEL} end-to-end.")
+    print(f"  Model actually used: {cfg.openai_model} (configured default) "
+          f"and {LUNA_MODEL} for the orchestrator + nse-stress on the final turn.")
 
 
 if __name__ == "__main__":

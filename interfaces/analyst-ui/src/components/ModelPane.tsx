@@ -14,7 +14,7 @@ const AGENT_LABELS: Record<string, string> = {
 
 const MODEL_LABELS: Record<AgentModel, string> = {
   "gpt-5.4-nano": "GPT 5.4 nano",
-  "gpt-5.4-mini": "GPT 5.4 mini",
+  "gpt-5.6-luna": "GPT 5.6 Luna",
 };
 
 /**

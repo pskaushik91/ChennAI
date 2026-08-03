@@ -1,9 +1,9 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 const UI = process.env.UI_URL ?? "http://localhost:5173";
 
 // Phase 4 (WS4): full keyboard-only operability — no mouse events. Tab/Shift-Tab/Enter/arrows/Esc
-// must suffice to send an S1 question, open the model pane and set one agent to mini, create/
+// must suffice to send an S1 question, open the model pane and set one agent to Luna, create/
 // switch/rename a conversation, and start a New chat. Drives the real stack (`make dev-up`).
 
 test("keyboard-only — send a question, use the model pane, and manage conversations", async ({
@@ -31,11 +31,11 @@ test("keyboard-only — send a question, use the model pane, and manage conversa
   // Focus moved into the dialog (Esc-closable, focus-trapped).
   await expect(page.getByRole("button", { name: /Close model pane/i })).toBeFocused();
 
-  // Set the NSE / Stress agent to mini via keyboard (activate its radio).
-  const miniRadio = dialog.locator('[data-agent="nse-stress"][data-model="gpt-5.4-mini"]');
-  await miniRadio.focus();
+  // Set the NSE / Stress agent to Luna via keyboard (activate its radio).
+  const lunaRadio = dialog.locator('[data-agent="nse-stress"][data-model="gpt-5.6-luna"]');
+  await lunaRadio.focus();
   await page.keyboard.press("Enter");
-  await expect(miniRadio).toHaveAttribute("aria-checked", "true");
+  await expect(lunaRadio).toHaveAttribute("aria-checked", "true");
 
   // Esc closes the pane and returns focus to the Models trigger.
   await page.keyboard.press("Escape");
@@ -65,6 +65,28 @@ test("keyboard-only — send a question, use the model pane, and manage conversa
   await others.first().focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".conversation-item.active")).not.toContainText("Renamed via keyboard");
+
+  // Delete a conversation with the keyboard only. The row controls are `visibility: hidden` until
+  // hover-or-active, and hidden elements are not focusable — hence the ACTIVE row.
+  const countBefore = await page.locator(".conversation-item").count();
+  const deleteBtn = page.locator(".conversation-item.active .conversation-delete");
+  await deleteBtn.focus();
+  await page.keyboard.press("Enter");
+
+  // Cancel receives focus, so Enter here must be the SAFE choice, not the destructive one.
+  const cancelBtn = page.locator(".conversation-item.active .conversation-cancel");
+  await expect(cancelBtn).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".conversation-item")).toHaveCount(countBefore);
+
+  // Re-open and confirm, reaching Yes from Cancel with Tab.
+  await deleteBtn.focus();
+  await page.keyboard.press("Enter");
+  await expect(cancelBtn).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".conversation-item.active .conversation-confirm")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".conversation-item")).toHaveCount(countBefore - 1);
 
   expect(consoleErrors, `console errors: ${consoleErrors.join("; ")}`).toHaveLength(0);
 });

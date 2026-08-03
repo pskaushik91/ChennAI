@@ -22,6 +22,44 @@ from .config import Config, load_config
 LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "60"))
 
 
+# Per-model provider quirks, applied at every ``chat.completions.create()`` call site (P50).
+#
+# ``gpt-5.6-luna`` refuses function tools on /v1/chat/completions unless reasoning is explicitly
+# switched off. The provider's own words:
+#
+#   "Function tools with reasoning_effort are not supported for gpt-5.6-luna in
+#    /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort
+#    to 'none'."
+#
+# Three details worth keeping written down, because none of them are guessable:
+#   * the error fires even when ``reasoning_effort`` is NOT sent — Luna's default effort is
+#     non-none, so the plain call the rest of this repo makes is already rejected;
+#   * ``"low"`` is rejected too; only ``"none"`` is accepted;
+#   * every deterministic test here uses a doubled LLM, so nothing catches this offline. The
+#     guard rails are ``tests/integration/test_model_selection_luna.py`` (kwargs are actually
+#     sent) and ``make model-check`` (the provider still behaves this way).
+#
+# Applied unconditionally for Luna rather than only on tool-bearing calls: verified safe both ways,
+# and one call site (``orchestrator._enrich``) passes tools only sometimes, so a tools-conditional
+# rule would make a single function behave two different ways.
+#
+# This is an allow-list-scoped capability fact, the same sanctioned category as ALLOWED_MODELS —
+# NOT a model default, which still comes only from OPENAI_MODEL. Keep it out of any config dump.
+MODEL_CALL_KWARGS: dict[str, dict[str, object]] = {
+    "gpt-5.6-luna": {"reasoning_effort": "none"},
+}
+
+
+def model_call_kwargs(model: str) -> dict[str, object]:
+    """Extra ``create()`` kwargs required by ``model``, or ``{}`` if it needs none.
+
+    Returns a fresh dict so a caller cannot mutate the table. Unknown models — including whatever
+    ``OPENAI_MODEL`` is set to — get ``{}``, so adding this to a call site is behaviour-preserving
+    for every model but the ones listed above.
+    """
+    return dict(MODEL_CALL_KWARGS.get(model, {}))
+
+
 def _client_kwargs(config: Optional[Config]) -> dict[str, object]:
     cfg = config or load_config()
     kwargs: dict[str, object] = {"api_key": cfg.openai_api_key, "timeout": LLM_TIMEOUT_SECONDS}

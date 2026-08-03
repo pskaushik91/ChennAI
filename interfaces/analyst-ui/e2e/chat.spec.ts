@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 const UI = process.env.UI_URL ?? "http://localhost:5173";
 

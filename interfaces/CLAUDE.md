@@ -24,13 +24,20 @@ orchestrator. Neither touches services, datastores, MCP tools, or LLM providers.
   Non-streaming `/chat` remains the **honest fallback**, never a fake progress animation. The SSE
   endpoint uses `asyncio.Queue` + `create_task` and **cancels the orchestrator on client disconnect**
   (P45).
+- `DELETE /api/v1/conversations/{conversation_id}` — purges that conversation's
+  [memory/](../memory/CLAUDE.md) graph and returns `ConversationDeleteResponse`
+  `{conversation_id, deleted, nodes_removed, correlation_id}` (P49). **Idempotent**: an unknown id is
+  `deleted=true, nodes_removed=0`, never `NOT_FOUND` — the UI calls this fire-and-forget after it has
+  already dropped the conversation locally, so this route is **never an error surface for the UI**. A
+  store failure is logged by exception type and returned as `deleted=false` at 200, per the
+  memory-failure rule below. Only a malformed id is `VALIDATION_ERROR`.
 - **Refuse to return a response missing mandatory provenance fields** — contract validation on the way
   out is this component's grounding duty. Pass orchestrator results through faithfully; never
   synthesize or invent provenance.
 - **Never leak.** An orchestrator failure maps to a structured `error_state`/`INTERNAL_ERROR` with the
   correlation ID — **never a stack trace or raw payload** in the response. A malformed request is
   `VALIDATION_ERROR`. A disallowed model in `agent_models` is `VALIDATION_ERROR`: the API enforces the
-  `{gpt-5.4-nano, gpt-5.4-mini}` allowlist at its boundary (P29), keeping the contract
+  `{gpt-5.4-nano, gpt-5.6-luna}` allowlist at its boundary (P29, P50), keeping the contract
   transport-neutral.
 - A `PARTIAL` result keeps its grounded narrative and reports `data_quality=PARTIAL` with the failed
   domains in `limitations`.
@@ -38,7 +45,8 @@ orchestrator. Neither touches services, datastores, MCP tools, or LLM providers.
   deterministically linked entities + light LLM-extracted facts to [memory/](../memory/CLAUDE.md)
   keyed by `conversation_id`, then passes the compact context into the agent call. Agents stay pure.
   A memory failure must never block or unground an answer.
-- No auth, no user sessions, no UI serving.
+- No auth, no user sessions, no UI serving — the UI's demo sign-in gate is client-side only and sends
+  nothing to the API, so no endpoint here is gated by it (P48).
 
 ### UI — look & feel (binding, root rule 12)
 Sharp, modern, clean, professional. Palette `#ecad0a` amber, `#209dd7` blue, `#753991` purple, plus
@@ -60,12 +68,25 @@ gradient buttons, no panels/cards with a single accent border down one side.**
 7. **Never render** raw database records, raw MCP payloads, stack traces, API keys, or internal
    secrets — in the DOM or the console.
 8. Streaming render of the SSE progress events, then the answer; multi-conversation sidebar with
-   session-scoped history; a model pane listing the orchestrator + 6 specialists letting the user pick
-   `gpt-5.4-nano` or `gpt-5.4-mini` per agent, sent per request as `agent_models` (P29).
+   session-scoped history that can **select, rename, and delete** a conversation (delete uses an
+   in-row two-step confirm, never `window.confirm`, and also purges the server-side memory graph —
+   P49); a model pane listing the orchestrator + 6 specialists letting the user pick
+   `gpt-5.4-nano` or `gpt-5.6-luna` per agent, sent per request as `agent_models` (P29, P50).
 9. **Accessibility (P34/WS4):** zero serious/critical axe violations, full keyboard operability,
-   `aria-live` streaming updates, managed focus — while preserving the brand look.
-10. Footer notice: the fictional demo-data disclaimer.
-11. Client-side state only; the conversation is in memory plus session-scoped local persistence.
+   `aria-live` streaming updates, managed focus — while preserving the brand look. This covers every
+   interactive state, including the sign-in gate and the open delete-confirm row.
+10. Footer notice: the fictional demo-data disclaimer — on the landing page as well as the chat.
+11. Client-side state only; the conversation is in memory plus session-scoped local persistence
+    (`localStorage` for conversations + theme, `sessionStorage` for the demo-gate flag).
+12. **Demo sign-in gate (P48).** The landing page asks for fixed demo credentials and, on success,
+    sets a `sessionStorage` flag and reveals the chat; a "Sign out" control returns to it. It is
+    **cosmetic**: entirely client-side, it sends nothing to the API, gates no endpoint, partitions no
+    data, and provides zero security. That fact is documented in `README.md` and P48 — the screen
+    itself stays bare by product decision: **neither the demo credentials nor an explanatory note is
+    rendered**, and tests pin both absences. It must still never *claim* to protect anything. The
+    fictional-demo disclaimer of requirement 10 does apply here, as on every screen. Signing out does
+    not erase conversations or theme (there is no per-user partition). Theme ownership therefore sits
+    **above** the gate so the landing page is theme-correct in both themes.
 
 ### UI — generated architecture metadata
 The System Architecture and Technical Details overlays are documentation aids that read nothing from
@@ -85,10 +106,20 @@ run with the orchestrator doubled for validation/error mapping, then with the re
 doubled LLM.
 
 UI: `npm run dev` against the stack, vitest component tests (message rendering, provenance block,
-badges, limitation states, model pane, sidebar), then the Playwright suite covering root §8 items
-6–14 — polished initial page, grounded S1 answer with provenance in-conversation, breach severity
-clearly presented, cross-domain answer traceable by source, honest limitation, New chat resets, axe
-clean, keyboard-only operable, **zero console errors**, no secrets or raw payloads anywhere.
+badges, limitation states, model pane, sidebar, sign-in gate), then the Playwright suite covering root
+§7 items 6–16 — polished initial page, grounded S1 answer with provenance in-conversation, breach
+severity clearly presented, cross-domain answer traceable by source, honest limitation, New chat
+resets, axe clean, keyboard-only operable, **zero console errors**, no secrets or raw payloads
+anywhere. Plus the two flows added after Phase 4: the **sign-in gate** (blocks the chat, rejects bad
+credentials with a `role="alert"`, keyboard-only sign-in, per-tab session semantics, Sign out, axe
+clean in both themes) and **conversation delete** (in-row confirm, Cancel and Escape are non-
+destructive, deleting the last one leaves exactly one fresh conversation and never zero, and the
+browser `DELETE` — which always preflights — returns 200).
+
+The gate must not break the existing specs: `e2e/fixtures.ts` overrides Playwright's built-in `page`
+fixture with an `addInitScript` that seeds the session flag, so every pre-gate spec keeps working
+unchanged. `e2e/login.spec.ts` deliberately imports the **base** `test` in order to exercise the real
+gate.
 
 Layering grep: no service/gateway/datastore/LLM imports or URLs in interface code other than the
 public API base URL in the UI.

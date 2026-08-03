@@ -129,7 +129,15 @@ from .mcp_tools import (
     ToolInvokeRequest,
 )
 from .agent_result import AgentResult, AgentStatus, Claim
-from .chat import ChatProgressEvent, ChatRequest, ChatResponse, ChatTurn, ErrorState, ProvenanceItem
+from .chat import (
+    ChatProgressEvent,
+    ChatRequest,
+    ChatResponse,
+    ChatTurn,
+    ConversationDeleteResponse,
+    ErrorState,
+    ProvenanceItem,
+)
 from .manifest import ExpectationsManifest, ScenarioExpectation
 
 __all__ = [
@@ -262,6 +270,7 @@ __all__ = [
     "ChatRequest",
     "ChatResponse",
     "ChatTurn",
+    "ConversationDeleteResponse",
     "ErrorState",
     "ProvenanceItem",
     "ExpectationsManifest",

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 
 const UI = process.env.UI_URL ?? "http://localhost:5173";
@@ -48,6 +48,24 @@ test("a11y — light theme has no serious/critical violations (initial + answere
   await input.press("Enter");
   await expect(page.locator(".bubble.assistant .badge-warning")).toHaveText("WARNING", { timeout: 90000 });
   v = await seriousOrCritical(page);
+  expect(v, v.map((x: any) => `${x.id}: ${x.nodes.length}`).join("; ")).toHaveLength(0);
+});
+
+test("a11y — light theme, composer with an ENABLED Send button", async ({ page }) => {
+  // Regression guard for a latent contrast bug (P48). Every other light-theme scan happened with
+  // the composer empty, so Send was `disabled` — and axe skips disabled controls for contrast. The
+  // enabled state put near-white --blue-ink on --blue at 3.48:1, below AA. Hence --blue-solid.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(UI);
+  await page.getByRole("button", { name: /switch to light theme/i }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+
+  const send = page.getByRole("button", { name: "Send" });
+  await expect(send).toBeDisabled();
+  await page.getByRole("textbox", { name: /Message ChennAI/i }).fill("Goldman NSE utilization?");
+  await expect(send).toBeEnabled();
+
+  const v = await seriousOrCritical(page);
   expect(v, v.map((x: any) => `${x.id}: ${x.nodes.length}`).join("; ")).toHaveLength(0);
 });
 

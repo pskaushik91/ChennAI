@@ -174,6 +174,30 @@ class ConversationMemory:
             lines.append(f"- Counterparties discussed so far (most recent first): {', '.join(recent)}.")
         return "\n".join(lines)
 
+    # ---- deletes ----
+    def delete_conversation(self, conversation_id: str) -> int:
+        """Purge every node and edge for one conversation. Returns the node count removed (P49).
+
+        Idempotent: an id that was never written returns 0 rather than raising, which is what lets
+        the API expose this as a safe fire-and-forget call.
+
+        Edges are deleted BEFORE nodes on purpose. There are no foreign keys here, so if the two
+        statements were reversed and something interrupted them, the surviving edges would point at
+        node ids that no longer exist. This order can only ever leave orphaned nodes, which
+        ``context()`` already ignores because it walks outward from the conversation node.
+
+        Scoped entirely by ``conversation_id``, so sibling conversations are untouched. Both
+        statements are covered by the existing indexes (``idx_nodes_conv``, and
+        ``idx_edges_conv``'s leading column).
+        """
+        rs = self._client.execute(
+            "SELECT COUNT(*) FROM nodes WHERE conversation_id=?", [conversation_id]
+        )
+        removed = int(rs.rows[0][0]) if rs.rows else 0
+        self._client.execute("DELETE FROM edges WHERE conversation_id=?", [conversation_id])
+        self._client.execute("DELETE FROM nodes WHERE conversation_id=?", [conversation_id])
+        return removed
+
     def close(self) -> None:
         try:
             self._client.close()

@@ -19,6 +19,9 @@
   --blue: #209dd7;
   --blue-soft: rgba(32, 157, 215, 0.14);
   --blue-ink: #06222f;
+  /* Background for FILLED blue buttons, where --blue-ink sits on top and AA applies. On dark it is
+     just --blue; on light --blue must be darkened or the pair only reaches 3.48:1 (P48). */
+  --blue-solid: #209dd7;
   --amber: #ecad0a;
   --amber-soft: rgba(236, 173, 10, 0.13);
   --purple: #9a63c4; /* lighter tint of #753991 for legibility on dark */
@@ -62,6 +65,8 @@
   --blue: #1f8ec3;
   --blue-soft: rgba(32, 157, 215, 0.12);
   --blue-ink: #f3fafe;
+  /* Darker than --blue so near-white --blue-ink clears AA on a filled button: 5.26:1 vs 3.48:1. */
+  --blue-solid: #0f6f9e;
   --amber-soft: rgba(236, 173, 10, 0.2);
   --purple: #7c46a2;
   --purple-soft: rgba(117, 57, 145, 0.13);
@@ -540,7 +545,7 @@ body,
   color: var(--faint);
 }
 .send {
-  background: var(--blue);
+  background: var(--blue-solid);
   color: var(--blue-ink);
   border: none;
   border-radius: var(--radius-sm);
@@ -657,7 +662,8 @@ body,
 .conversation-item:not(.active) .conversation-select:hover {
   background: var(--surface-2);
 }
-.conversation-edit {
+.conversation-edit,
+.conversation-delete {
   background: none;
   border: none;
   color: var(--faint);
@@ -667,13 +673,65 @@ body,
   border-radius: var(--radius-sm);
   visibility: hidden;
 }
+.conversation-delete {
+  font-size: 15px;
+  line-height: 1;
+}
+/* `visibility: hidden` elements are not focusable, so this selector is what makes the row controls
+   keyboard-reachable at all — which is why keyboard tests target the ACTIVE row. */
 .conversation-item:hover .conversation-edit,
-.conversation-item.active .conversation-edit {
+.conversation-item.active .conversation-edit,
+.conversation-item:hover .conversation-delete,
+.conversation-item.active .conversation-delete {
   visibility: visible;
 }
 .conversation-edit:hover {
   color: var(--text);
   background: var(--surface-2);
+}
+.conversation-delete:hover:not(:disabled) {
+  color: var(--red-text);
+  background: var(--red-soft);
+}
+.conversation-delete:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Two-step delete confirm, inline in the row (P49) — never window.confirm. */
+.conversation-confirm-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+}
+.conversation-confirm-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.conversation-confirm,
+.conversation-cancel {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.conversation-confirm {
+  color: var(--red-text);
+  background: var(--red-soft);
+  border: 1px solid var(--red);
+}
+.conversation-cancel {
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
 }
 .conversation-rename {
   flex: 1;
@@ -772,7 +830,7 @@ body,
   flex-direction: column;
   gap: 14px;
 }
-/* Stack agent name over a full-width toggle so the longer "GPT 5.4 nano/mini" labels fit cleanly. */
+/* Stack agent name over a full-width toggle so the longer model labels ("GPT 5.6 Luna") fit cleanly. */
 .model-row {
   display: flex;
   flex-direction: column;
@@ -1573,4 +1631,89 @@ input:focus-visible,
     animation: none !important;
     opacity: 0.7;
   }
+}
+
+/* ---- Login (demo sign-in gate, P48) ---- */
+/* Flat surfaces only: no gradient, no purple background, no single-side accent border (rule 12).
+   The card reuses .brand-mark, .send, .mono and .disclaimer so it inherits the already
+   contrast-checked brand chrome rather than inventing a parallel set. */
+.login-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+}
+.login-card {
+  width: min(400px, 92vw);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 32px;
+}
+.login-card .brand-mark {
+  margin-bottom: 16px;
+}
+.login-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.login-sub {
+  margin: 6px 0 24px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.login-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+/* Mirrors .conversation-rename. No focus rule here on purpose — the global
+   input:focus-visible ring already covers it, and adding a second would double it. */
+.login-input {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+}
+.login-submit {
+  width: 100%;
+  margin-top: 4px;
+  padding: 11px 20px;
+}
+.login-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--red-text);
+  background: var(--red-soft);
+  border: 1px solid var(--red);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+}
+/* The shared .disclaimer centres itself; inside this card everything else is left-aligned. It also
+   carries the rule that separates the form from the footer note. */
+.login-card .disclaimer {
+  text-align: left;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  line-height: 1.55;
 }

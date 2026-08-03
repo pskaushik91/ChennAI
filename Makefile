@@ -4,7 +4,7 @@
 PY := ./.venv/bin/python
 PIP := ./.venv/bin/pip
 
-.PHONY: help setup seeds ingest ingest-full dev-up dev-down test test-contract gate gen gen-check ui-install ui-test clean
+.PHONY: help setup seeds ingest ingest-full dev-up dev-down test test-contract gate model-check gen gen-check ui-install ui-test clean
 
 help:
 	@echo "ChennAI targets:"
@@ -20,6 +20,7 @@ help:
 	@echo "  test         run all pytest suites"
 	@echo "  ui-test      run UI component tests (vitest)"
 	@echo "  gate         run the live-LLM gate smoke (needs .env + stack)"
+	@echo "  model-check  live capability probe of every allow-listed model (needs .env; not in gate)"
 
 setup:
 	test -d .venv || python3 -m venv .venv
@@ -65,6 +66,11 @@ test-contract:
 
 gate:
 	PYTHONPATH=$(CURDIR) $(PY) scripts/live_smoke.py
+
+# Deliberately separate from `gate` (P51): a per-model capability probe is a different concern
+# from product-behaviour smoke, and the live budget in tests/CLAUDE.md is pinned to the latter.
+model-check:
+	PYTHONPATH=$(CURDIR) $(PY) scripts/live_model_check.py
 
 ui-install:
 	cd interfaces/analyst-ui && npm install --no-audit --no-fund --loglevel=error

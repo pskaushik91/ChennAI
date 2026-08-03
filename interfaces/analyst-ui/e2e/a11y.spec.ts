@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 
 const UI = process.env.UI_URL ?? "http://localhost:5173";
@@ -70,6 +70,19 @@ test("a11y — sidebar with multiple conversations", async ({ page }) => {
   await page.getByRole("button", { name: /New chat/i }).click();
   await page.getByRole("button", { name: /New chat/i }).click();
   await expect(page.locator(".conversation-item")).toHaveCount(3);
+  const v = await seriousOrCritical(page);
+  expect(v, fmt(v)).toHaveLength(0);
+});
+
+test("a11y — sidebar with the delete confirm open", async ({ page }) => {
+  // WS4's zero serious/critical rule covers every interactive state, and a destructive control
+  // with a red-on-tint confirm is exactly where contrast tends to slip.
+  await page.goto(UI);
+  await page.getByRole("button", { name: /New chat/i }).click();
+  const item = page.locator(".conversation-item.active");
+  await item.hover();
+  await item.locator(".conversation-delete").click();
+  await expect(item.locator(".conversation-confirm-row")).toBeVisible();
   const v = await seriousOrCritical(page);
   expect(v, fmt(v)).toHaveLength(0);
 });

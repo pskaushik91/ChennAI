@@ -1,5 +1,5 @@
 // Component tests for the per-agent model pane (P29): renders all 7 agents with their
-// current models; selecting `mini` updates the request map via onChange.
+// current models; selecting the non-default model updates the request map via onChange.
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
@@ -25,21 +25,21 @@ test("renders the orchestrator + 6 specialists with their current models", () =>
 
 test("a per-agent override is reflected as the selected model", () => {
   render(
-    <ModelPane models={{ "nse-stress": "gpt-5.4-mini" }} onChange={() => {}} onClose={() => {}} />,
+    <ModelPane models={{ "nse-stress": "gpt-5.6-luna" }} onChange={() => {}} onClose={() => {}} />,
   );
   const group = screen.getByRole("radiogroup", { name: "Model for nse-stress" });
   const selected = group.querySelector('[aria-checked="true"]');
-  expect(selected?.getAttribute("data-model")).toBe("gpt-5.4-mini");
-  expect(selected?.textContent).toBe("GPT 5.4 mini");
+  expect(selected?.getAttribute("data-model")).toBe("gpt-5.6-luna");
+  expect(selected?.textContent).toBe("GPT 5.6 Luna");
 });
 
-test("selecting mini fires onChange with the agent + allowed model", async () => {
+test("selecting Luna fires onChange with the agent + allowed model", async () => {
   const onChange = vi.fn();
   render(<ModelPane models={{}} onChange={onChange} onClose={() => {}} />);
   const group = screen.getByRole("radiogroup", { name: "Model for limmon" });
-  const mini = Array.from(group.querySelectorAll("button")).find(
-    (b) => b.getAttribute("data-model") === "gpt-5.4-mini",
+  const luna = Array.from(group.querySelectorAll("button")).find(
+    (b) => b.getAttribute("data-model") === "gpt-5.6-luna",
   );
-  await userEvent.click(mini!);
-  expect(onChange).toHaveBeenCalledWith("limmon", "gpt-5.4-mini");
+  await userEvent.click(luna!);
+  expect(onChange).toHaveBeenCalledWith("limmon", "gpt-5.6-luna");
 });

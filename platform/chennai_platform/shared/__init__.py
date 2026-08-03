@@ -20,7 +20,7 @@ from .errors import (
     ValidationError,
 )
 from .formatting import format_pct, format_usd_billions
-from .llm import get_async_llm_client, get_llm_client
+from .llm import get_async_llm_client, get_llm_client, model_call_kwargs
 
 __all__ = [
     "ANCHOR_AS_OF_DATE",
@@ -32,6 +32,7 @@ __all__ = [
     "CORRELATION_HEADER",
     "new_correlation_id",
     "get_llm_client",
+    "model_call_kwargs",
     "get_async_llm_client",
     "format_pct",
     "format_usd_billions",

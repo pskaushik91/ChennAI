@@ -86,8 +86,13 @@ wait_for 8300 /health mcp-gateway
 wait_for 8400 /health chennai-api
 
 # UI dev server (only if node_modules present).
+# Probed on `localhost`, not 127.0.0.1: Vite binds the `localhost` name, which resolves to ::1
+# first on macOS, so the IPv4-only `port_up` reports it down even when it is serving. That made
+# every re-run of this script launch a second Vite, which then died on `strictPort: true` and
+# overwrote .run/analyst-ui.pid with a dead pid — leaving `dev-down` unable to stop the real one.
+ui_up() { curl -sf "http://localhost:5173/" >/dev/null 2>&1; }
 if [ -d "$ROOT/interfaces/analyst-ui/node_modules" ]; then
-  if port_up 5173 "/"; then
+  if ui_up; then
     echo "  • analyst-ui already up on 5173"
   else
     echo "  ↑ starting analyst-ui on 5173"

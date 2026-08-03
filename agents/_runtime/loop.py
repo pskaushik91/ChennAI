@@ -18,7 +18,7 @@ from simpleeval import EvalWithCompoundTypes
 
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim
 from chennai_platform.observability import get_logger
-from chennai_platform.shared import snapshot_dates_sentence
+from chennai_platform.shared import model_call_kwargs, snapshot_dates_sentence
 
 from .gateway import GatewayToolClient, ToolInvocation
 from .guard import ToolFirstGuard
@@ -363,7 +363,8 @@ async def _narrate(
     calc_names = {"rows": _extract_rows(grounded_data), "data": grounded_data}
     for _ in range(_CALC_ITERS):
         resp = await llm.chat.completions.create(
-            model=model, temperature=0, messages=messages, tools=tools, tool_choice="auto"
+            model=model, temperature=0, messages=messages, tools=tools, tool_choice="auto",
+            **model_call_kwargs(model),
         )
         msg = resp.choices[0].message
         messages.append(_assistant_msg_to_dict(msg))
@@ -388,6 +389,7 @@ async def _narrate(
     resp = await llm.chat.completions.create(
         model=model, temperature=0,
         messages=messages + [{"role": "user", "content": "Now write the final answer for the user."}],
+        **model_call_kwargs(model),
     )
     return (resp.choices[0].message.content or "").strip()
 
@@ -426,7 +428,8 @@ async def run_agent(
     final_text = ""
     for _ in range(spec.max_iters):
         resp = await llm.chat.completions.create(
-            model=model, temperature=0, messages=messages, tools=tools, tool_choice="auto"
+            model=model, temperature=0, messages=messages, tools=tools, tool_choice="auto",
+            **model_call_kwargs(model),
         )
         msg = resp.choices[0].message
         messages.append(_assistant_msg_to_dict(msg))

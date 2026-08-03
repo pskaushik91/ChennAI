@@ -117,3 +117,21 @@ export async function sendChatStream(
   // Stream ended without a final payload — fall back to the non-streaming endpoint.
   return sendChat(message, history, conversationId, agentModels, signal);
 }
+
+/**
+ * Ask the server to purge a deleted conversation's memory graph (P49).
+ *
+ * Fire-and-forget by design, and it cannot throw. The caller has already removed the conversation
+ * from the sidebar, so there is nothing a failure could usefully change — and an unhandled
+ * rejection here would print to the console and break the "zero console errors" assertion that
+ * five Playwright specs enforce. Deliberately does NOT use `raiseTransportError`.
+ */
+export async function deleteConversation(conversationId: string): Promise<void> {
+  try {
+    await fetch(`${API_BASE}/api/v1/conversations/${encodeURIComponent(conversationId)}`, {
+      method: "DELETE",
+    });
+  } catch {
+    /* offline / API down — the conversation is already gone from the user's list */
+  }
+}

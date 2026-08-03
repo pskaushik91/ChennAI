@@ -37,7 +37,7 @@ from typing import Any, Callable, Optional
 
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
 from chennai_platform.observability import get_logger
-from chennai_platform.shared import ANCHOR_AS_OF_DATE
+from chennai_platform.shared import ANCHOR_AS_OF_DATE, model_call_kwargs
 
 from agents._runtime import (
     GatewayToolClient,
@@ -134,7 +134,8 @@ async def llm_route(question: str, history: Optional[list[dict]], llm: Any, mode
             msgs.append({"role": turn.get("role", "user"), "content": turn.get("content", "")})
         msgs.append({"role": "user", "content": question[:2000]})
         resp = await llm.chat.completions.create(
-            model=model, temperature=0, response_format={"type": "json_object"}, messages=msgs
+            model=model, temperature=0, response_format={"type": "json_object"}, messages=msgs,
+            **model_call_kwargs(model),
         )
         data = json.loads(resp.choices[0].message.content or "{}")
         if data.get("kind") == "conversational":
@@ -231,7 +232,8 @@ async def _conversational_reply(
         messages.append({"role": turn.get("role", "user"), "content": turn.get("content", "")})
     messages.append({"role": "user", "content": question})
     try:
-        resp = await llm.chat.completions.create(model=model, temperature=0.3, messages=messages)
+        resp = await llm.chat.completions.create(model=model, temperature=0.3, messages=messages,
+                                                 **model_call_kwargs(model))
         narrative = (resp.choices[0].message.content or "").strip()
     except Exception as e:
         logger.info("conversational reply failed: %s", type(e).__name__,
@@ -476,7 +478,8 @@ async def _run_enrichment_loop(
     prov: list[Claim] = []
     try:
         for _ in range(_ENRICH_ITERS):
-            kwargs: dict = {"model": model, "temperature": 0, "messages": messages}
+            kwargs: dict = {"model": model, "temperature": 0, "messages": messages,
+                            **model_call_kwargs(model)}
             if tools:
                 kwargs.update(tools=tools, tool_choice="auto")
             resp = await llm.chat.completions.create(**kwargs)
@@ -503,6 +506,7 @@ async def _run_enrichment_loop(
         resp = await llm.chat.completions.create(
             model=model, temperature=0,
             messages=messages + [{"role": "user", "content": "Now write the final answer for the user."}],
+            **model_call_kwargs(model),
         )
         return (resp.choices[0].message.content or "").strip() or None, prov
     except Exception:

@@ -406,6 +406,8 @@ deterministic stays the fast path and the fallback when the model errors).
 deterministic fast path or a non-streaming fallback.
 
 ## P29 — Per-agent, per-session model selection (nano/mini), request-scoped
+**Superseded in part by P50:** the allowlist is now `{gpt-5.4-nano, gpt-5.6-luna}`. The mechanism
+below is unchanged; only the second model differs. The text is left as recorded.
 **Date:** 2026-07-18
 **Context:** The user wants to choose the model each agent (orchestrator + 6 specialists) runs on,
 from a fixed set.
@@ -1147,3 +1149,180 @@ Two regression tests in `tests/contract/test_mcp_stdio.py` pin the behaviour:
 `test_stdio_correlation_id_is_per_call_not_per_session`. The latter was self-falsified — with the
 per-call `_meta` removed, the observed envelope IDs are unrelated server-generated UUIDs and the test
 fails as intended.
+
+## P48 — A client-side demo sign-in gate; root rule 10 narrowed, not repealed
+**Date:** 2026-08-03
+**Context:** The product owner asked for a login screen as the landing page, with username and
+password both `test`. Root rule 10 said flatly "**No app authentication** in the local POC",
+`interfaces/CLAUDE.md` said "No auth, no user sessions", `memory/CLAUDE.md` said "no auth", and
+`docs/CLAUDE.md` listed authentication as production-only context (D5). Authn also sits in the Phase 5+
+backlog. So the request could not be implemented without amending binding rules — the thing rule 10
+exists to prevent, however, is a *pretend security control* and the per-user machinery that follows it,
+not a landing page.
+
+**Decision:** Narrow rule 10 rather than repeal it. It now spells out what is still forbidden — no
+identity provider, no server-side session, no token or cookie, no per-user data partition, an
+unauthenticated API — and admits exactly one thing: a **cosmetic, client-side demo sign-in gate** on
+the chat UI.
+
+- `interfaces/analyst-ui/src/session.ts` holds `SESSION_KEY`, `isAuthenticated()`, `signIn()`,
+  `signOut()`. Credentials are compared in the browser against two module constants. Nothing is sent
+  to the API; no endpoint is gated; no data is partitioned.
+- The flag lives in **`sessionStorage`**, not `localStorage`: a reload stays signed in, a new tab shows
+  the gate again. This was a deliberate product choice — with `localStorage` the landing page becomes
+  invisible after the first visit, which defeats its only purpose.
+- `src/Root.tsx` is the gate and renders either `LoginScreen` or `App`.
+- **Theme ownership moves from `App` to `Root`.** `data-theme` was applied by an effect inside `App`
+  (`App.tsx:99-106`); behind a gate `App` is not mounted, so the landing page would have carried no
+  `data-theme` at all — wrong colours for a light-theme user, and no way to run the light-theme axe
+  scan. The `<html data-theme>` write, the `chennai.theme` key and the `ThemeToggle` render site are
+  otherwise untouched, so the existing theme-persistence spec keeps passing.
+- **The screen itself is bare, by product decision.** It was built first showing the demo credentials
+  and an explanatory "this runs in your browser, guards nothing, and is not authentication" note, on
+  the reasoning that a silent login implies security it lacks. The product owner removed both. That
+  is a legitimate call: this is a local POC over wholly fictional data, the gate collects nothing
+  sensitive, and the page never *claims* to protect anything — the honesty burden is met by
+  `README.md`, `interfaces/CLAUDE.md` requirement 12, and this entry, which are the places a reader
+  or operator actually looks. What remains on screen is the brand mark, the two fields, the submit
+  button, and the fictional-demo disclaimer (binding via UI requirement 10). A vitest and a Playwright
+  assertion each pin that the credentials and the note stay off the page and that no field is
+  pre-filled, so neither can drift back in unnoticed.
+- `signOut()` deliberately does **not** clear conversations or theme. There is no per-user partition,
+  so pretending sign-out is a data boundary would be the exact misrepresentation this decision avoids.
+
+**Consequences:** All 28 pre-existing Playwright specs navigate to `/` and immediately touch the chat,
+so every one of them would have failed. Rather than edit 28 tests, `e2e/fixtures.ts` overrides
+Playwright's built-in **`page`** fixture with an `addInitScript` seeding the session flag — chosen over
+an auto-fixture or `storageState` because it applies before any `goto`, survives `page.reload()`
+(three specs rely on that), and needs no per-test opt-in. Six specs change by exactly one import line.
+`e2e/login.spec.ts` imports the **base** `test` so the real gate is exercised, including per-tab
+session semantics via `context.newPage()` and axe in both themes. The gate provides **zero** security
+and must never be cited as a control; real authn/authz remains Phase 5+.
+
+## P49 — Conversation delete: in-row confirm in the sidebar, plus a server-side memory purge
+**Date:** 2026-08-03
+**Context:** The sidebar supported select / rename / new but not delete. Conversations live only in
+browser `localStorage`, while each one also accumulates a per-conversation graph in the chat-memory
+libSQL store keyed by `conversation_id` (P12/P16). A UI-only delete would therefore have left every
+deleted conversation's turns, linked entities and extracted facts in `chat_memory.db` forever, since
+ids are random UUIDs and are never reused.
+
+**Decision:** Delete on both sides.
+- `ConversationMemory.delete_conversation(conversation_id) -> int` — counts, then deletes **edges
+  before nodes**. There are no foreign keys, so this ordering is what guarantees an interrupted delete
+  cannot leave edges pointing at removed nodes. Idempotent: an unknown id returns 0, never raises.
+  The existing `idx_nodes_conv` / `idx_edges_conv` indexes already cover both statements, so no schema
+  change was needed.
+- `DELETE /api/v1/conversations/{conversation_id}` returning the new `ConversationDeleteResponse`.
+  A store failure logs the exception **type** and returns `deleted=false` at **200**, following
+  "a memory failure must never block" — the UI has already deleted locally, so a 500 would be noise it
+  cannot act on. Only a malformed id is `VALIDATION_ERROR`; because a `str` path param never trips
+  FastAPI's `RequestValidationError`, that envelope is produced explicitly via a shared
+  `_error_response()` helper that `_agent_models_error_response` now also delegates to.
+- The delete runs **inline, not via `asyncio.to_thread`**. `add_turn` and `context` are already
+  blocking sync calls inside `async def`, so inline is consistent and adds no new risk, whereas
+  threading one call site alone would introduce a new concurrency shape against a single shared,
+  thread-backed sync libSQL client. Moving *all* memory calls off the loop is the real fix and is
+  recorded in the root §9 backlog.
+- UI: `deleteConversation()` in `api.ts` is **fire-and-forget and cannot throw** — it deliberately does
+  not use `raiseTransportError`, because an unhandled rejection would print to the console and break
+  the "zero console errors" assertion in five specs. `Sidebar` gets a two-step **in-row confirm**
+  (never `window.confirm`, which is unpolished and awkward for the axe and Playwright suites), with
+  **focus placed on Cancel** — a destructive action is never the focus default, and the focus move is
+  itself the announcement. Escape cancels.
+- `App.deleteConversation` is disabled while `busy` and early-returns: an in-flight stream's
+  `updateActive` closure captures `active.id`, so deleting that conversation mid-answer would silently
+  discard the response. It also re-points `activeId` **only when the deleted conversation was the
+  active one**, otherwise deleting a background conversation would jump the user elsewhere. Deleting
+  the last conversation mints a fresh one, so the list is never empty.
+
+**Consequences:** Two pre-existing defects were fixed in passing and are recorded here rather than
+left to be rediscovered. (1) `_lifespan` closed the MCP gateway but **never** called
+`_STATE["memory"].close()`, despite `memory/CLAUDE.md` claiming the API "closes it on shutdown" — the
+sync client's background thread was leaked on every shutdown. (2) `memory/` had **no test file at
+all**; its documented Verification section described untested behaviour. `tests/integration/
+test_chat_memory.py` is that component's first test and covers persistence, isolation, and delete.
+**Known limitation, not fixed:** `localStorage` is shared across tabs and the persist effect rewrites
+the whole array, so a second open tab can locally resurrect a deleted conversation — the server graph
+stays purged. This already applied to rename and new-chat, so it is pre-existing behaviour.
+
+## P50 — `gpt-5.4-mini` replaced by `gpt-5.6-luna`, with a per-model call-kwargs table in `llm.py`
+**Date:** 2026-08-03
+**Context:** The product owner asked to replace `gpt-5.4-mini` with `gpt-5.6-luna` in the model pane.
+Probing the configured endpoint first — through `get_async_llm_client()`, not a hand-rolled request —
+turned a one-line allowlist edit into a real change. `gpt-5.6-luna` exists there, but
+`/v1/chat/completions` **refuses function tools** for it:
+
+> Function tools with reasoning_effort are not supported for gpt-5.6-luna in /v1/chat/completions.
+> To use function tools, use /v1/responses or set reasoning_effort to 'none'.
+
+Three things make this sharper than it looks. The error fires **even when `reasoning_effort` is not
+sent at all**, because Luna's default effort is non-none — so the existing call sites, which send no
+such parameter, hit it. `reasoning_effort="low"` fails too; only `"none"` works. And every deterministic
+test in the repo uses a doubled LLM, so a bare allowlist swap would have gone green everywhere and then
+failed **every specialist** the first time a user actually selected Luna.
+
+**Decision:** Swap the allowlist to `{gpt-5.4-nano, gpt-5.6-luna}` (nano stays the default), relabel
+the pane entry "GPT 5.6 Luna", and add `MODEL_CALL_KWARGS` + `model_call_kwargs(model)` to
+`platform/chennai_platform/shared/llm.py`, spread at all eight `chat.completions.create()` sites.
+`reasoning_effort="none"` is applied to Luna **unconditionally**, not only on tool-bearing calls —
+verified safe both ways, and uniform behaviour beats a conditional that differs per call site
+(`orchestrator.py:479` passes tools only sometimes, so a tools-conditional rule would make one
+function behave two ways). `openai` 2.48.0 types `"none"` as a first-class `ReasoningEffort` literal,
+so no `extra_body` escape hatch is involved.
+
+*Why `llm.py` and not `config.py`:* these are provider **call semantics for the one LLM client**, not
+environment configuration. `platform/CLAUDE.md` already makes `llm.py` the single LLM entry point;
+`Config.__repr__` deliberately hides the model and `tests/contract/test_platform.py` asserts it never
+appears there, so a model→kwargs map in `config.py` would invite model names into config dumps
+(`OPENAI_MODEL` is in `SECRET_ENV_KEYS`); and the dependency direction is already `llm.py → config.py`.
+This is the same sanctioned category as the hard-coded `ALLOWED_MODELS` of P29 — an allowlist-scoped
+capability fact, **not** a model default, which still comes only from `OPENAI_MODEL`.
+
+**Migrating the whole LLM layer to `/v1/responses` was considered and rejected** — recorded in the root
+`CLAUDE.md` §9 "Considered and rejected". In short: chat completions is the provider-portable wire
+shape and Responses is materially OpenAI-specific, so adopting it trades a replaceable seam for a
+locked-in one against rule 1; its distinguishing features do not apply (server-side search is barred by
+rule 3, and `previous_response_id` state is already owned by P12/P16 and would move that state to the
+provider against rule 2); and the cost is not the eight call sites but the ~13 `ScriptedLLM` doubles
+and both agent loops, re-opening the entire deterministic acceptance record for one model's reasoning
+mode. I confirmed `/v1/responses` *does* serve Luna with tools and reasoning, so the option is real —
+it is simply not worth the blast radius here, and should be its own phase if ever taken.
+
+**Consequences:** `model_call_kwargs` returns `{}` for any model outside its table, so nano and any
+configured `OPENAI_MODEL` behave byte-identically to before — `test_synthesis_prompt_unchanged_when_no_findings_exist`
+needed no change, which is the check that this stayed additive. All 13 LLM test doubles already accept
+`**kwargs`, so the extra parameter broke none of them. `_extract_facts` in the API also gets the spread
+but uses the configured default and **ignores `agent_models` by design** — it is not an agent — so
+"Luna everywhere" is not literally true for that one call; recorded here rather than left to be
+discovered. Verification is three-tier and described in P51. **This is provider behaviour and can
+change without notice:** `make model-check` asserts both the positive and the negative case, and is
+the canary if it does.
+
+## P51 — One extra live-smoke turn, plus a separate opt-in `make model-check`
+**Date:** 2026-08-03
+**Context:** `tests/CLAUDE.md` bounds the live-LLM smoke at roughly 3–6 calls and requires a
+decisions entry for any addition. Verifying P50 needs live calls: a doubled LLM cannot prove that the
+provider accepts Luna's parameters, which is precisely the thing that was broken.
+
+**Decision:** Split it by concern rather than widening one script.
+- **`make gate` grows by exactly one turn** (6 → 7): an S1 question with `agent_models` pinning
+  `nse-stress` and `orchestrator` to Luna. The decisive assertion is `credit_risk.get_nse` in
+  `tools_used` — that field can only be populated if Luna returned a real `tool_call`, which is
+  exactly what fails without `reasoning_effort="none"`. So the acceptance assertion and the quirk are
+  the same assertion, rather than a hopeful "it returned 200".
+- **`make model-check` is new and deliberately *not* part of `make gate`.** A per-model capability
+  probe is a different concern from product-behaviour smoke, and folding it in would quietly widen a
+  budget the test charter pins. It walks every model in `ALLOWED_MODELS`, asserts the provider's
+  **echoed `resp.model`** confirms which model actually served the request, and asserts the
+  **negative** case for Luna (the same tool call without `reasoning_effort="none"` must raise).
+  Note the echo is matched by prefix, not equality: nano echoes the dated alias
+  `gpt-5.4-nano-2026-03-17` while Luna echoes `gpt-5.6-luna` exactly.
+- Deterministic coverage stays in `tests/integration/test_model_selection_luna.py`, which captures the
+  `model` and `reasoning_effort` kwargs at each call site with no network at all.
+
+**Consequences:** The live budget grows by one turn, justified above. `make model-check` costs a
+handful of tiny calls and is run at acceptance and whenever the allowlist changes. Its negative
+assertion is what keeps `model_call_kwargs` load-bearing rather than decorative — if a provider change
+made the quirk unnecessary, that test fails and tells us to revisit, instead of leaving dead
+compensation in the call path.

@@ -35,7 +35,9 @@ export interface ChatTurn {
 }
 
 // Phase 3 (P29): per-agent model selection, sent per request; resets on New chat.
-export type AgentModel = "gpt-5.4-nano" | "gpt-5.4-mini";
+// Mirrors ALLOWED_MODELS in platform/chennai_platform/shared/config.py — change both together.
+// P50 replaced gpt-5.4-mini with gpt-5.6-luna.
+export type AgentModel = "gpt-5.4-nano" | "gpt-5.6-luna";
 export type AgentModels = Record<string, AgentModel>;
 
 export const MODEL_AGENTS = [
@@ -48,7 +50,7 @@ export const MODEL_AGENTS = [
   "release-notes",
 ] as const;
 
-export const ALLOWED_MODELS: AgentModel[] = ["gpt-5.4-nano", "gpt-5.4-mini"];
+export const ALLOWED_MODELS: AgentModel[] = ["gpt-5.4-nano", "gpt-5.6-luna"];
 export const DEFAULT_MODEL: AgentModel = "gpt-5.4-nano";
 
 // Phase 3 (P28), revised by P45: one SSE progress event from POST /api/v1/chat/stream.

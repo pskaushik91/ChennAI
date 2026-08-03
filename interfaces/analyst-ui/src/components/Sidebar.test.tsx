@@ -1,4 +1,4 @@
-// Component tests for the multi-conversation sidebar: switch / new / rename behaviour.
+// Component tests for the multi-conversation sidebar: switch / new / rename / delete behaviour.
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
@@ -13,45 +13,116 @@ const conversations: Conversation[] = [
   { id: "b", title: "RWA movement", messages: [], createdAt: 2 },
 ];
 
+/** Defaults for every required prop, so each test overrides only what it cares about. */
+function setup(overrides: Partial<React.ComponentProps<typeof Sidebar>> = {}) {
+  const props = {
+    conversations,
+    activeId: "a",
+    onSelect: () => {},
+    onNew: () => {},
+    onRename: () => {},
+    onDelete: () => {},
+    busy: false,
+    ...overrides,
+  };
+  return render(<Sidebar {...props} />);
+}
+
 test("lists conversations and marks the active one", () => {
-  render(
-    <Sidebar conversations={conversations} activeId="b" onSelect={() => {}} onNew={() => {}}
-             onRename={() => {}} busy={false} />,
-  );
+  setup({ activeId: "b" });
   expect(screen.getByText("Goldman NSE check")).toBeTruthy();
-  const activeItem = document.querySelector('.conversation-item.active');
+  const activeItem = document.querySelector(".conversation-item.active");
   expect(activeItem?.textContent).toContain("RWA movement");
 });
 
 test("selecting a conversation switches to it (isolation is the caller's state)", async () => {
   const onSelect = vi.fn();
-  render(
-    <Sidebar conversations={conversations} activeId="a" onSelect={onSelect} onNew={() => {}}
-             onRename={() => {}} busy={false} />,
-  );
+  setup({ onSelect });
   await userEvent.click(screen.getByText("RWA movement"));
   expect(onSelect).toHaveBeenCalledWith("b");
 });
 
 test("New chat button fires onNew", async () => {
   const onNew = vi.fn();
-  render(
-    <Sidebar conversations={conversations} activeId="a" onSelect={() => {}} onNew={onNew}
-             onRename={() => {}} busy={false} />,
-  );
+  setup({ onNew });
   await userEvent.click(screen.getByRole("button", { name: /New chat/i }));
   expect(onNew).toHaveBeenCalled();
 });
 
 test("rename commits on Enter", async () => {
   const onRename = vi.fn();
-  render(
-    <Sidebar conversations={conversations} activeId="a" onSelect={() => {}} onNew={() => {}}
-             onRename={onRename} busy={false} />,
-  );
+  setup({ onRename });
   await userEvent.click(screen.getByRole("button", { name: "Rename Goldman NSE check" }));
   const input = screen.getByRole("textbox", { name: "Conversation title" });
   await userEvent.clear(input);
   await userEvent.type(input, "Renamed thread{Enter}");
   expect(onRename).toHaveBeenCalledWith("a", "Renamed thread");
+});
+
+// --- delete (P49) -------------------------------------------------------------------------------
+
+test("every conversation offers a labelled delete control", () => {
+  setup();
+  expect(screen.getByRole("button", { name: "Delete Goldman NSE check" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Delete RWA movement" })).toBeTruthy();
+});
+
+test("clicking delete asks for confirmation instead of deleting", async () => {
+  const onDelete = vi.fn();
+  setup({ onDelete });
+  await userEvent.click(screen.getByRole("button", { name: "Delete Goldman NSE check" }));
+  expect(screen.getByRole("group", { name: "Delete Goldman NSE check?" })).toBeTruthy();
+  expect(onDelete).not.toHaveBeenCalled();
+});
+
+test("confirming deletes exactly that conversation", async () => {
+  const onDelete = vi.fn();
+  setup({ onDelete });
+  await userEvent.click(screen.getByRole("button", { name: "Delete Goldman NSE check" }));
+  await userEvent.click(screen.getByRole("button", { name: "Confirm delete Goldman NSE check" }));
+  expect(onDelete).toHaveBeenCalledWith("a");
+  expect(onDelete).toHaveBeenCalledTimes(1);
+});
+
+test("cancelling dismisses the confirm without deleting", async () => {
+  const onDelete = vi.fn();
+  setup({ onDelete });
+  await userEvent.click(screen.getByRole("button", { name: "Delete Goldman NSE check" }));
+  await userEvent.click(screen.getByRole("button", { name: "Cancel deleting Goldman NSE check" }));
+  expect(onDelete).not.toHaveBeenCalled();
+  expect(screen.queryByRole("group")).toBe(null);
+  expect(screen.getByText("Goldman NSE check")).toBeTruthy();
+});
+
+test("Escape cancels the confirm", async () => {
+  const onDelete = vi.fn();
+  setup({ onDelete });
+  await userEvent.click(screen.getByRole("button", { name: "Delete Goldman NSE check" }));
+  await userEvent.keyboard("{Escape}");
+  expect(onDelete).not.toHaveBeenCalled();
+  expect(screen.queryByRole("group")).toBe(null);
+});
+
+test("focus lands on Cancel, never on the destructive button", async () => {
+  setup();
+  await userEvent.click(screen.getByRole("button", { name: "Delete Goldman NSE check" }));
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Cancel deleting Goldman NSE check" }),
+  );
+});
+
+test("delete is disabled while a stream is in flight", () => {
+  setup({ busy: true });
+  const del = screen.getByRole("button", { name: "Delete Goldman NSE check" });
+  expect((del as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("only one row-level action is open at a time", async () => {
+  setup();
+  // Opening the confirm, then rename, must leave only the rename input.
+  await userEvent.click(screen.getByRole("button", { name: "Delete Goldman NSE check" }));
+  expect(screen.queryByRole("group")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Rename RWA movement" }));
+  expect(screen.queryByRole("group")).toBe(null);
+  expect(screen.getByRole("textbox", { name: "Conversation title" })).toBeTruthy();
 });

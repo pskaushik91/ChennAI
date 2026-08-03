@@ -17,7 +17,12 @@ make seeds     # generate the fictional dataset and load all six databases
 make dev-up    # start the full stack
 ```
 
-Then open **http://localhost:5173**.
+Then open **http://localhost:5173** and sign in with the demo credentials **`test` / `test`**.
+
+That sign-in is a **cosmetic demo gate**, not authentication: it runs entirely in the browser, sends
+nothing to the API, guards no endpoint, and protects nothing. It exists so the POC has a realistic
+landing page. The API is unauthenticated by design (root rule 10, decision P48). It is scoped to the
+browser tab, so a new tab shows it again.
 
 `make seeds` is required before the first `make dev-up` — the databases and seed JSON are
 **generated, not committed** (deterministic, fixed `RANDOM_SEED`, so everyone gets identical data).
@@ -36,9 +41,11 @@ Then open **http://localhost:5173**.
 ## Testing
 
 ```bash
-make test        # deterministic: contract, integration, evaluation (no live LLM)
-make ui-test     # vitest component tests
-make gen-check   # fail if generated artifacts are stale
+make test         # deterministic: contract, integration, evaluation (no live LLM)
+make ui-test      # vitest component tests
+make gen-check    # fail if generated artifacts are stale
+make gate         # bounded live-LLM smoke against the running stack
+make model-check  # live per-model capability probe for every allow-listed model
 ```
 
 Browser acceptance runs from `interfaces/analyst-ui` via `npx playwright test` with the stack up.

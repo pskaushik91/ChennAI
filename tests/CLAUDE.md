@@ -10,8 +10,14 @@ components; this tree tests the seams and the whole.
   artifacts are not stale. No LLM; runs in seconds.
 - **`integration/`** — behaviour across real boundaries: the seed-consistency gate, the Atlatica
   ingestion round-trip, each specialist against seeded systems, orchestrator multi-agent flows, API
-  flows, UI component tests. Also homes the two "real" tiers: the bounded **live-LLM smoke** and the
-  **Playwright browser acceptance** suite.
+  flows, the chat-memory store, and per-agent model selection.
+
+The two "real" tiers live **outside this tree** (this file previously said they were in
+`integration/`, which was wrong): the bounded **live-LLM smoke** is `scripts/live_smoke.py`
+(`make gate`), the opt-in **per-model capability probe** is `scripts/live_model_check.py`
+(`make model-check`, deliberately *not* part of `make gate` — see P51), and the **Playwright browser
+acceptance** suite is `interfaces/analyst-ui/e2e/`. UI component tests are vitest files co-located in
+`interfaces/analyst-ui/src/` (`make ui-test`), not here.
 - **`evaluation/`** — adversarial tests that break the world on purpose (F1–F5) and verify transparent
   limitation reporting.
 
@@ -37,8 +43,9 @@ components; this tree tests the seams and the whole.
 - **Contract coverage is total:** every public endpoint and every registered MCP tool has at least one
   passing contract test, checked against each service's OpenAPI and the gateway registry. Adding a
   tool without an F1-style failure test for it fails the coverage check.
-- **Live-LLM rules (root §6):** bounded (≈3–6 calls) — S1 single-domain, one cross-domain, one
-  limitation scenario. Fictional data only. The model comes from env, is never silently switched
+- **Live-LLM rules (root §6):** bounded (≈3–7 calls) — S1 single-domain, one cross-domain, one
+  limitation scenario, and one turn exercising a non-default allow-listed model end-to-end (P51).
+  Fictional data only. The model comes from env, is never silently switched
   mid-run, and the acceptance report **names the model actually used**. If the endpoint is
   unavailable: retry and diagnose reasonably, complete all non-live checks, record a precise external
   blocker — never claim live acceptance passed. Mock LLMs are never sufficient for final acceptance.

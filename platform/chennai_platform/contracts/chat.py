@@ -86,3 +86,18 @@ class ChatResponse(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
     error_state: Optional[ErrorState] = None
+
+
+class ConversationDeleteResponse(BaseModel):
+    """Result of DELETE /api/v1/conversations/{conversation_id} (P49).
+
+    ``deleted`` reports that the purge RAN, not that anything was found: an id the server never
+    saw is ``deleted=True, nodes_removed=0``, never an error. That is what keeps the endpoint
+    idempotent and safe for the UI to call fire-and-forget after it has already dropped the
+    conversation locally. ``deleted=False`` means the store itself was unavailable or failed.
+    """
+
+    conversation_id: str
+    deleted: bool
+    nodes_removed: int = 0
+    correlation_id: str

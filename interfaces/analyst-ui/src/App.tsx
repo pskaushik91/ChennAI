@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { sendChatStream } from "./api";
+import { deleteConversation as purgeConversationMemory, sendChatStream } from "./api";
 import { applyProgress, progressLabel } from "./progress";
 import type {
   AgentModel,
@@ -24,15 +24,9 @@ const SUGGESTIONS = [
 // Conversations persist locally so they survive reloads (session-scoped, client-side only —
 // the server keeps no chat history; per-conversation memory is keyed by conversation_id).
 const STORAGE_KEY = "chennai.conversations.v2";
-const THEME_KEY = "chennai.theme";
 
-function loadTheme(): Theme {
-  try {
-    return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
-  } catch {
-    return "dark";
-  }
-}
+// Theme state lives in Root, not here: the sign-in gate renders without App mounted, so the
+// `data-theme` effect had to move above the gate to apply on the landing page too (P48).
 
 // Progress labelling lives in ./progress so it can be unit-tested (P45: several specialists
 // can be in flight at once, so the label describes a set, not a single "current" agent).
@@ -63,7 +57,15 @@ function loadConversations(): Conversation[] {
   }
 }
 
-export function App() {
+export function App({
+  theme,
+  onToggleTheme,
+  onSignOut,
+}: {
+  theme: Theme;
+  onToggleTheme: () => void;
+  onSignOut: () => void;
+}) {
   // Load persisted conversations exactly once per mount so both initial states agree.
   const initialRef = useRef<Conversation[] | null>(null);
   if (initialRef.current === null) initialRef.current = loadConversations();
@@ -73,7 +75,6 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [paneOpen, setPaneOpen] = useState(false);
   const [hubOpen, setHubOpen] = useState(false);
-  const [theme, setTheme] = useState<Theme>(loadTheme);
   // Per-agent model selection (P29): session-only, sent per request, reset by New chat.
   const [agentModels, setAgentModels] = useState<AgentModels>({});
   const listRef = useRef<HTMLDivElement>(null);
@@ -94,16 +95,6 @@ export function App() {
   useEffect(() => {
     composerRef.current?.focus();
   }, []);
-
-  // Apply + persist the theme on <html> (data-theme drives the CSS custom-property overrides).
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      /* storage unavailable — theme still applies in-memory */
-    }
-  }, [theme]);
 
   const active = conversations.find((c) => c.id === activeId) ?? conversations[0];
   const messages = active?.messages ?? [];
@@ -230,6 +221,32 @@ export function App() {
     setConversations((all) => all.map((c) => (c.id === id ? { ...c, title } : c)));
   }
 
+  function deleteConversation(id: string) {
+    // Refuse while a stream is in flight: the in-flight `updateActive` closure captures
+    // `active.id`, so deleting that conversation mid-answer would silently discard the response.
+    // The Sidebar also disables the control, but this is the load-bearing guard.
+    if (busy) return;
+
+    // Purge the server-side memory graph for this conversation (P49). Deliberately not awaited —
+    // the local delete must feel instant, and `purgeConversationMemory` cannot throw.
+    void purgeConversationMemory(id);
+
+    // Computed out here, then applied with plain setters. Never inside a setConversations updater:
+    // StrictMode double-invokes updater functions, so any side effect there would fire twice.
+    const next = conversations.filter((c) => c.id !== id);
+    if (next.length === 0) {
+      // Never leave the sidebar empty — deleting the last conversation starts a fresh one.
+      const fresh = newConversation();
+      setConversations([fresh]);
+      setActiveId(fresh.id);
+      setAgentModels({});
+      return;
+    }
+    setConversations(next);
+    // Only move the user if the conversation they were viewing is the one that went away.
+    if (id === activeId) setActiveId(next[0].id);
+  }
+
   function setAgentModel(agent: string, model: AgentModel) {
     setAgentModels((m) => ({ ...m, [agent]: model }));
   }
@@ -242,6 +259,7 @@ export function App() {
         onSelect={setActiveId}
         onNew={newChat}
         onRename={renameConversation}
+        onDelete={deleteConversation}
         busy={busy}
       />
       <div className="app">
@@ -256,7 +274,7 @@ export function App() {
             <span className="brand-sub">Counterparty Credit Risk Assistant</span>
           </div>
           <div className="topbar-actions">
-            <ThemeToggle theme={theme} onToggle={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} />
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             <button
               className="topbar-btn"
               onClick={() => setHubOpen(true)}
@@ -272,6 +290,11 @@ export function App() {
               aria-haspopup="dialog"
             >
               Models
+            </button>
+            {/* Last in the group on purpose: keeps existing name-anchored selectors unambiguous and
+                makes the tab-order change purely additive. */}
+            <button className="topbar-btn" onClick={onSignOut}>
+              Sign out
             </button>
           </div>
         </header>

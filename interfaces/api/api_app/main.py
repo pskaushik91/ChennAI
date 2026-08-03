@@ -33,6 +33,7 @@ from chennai_platform.contracts import (  # noqa: E402
     ChatProgressEvent,
     ChatRequest,
     ChatResponse,
+    ConversationDeleteResponse,
     DataQuality,
     ErrorState,
     HealthResponse,
@@ -43,7 +44,7 @@ from chennai_platform.contracts.agent_result import AgentResult, AgentStatus  # 
 from chennai_platform.observability import get_logger  # noqa: E402
 from chennai_platform.shared import CORRELATION_HEADER, new_correlation_id  # noqa: E402
 from chennai_platform.shared.config import ALLOWED_MODELS, load_config  # noqa: E402
-from chennai_platform.shared.llm import get_async_llm_client  # noqa: E402
+from chennai_platform.shared.llm import get_async_llm_client, model_call_kwargs  # noqa: E402
 
 import asyncio  # noqa: E402
 import json  # noqa: E402
@@ -104,6 +105,9 @@ async def _extract_facts(llm, model: str, message: str) -> list[dict]:
                 {"role": "system", "content": _FACT_SYSTEM},
                 {"role": "user", "content": message[:1000]},
             ],
+            # NB: this call uses the configured default model and deliberately ignores
+            # agent_models -- fact extraction is not an agent (P50).
+            **model_call_kwargs(model),
         )
         data = json.loads(resp.choices[0].message.content or "{}")
     except Exception:
@@ -239,13 +243,22 @@ def _validate_agent_models(agent_models: dict[str, str] | None) -> dict[str, str
     return dict(agent_models)
 
 
-def _agent_models_error_response(exc: _AgentModelsError, cid: str) -> JSONResponse:
+def _error_response(code: str, message: str, cid: str, status_code: int = 422) -> JSONResponse:
+    """The canonical error envelope. Used wherever FastAPI's own validation cannot fire.
+
+    A `str` path parameter never trips RequestValidationError, so the conversation-delete route has
+    to produce this shape itself or it would silently break the platform-wide error contract.
+    """
     return JSONResponse(
-        status_code=422,
-        content={"error": {"code": "VALIDATION_ERROR", "message": str(exc),
+        status_code=status_code,
+        content={"error": {"code": code, "message": message,
                            "correlation_id": cid, "details": None}},
         headers={CORRELATION_HEADER: cid},
     )
+
+
+def _agent_models_error_response(exc: _AgentModelsError, cid: str) -> JSONResponse:
+    return _error_response("VALIDATION_ERROR", str(exc), cid)
 
 
 @asynccontextmanager
@@ -271,6 +284,14 @@ async def _lifespan(app: FastAPI):
                 await gateway.aclose()
             except Exception:  # noqa: BLE001 — shutdown must not raise out of the lifespan
                 logger.info("gateway shutdown incomplete", exc_info=False)
+        # memory/CLAUDE.md has always said the API "closes it on shutdown"; until P49 it did not,
+        # so the sync libSQL client's background thread leaked on every shutdown.
+        memory = _STATE.get("memory")
+        if memory is not None:
+            try:
+                memory.close()
+            except Exception:  # noqa: BLE001 — same rule: shutdown never raises
+                logger.info("memory shutdown incomplete", exc_info=False)
 
 
 def create_app() -> FastAPI:
@@ -441,6 +462,48 @@ def create_app() -> FastAPI:
             media_type="text/event-stream",
             headers={CORRELATION_HEADER: cid, "Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    @app.delete("/api/v1/conversations/{conversation_id}",
+                response_model=ConversationDeleteResponse)
+    async def delete_conversation(request: Request, conversation_id: str):
+        """Purge one conversation's memory graph when the user deletes it in the UI (P49).
+
+        Idempotent and deliberately forgiving. The UI has already removed the conversation from
+        its own list before calling this, so there is nothing it could do with a failure: an
+        unknown id is a success with ``nodes_removed=0``, and a store failure is reported as
+        ``deleted=false`` at 200 rather than a 5xx. That follows memory/CLAUDE.md's rule that a
+        memory failure must never block the user — here the user's actual goal (the conversation
+        is gone from their sidebar) has already succeeded.
+
+        Only a malformed id is a real error.
+        """
+        cid = getattr(request.state, "correlation_id", new_correlation_id())
+        if not conversation_id.strip() or len(conversation_id) > 200:
+            return _error_response("VALIDATION_ERROR", "Malformed conversation_id.", cid)
+
+        memory = _ensure_ready().get("memory")
+        if memory is None:
+            # Memory is optional; nothing was ever stored, so the delete is vacuously satisfied.
+            return ConversationDeleteResponse(
+                conversation_id=conversation_id, deleted=True, nodes_removed=0, correlation_id=cid)
+
+        try:
+            # Called inline, matching add_turn/context on the chat path: the libSQL client is
+            # synchronous and shared, and threading one call site alone would introduce a new
+            # concurrency shape against it. Moving ALL memory calls off the loop is the real fix
+            # and is recorded in the root CLAUDE.md Phase 5+ backlog.
+            removed = memory.delete_conversation(conversation_id)
+        except Exception as e:  # noqa: BLE001
+            # Only the exception TYPE is logged and nothing is echoed to the client.
+            logger.info("conversation delete failed: %s", type(e).__name__,
+                        extra={"correlation_id": cid})
+            return ConversationDeleteResponse(
+                conversation_id=conversation_id, deleted=False, nodes_removed=0, correlation_id=cid)
+
+        logger.info("conversation deleted nodes=%d", removed, extra={"correlation_id": cid})
+        return ConversationDeleteResponse(
+            conversation_id=conversation_id, deleted=True, nodes_removed=removed,
+            correlation_id=cid)
 
     return app
 

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 const UI = process.env.UI_URL ?? "http://localhost:5173";
 
@@ -13,7 +13,7 @@ async function ask(page: any, text: string) {
   return page.locator(".bubble.assistant").last();
 }
 
-test("model pane lists orchestrator + 6 agents and applies a per-agent mini override", async ({
+test("model pane lists orchestrator + 6 agents and applies a per-agent Luna override", async ({
   page,
 }) => {
   const consoleErrors: string[] = [];
@@ -33,9 +33,9 @@ test("model pane lists orchestrator + 6 agents and applies a per-agent mini over
   // Default: 7 nano selections.
   await expect(pane.locator('.model-choice.selected:has-text("nano")')).toHaveCount(7);
 
-  // Set NSE/Stress to mini and capture the outgoing request body.
-  await pane.locator('[data-agent="nse-stress"][data-model="gpt-5.4-mini"]').click();
-  await expect(pane.locator('.model-choice.selected:has-text("mini")')).toHaveCount(1);
+  // Set NSE/Stress to Luna and capture the outgoing request body.
+  await pane.locator('[data-agent="nse-stress"][data-model="gpt-5.6-luna"]').click();
+  await expect(pane.locator('.model-choice.selected:has-text("Luna")')).toHaveCount(1);
 
   const requestPromise = page.waitForRequest(
     (r: any) => r.url().includes("/api/v1/chat") && r.method() === "POST",
@@ -43,7 +43,7 @@ test("model pane lists orchestrator + 6 agents and applies a per-agent mini over
   const assistant = await ask(page, "What is our Goldman Sachs NSE utilization?");
   const request = await requestPromise;
   const body = JSON.parse(request.postData() ?? "{}");
-  expect(body.agent_models).toEqual({ "nse-stress": "gpt-5.4-mini" });
+  expect(body.agent_models).toEqual({ "nse-stress": "gpt-5.6-luna" });
 
   // The API honored the override: a grounded provenance-carrying answer came back.
   await expect(assistant.locator(".markdown")).toContainText(/utilization/i, { timeout: 120000 });
@@ -107,12 +107,87 @@ test("a conversation can be renamed from the sidebar", async ({ page }) => {
   await expect(page.locator(".conversation-select", { hasText: "My renamed thread" })).toBeVisible();
 });
 
+test("a conversation can be deleted from the sidebar, with confirmation", async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+  page.on("pageerror", (e) => consoleErrors.push(String(e)));
+
+  await page.goto(UI);
+  // Start from a known state: three conversations, each with a distinguishable title.
+  await page.evaluate(() => localStorage.removeItem("chennai.conversations.v2"));
+  await page.reload();
+  for (const title of ["Alpha thread", "Beta thread"]) {
+    await page.getByRole("button", { name: /New chat/i }).click();
+    const item = page.locator(".conversation-item.active");
+    await item.hover();
+    await item.locator(".conversation-edit").click();
+    const input = page.getByRole("textbox", { name: "Conversation title" });
+    await input.fill(title);
+    await input.press("Enter");
+  }
+  const before = await page.locator(".conversation-item").count();
+  expect(before).toBeGreaterThanOrEqual(3);
+
+  // Cancel is non-destructive.
+  const beta = page.locator(".conversation-item", { hasText: "Beta thread" });
+  await beta.hover();
+  await beta.locator(".conversation-delete").click();
+  await expect(page.getByRole("group", { name: "Delete Beta thread?" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel deleting Beta thread" }).click();
+  await expect(page.locator(".conversation-item")).toHaveCount(before);
+
+  // Confirm removes it — and issues the real browser DELETE, which always preflights. A
+  // TestClient never sends an OPTIONS, so this is the only place the CORS path is exercised.
+  const [deleteReq, deleteResp] = await Promise.all([
+    page.waitForRequest((r) => r.method() === "DELETE" && r.url().includes("/api/v1/conversations/")),
+    page.waitForResponse((r) => r.request().method() === "DELETE"),
+    (async () => {
+      await beta.hover();
+      await beta.locator(".conversation-delete").click();
+      await page.getByRole("button", { name: "Confirm delete Beta thread" }).click();
+    })(),
+  ]);
+  expect(deleteReq.url()).toContain("/api/v1/conversations/");
+  expect(deleteResp.status()).toBe(200);
+  await expect(page.locator(".conversation-item")).toHaveCount(before - 1);
+  await expect(page.locator(".conversation-select", { hasText: "Beta thread" })).toHaveCount(0);
+
+  // A delete survives a reload (localStorage was rewritten, not just the in-memory list).
+  await page.reload();
+  await expect(page.locator(".conversation-select", { hasText: "Beta thread" })).toHaveCount(0);
+
+  // Deleting every remaining conversation must leave exactly ONE fresh one, never zero.
+  for (let guard = 0; guard < 10; guard++) {
+    const remaining = await page.locator(".conversation-item").count();
+    if (remaining <= 1) break;
+    const first = page.locator(".conversation-item").first();
+    await first.hover();
+    await first.locator(".conversation-delete").click();
+    await first.locator(".conversation-confirm").click();
+    await expect(page.locator(".conversation-item")).toHaveCount(remaining - 1);
+  }
+  await expect(page.locator(".conversation-item")).toHaveCount(1);
+
+  // Delete the last one: the list refills with a fresh empty conversation.
+  const last = page.locator(".conversation-item").first();
+  await last.hover();
+  await last.locator(".conversation-delete").click();
+  await last.locator(".conversation-confirm").click();
+  await expect(page.locator(".conversation-item")).toHaveCount(1);
+  await expect(page.locator(".bubble")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: /Ask a counterparty credit risk question/i }),
+  ).toBeVisible();
+
+  expect(consoleErrors, `console errors: ${consoleErrors.join("; ")}`).toHaveLength(0);
+});
+
 test("model toggle shows the full model names", async ({ page }) => {
   await page.goto(UI);
   await page.getByRole("button", { name: "Models" }).click();
   const pane = page.locator(".model-pane");
   await expect(pane.locator('.model-choice[data-model="gpt-5.4-nano"]').first()).toHaveText("GPT 5.4 nano");
-  await expect(pane.locator('.model-choice[data-model="gpt-5.4-mini"]').first()).toHaveText("GPT 5.4 mini");
+  await expect(pane.locator('.model-choice[data-model="gpt-5.6-luna"]').first()).toHaveText("GPT 5.6 Luna");
 });
 
 test("System Architecture overlay shows the flowchart and block details on hover", async ({ page }) => {

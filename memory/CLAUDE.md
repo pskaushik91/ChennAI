@@ -28,6 +28,10 @@ empty.
 - **Per-conversation only** — no cross-conversation or user-level memory, no auth, no remote libSQL.
 - **A memory failure must never block or unground an answer.** The API swallows errors; the turn still
   returns, still grounded.
+- **Deletes are per-conversation and idempotent.** `delete_conversation` is scoped by
+  `conversation_id`, removes edges before nodes (there are no foreign keys, so this ordering means an
+  interrupted delete can never leave edges pointing at removed nodes), leaves every other
+  conversation untouched, and returns 0 for an unknown id rather than raising.
 - **`close()` matters.** The sync client keeps a background thread alive; scripts and tests must
   close. The API process reuses one long-lived instance and closes it on shutdown.
 - Fictional demo conversation data only; no secrets, no domain/credit data.
@@ -36,12 +40,17 @@ empty.
 `ConversationMemory`, consumed by import — and **only** by [interfaces/api](../interfaces/CLAUDE.md):
 - `add_turn(conversation_id, role, content, entities=[{counterparty_id, display_name}], facts=[{key, value}])`
 - `context(conversation_id) -> str` (empty string when there is nothing yet)
+- `delete_conversation(conversation_id) -> int` — purges every node and edge for that id, returning
+  how many nodes were removed (P49)
 - `close()`
 
 ## Verification
 Turns, entities, and facts persist per conversation; `context()` recalls the user's name, interests,
 and recently discussed counterparties; different `conversation_id`s are fully isolated; a new id
-yields empty context; and an induced memory error still returns a grounded answer.
+yields empty context; `delete_conversation` empties that id's context, leaves a sibling conversation
+intact, returns 0 for an unknown id, and is safe to repeat; and an induced memory error still returns
+a grounded answer. These live in `tests/integration/test_chat_memory.py` — added with P49, which is
+this component's first test file; before that the section above described untested behaviour.
 
 **Before changing:** schema or interface changes touch only [interfaces/api](../interfaces/CLAUDE.md)
 — keep it that way.

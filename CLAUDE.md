@@ -85,7 +85,12 @@ These live one level above this directory. They are **read-only references; neve
    contracts. React + TypeScript for the chat UI. A separate SQLite DB per source-system simulator;
    Atlatica's knowledge graph and the chat memory are their own private libSQL databases (nodes/edges
    + recursive CTEs). No Kafka, Redis, Kubernetes, auth providers, or cloud infra.
-10. **No app authentication** in the local POC. This does not weaken secret protection.
+10. **No app authentication** in the local POC: no identity provider, no server-side session, no
+    token or cookie, no per-user data partition, and an unauthenticated API. The chat UI does carry a
+    **client-side demo sign-in gate** (fixed demo credentials, a `sessionStorage` flag) whose only
+    purpose is to present a realistic landing page — it is **not a security control** and must never
+    be described as one (**P48**). Real authn/authz remains Phase 5+ (§9, D5). This does not weaken
+    secret protection.
 11. **Complete-data, LLM-side analysis.** For any analytical question (rankings, averages, counts,
     filters, segments) a data tool returns the **complete** relevant dataset — never truncated or
     pre-ranked — and the **LLM** performs the analysis over it. No code-side per-query compute engine
@@ -151,7 +156,9 @@ by reading SQLite directly.
 5. Run live, bounded end-to-end smoke tests using the configured model, on fictional data only.
 6. Open the chat webpage and use browser automation (prefer Playwright) to verify real user-facing
    behaviour.
-7. Confirm the initial page is usable, polished, and free of browser-console errors.
+7. Confirm the initial page is usable, polished, and free of browser-console errors — including the
+   demo sign-in gate, which must itself be polished, keyboard-operable, and axe-clean in both themes
+   before the chat is reached.
 8. Submit a plain-English NSE utilization question; confirm the user message and the grounded
    assistant answer both appear in the conversation.
 9. Confirm the answer is readable and displays provenance, source/tool attribution, as-of date, and
@@ -208,7 +215,9 @@ retrieval 8200, MCP gateway 8300, public API 8400, chat UI dev server 5173.
 Full stdio-only MCP replacement + per-domain MCP servers (D1 aliases, per-domain credentials/audit);
 a BYOA agent registry + a dedicated RWA-movement agent (D12); quality-gate infra (CI, coverage floor,
 load smoke, visual regression, OpenAPI schema-drift snapshots); the D5 governance layer (MadAuth JWT,
-Quill, MRM/NAC — would amend rule 10); infra (Docker, Kafka, Redis, Kubernetes, cloud); a dedicated
+Quill, MRM/NAC — would amend rule 10 again; **P48** already narrowed it to admit the cosmetic demo
+sign-in gate, and real authn/authz is still unbuilt); moving all chat-memory calls off the event loop
+(the libSQL client is synchronous — **P49**); infra (Docker, Kafka, Redis, Kubernetes, cloud); a dedicated
 graph DB (Neo4j) if scale outgrows libSQL; OpenTelemetry; versioned contract packaging; chaos-style
 fault runs + live-LLM adversarial probes; service feature depth (four-eyes limit workflow, live
 user-authored stress runs, worklogs/edit history, tick-level feeds, position-level attribution,
@@ -220,6 +229,16 @@ cannot carry per-claim provenance (rule 4) and would displace the code-side merg
 P45 isolation semantics; its `output_type` would let the LLM author provenance; its Sessions are
 superseded by P12/P16; and its top-level `agents` package collides with this repo's. The two real
 defects the assessment surfaced were fixed directly instead — see **P47**.
+
+Also **considered and rejected:** migrating the whole LLM layer from `/v1/chat/completions` to
+`/v1/responses`. Chat completions is the de-facto provider-portable wire shape (vLLM, Ollama, LiteLLM
+and most gateways implement it); Responses is materially OpenAI-specific, so adopting it would trade a
+replaceable seam for a locked-in one against rule 1. Its concrete benefits do not apply here either:
+server-side web/file search is barred by rule 3, and `previous_response_id` conversation state is
+already owned by the P12/P16 memory graph and would move that state to the provider against rule 2.
+The cost is not the 8 call sites but the ~13 `ScriptedLLM` doubles and both agent loops, re-opening
+the whole deterministic acceptance record. Revisit only as its own phase, and note the Agents-SDK
+reasons above do **not** transfer — Responses is a wire API, not an agent framework. See **P50**.
 
 ## 10. Before changing this file
 

@@ -46,11 +46,21 @@ in a larger string. `.env` and `*.db` stay git-ignored; never force-add.
 ### LLM access
 `get_llm_client()` / `get_async_llm_client()` (its `AsyncOpenAI` twin, used on the async agent/API
 path — P45) are the **only** LLM entry points in the entire POC. Both build from config alone: no
-hard-coded provider endpoint, no hard-coded model name anywhere. Both set a bounded per-request
+hard-coded provider endpoint, no hard-coded provider key, and no hard-coded model **default** anywhere
+— the default model comes from `OPENAI_MODEL` only. Both set a bounded per-request
 timeout (`LLM_TIMEOUT_SECONDS`, default 60) — the SDK default of 600 s lets one stalled provider call
 outlast a whole specialist budget (observed live, P45). `ALLOWED_MODELS = {gpt-5.4-nano,
-gpt-5.4-mini}` is the fixed set the UI may select per agent; the API enforces it at its boundary.
-Deterministic test doubles are injectable for non-live tests.
+gpt-5.6-luna}` is the fixed set the UI may select per agent; the API enforces it at its boundary
+(P29, P50). Deterministic test doubles are injectable for non-live tests.
+
+`model_call_kwargs(model)` lives here too, beside the factories: provider **capability quirks** for
+allow-listed models, applied at every `chat.completions.create()` call site in the repo. It returns a
+fresh dict, and `{}` for any model not in its table — so unlisted models, including whatever
+`OPENAI_MODEL` is, behave exactly as before. It exists because `gpt-5.6-luna` rejects function tools
+on `/v1/chat/completions` unless `reasoning_effort="none"` is sent explicitly (P50). This is an
+allow-list-scoped capability fact, the same sanctioned category as `ALLOWED_MODELS` — **not** a model
+default, and it must never leak a model name into a config dump (`OPENAI_MODEL` is in
+`SECRET_ENV_KEYS`, so keep the table out of `redact_config()` payloads).
 
 ## Interfaces
 Owns the Pydantic v2 models (which double as the JSON-Schema source), `load_config()`,

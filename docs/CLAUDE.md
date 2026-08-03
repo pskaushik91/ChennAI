@@ -36,6 +36,10 @@ These apply project-wide and cannot be loosened by a document:
 - **Enterprise auth/governance concepts are production context, not POC scope** (D5): MadAuth JWT,
   Quill, and MRM/NAC are documented here and implemented nowhere. The POC has no application
   authentication (root rule 10) — which does **not** weaken secret protection (root §6).
+- **A demo sign-in gate is not authentication.** The chat UI's landing page asks for fixed demo
+  credentials and sets a `sessionStorage` flag, purely so the POC presents a realistic entry point
+  (**P48**). It runs entirely in the browser, sends nothing to the API, guards no endpoint, and
+  partitions no data. Never describe it as authentication, access control, or a security boundary.
 - **Limit monitoring is NOT in that set.** LimMon is a fully implemented component — a running
   simulator on port 8103, `limits.*` gateway tools, and its own specialist agent (decision **P44**).
   Never list it as an out-of-scope governance concept.

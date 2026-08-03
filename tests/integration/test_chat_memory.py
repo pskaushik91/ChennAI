@@ -1,0 +1,124 @@
+"""Tests for the per-conversation chat-memory graph (P12/P16), including delete (P49).
+
+This is the first test file for `memory/` — before P49 its CLAUDE.md documented a Verification
+section that nothing actually exercised. Needs no stack and no LLM: the store is a pure persistence
+component and the DB path is redirected to a tmp file via CHAT_MEMORY_DB.
+
+`close()` matters here (memory/CLAUDE.md): the sync libSQL client keeps a background thread alive,
+so every test closes in a finally.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from memory import ConversationMemory  # noqa: E402
+
+CP = [{"counterparty_id": "GS_001_NYC", "display_name": "Goldman Sachs Intl (demo)"}]
+CP2 = [{"counterparty_id": "DB_002_FRA", "display_name": "Deutsche Bank AG (demo)"}]
+
+
+@pytest.fixture()
+def mem(tmp_path, monkeypatch):
+    monkeypatch.setenv("CHAT_MEMORY_DB", str(tmp_path / "chat_memory.db"))
+    store = ConversationMemory()
+    try:
+        yield store
+    finally:
+        store.close()
+
+
+# --- persistence + isolation (previously untested claims) ---------------------------------------
+
+
+def test_a_fresh_conversation_has_empty_context(mem):
+    assert mem.context("brand-new-id") == ""
+
+
+def test_turns_entities_and_facts_are_recalled(mem):
+    mem.add_turn("c1", "user", "Hi, I'm Priya and I care about counterparty credit risk.",
+                 entities=CP, facts=[{"key": "user_name", "value": "Priya"},
+                                     {"key": "interest:credit risk", "value": "credit risk"}])
+    ctx = mem.context("c1")
+    assert "Priya" in ctx
+    assert "credit risk" in ctx
+    assert "Goldman Sachs Intl (demo)" in ctx
+
+
+def test_most_recent_counterparty_comes_first(mem):
+    # This ordering is what lets a follow-up "what about its limits?" resolve.
+    mem.add_turn("c1", "user", "Goldman NSE?", entities=CP)
+    mem.add_turn("c1", "user", "And Deutsche Bank?", entities=CP2)
+    ctx = mem.context("c1")
+    assert ctx.index("Deutsche Bank AG (demo)") < ctx.index("Goldman Sachs Intl (demo)")
+
+
+def test_conversations_are_fully_isolated(mem):
+    mem.add_turn("c1", "user", "Goldman", entities=CP,
+                 facts=[{"key": "user_name", "value": "Priya"}])
+    mem.add_turn("c2", "user", "Deutsche", entities=CP2)
+    assert "Priya" in mem.context("c1")
+    assert "Priya" not in mem.context("c2")
+    assert "Goldman" not in mem.context("c2")
+
+
+# --- delete (P49) -------------------------------------------------------------------------------
+
+
+def test_delete_removes_the_conversation_and_reports_a_count(mem):
+    mem.add_turn("c1", "user", "Goldman NSE?", entities=CP,
+                 facts=[{"key": "user_name", "value": "Priya"}])
+    assert mem.context("c1") != ""
+
+    removed = mem.delete_conversation("c1")
+    assert removed > 0, "expected the node count that was purged"
+    assert mem.context("c1") == ""
+
+
+def test_delete_leaves_sibling_conversations_untouched(mem):
+    mem.add_turn("c1", "user", "Goldman", entities=CP,
+                 facts=[{"key": "user_name", "value": "Priya"}])
+    mem.add_turn("c2", "user", "Deutsche", entities=CP2,
+                 facts=[{"key": "user_name", "value": "Arun"}])
+
+    mem.delete_conversation("c1")
+
+    assert mem.context("c1") == ""
+    survivor = mem.context("c2")
+    assert "Arun" in survivor
+    assert "Deutsche Bank AG (demo)" in survivor
+
+
+def test_deleting_an_unknown_conversation_returns_zero_and_does_not_raise(mem):
+    # The UI calls this fire-and-forget for ids that may never have reached the server.
+    assert mem.delete_conversation("never-existed") == 0
+
+
+def test_delete_is_idempotent(mem):
+    mem.add_turn("c1", "user", "Goldman", entities=CP)
+    first = mem.delete_conversation("c1")
+    second = mem.delete_conversation("c1")
+    assert first > 0 and second == 0
+    assert mem.context("c1") == ""
+
+
+def test_a_deleted_conversation_id_can_be_written_again(mem):
+    """Nothing about the delete may poison the id — the UNIQUE(conversation_id, kind, key)
+    upsert rows must be genuinely gone, not merely unreachable."""
+    mem.add_turn("c1", "user", "Goldman", entities=CP,
+                 facts=[{"key": "user_name", "value": "Priya"}])
+    mem.delete_conversation("c1")
+
+    mem.add_turn("c1", "user", "Deutsche", entities=CP2,
+                 facts=[{"key": "user_name", "value": "Arun"}])
+    ctx = mem.context("c1")
+    assert "Arun" in ctx
+    assert "Deutsche Bank AG (demo)" in ctx
+    assert "Priya" not in ctx
+    assert "Goldman Sachs Intl (demo)" not in ctx

@@ -20,7 +20,9 @@ _ENV_PATH = _REPO_ROOT / ".env"
 
 # Phase 3 (P29): the fixed set of models the UI may select per agent. Enforced at the
 # API boundary (a disallowed model -> VALIDATION_ERROR); the contract stays transport-neutral.
-ALLOWED_MODELS: frozenset[str] = frozenset({"gpt-5.4-nano", "gpt-5.4-mini"})
+# P50 replaced gpt-5.4-mini with gpt-5.6-luna. Any model added here must also be checked against
+# `model_call_kwargs()` in .llm — Luna, for one, cannot call tools without a per-model parameter.
+ALLOWED_MODELS: frozenset[str] = frozenset({"gpt-5.4-nano", "gpt-5.6-luna"})
 
 
 @dataclass(frozen=True)
