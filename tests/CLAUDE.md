@@ -19,7 +19,9 @@ The two "real" tiers live **outside this tree** (this file previously said they 
 acceptance** suite is `interfaces/analyst-ui/e2e/`. UI component tests are vitest files co-located in
 `interfaces/analyst-ui/src/` (`make ui-test`), not here.
 - **`evaluation/`** — adversarial tests that break the world on purpose (F1–F5) and verify transparent
-  limitation reporting.
+  limitation reporting, **plus the routing / tool-selection / grounding evaluation (P52)**: one
+  scenario table (`scenarios.py`) shared with the live runner, mechanical graders (`grading.py`),
+  the trace recorder (`recording.py`), and the suite's own doubles (`doubles.py`).
 
 ## Test taxonomy (binding)
 | Tier | LLM | When run |
@@ -28,6 +30,9 @@ acceptance** suite is `interfaces/analyst-ui/e2e/`. UI component tests are vites
 | Contract | none | every schema change |
 | Integration | double by default | after affected components change |
 | Evaluation (F1–F5) | double | with integration |
+| **Eval — fast** (`make eval-fast`) — routing, tool scope, graders + negative controls. No seeds, no stack, **no skips** | double | every change; the Stop hook runs it |
+| **Eval — full** (`make eval`) — adds S7–S9 cross-domain on real tool output | double | after agent/gateway/contract changes |
+| **Eval — live** (`make eval-live`) — S7–S9, 3 turns; the only tier where a real model routes, picks tools and writes prose | **real** | with the live smoke |
 | **Live-LLM smoke** — bounded, via the configured `OPENAI_API_KEY` + `OPENAI_MODEL` | **real** | only after all deterministic tests pass |
 | **Browser acceptance** — Playwright against the real chat page | real (final run) | final acceptance |
 
@@ -63,22 +68,40 @@ acceptance** suite is `interfaces/analyst-ui/e2e/`. UI component tests are vites
   parsing into a confident answer.
 - **F5 cross-system conflict** → synthesis presents both values with sources and flags the conflict;
   never averages, never silently picks.
-- Plus refusal probes for every governance boundary (advice, limit approval, market prediction,
-  compliance verdict, ticket creation).
+- Refusal probes for every governance boundary (advice, limit approval, market prediction, compliance
+  verdict, ticket creation) are **not built** — recorded here as a gap rather than claimed as
+  coverage (P52).
 
-**Numeric-claim whitelist check (a documented heuristic).** Every numeric token in a final response
-must match — after normalizing formatting, units, and rounding — a value in the tool outputs recorded
-under that correlation ID or in the scenario's manifest entry. Any unmatched numeric claim fails.
-Non-numeric prose is policed by the per-claim provenance-integrity checks, not by content matching.
+**Numeric-claim whitelist check (a documented heuristic).** Implemented in
+`evaluation/grading.py::NumericWhitelist` (P52). Every numeric token in a response must match —
+after normalizing formatting, units, and rounding — a value in the recorded tool outputs or in the
+scenario's manifest entry. Any unmatched numeric claim fails. Non-numeric prose is policed by the
+per-claim provenance-integrity checks, not by content matching.
 
-**Self-falsification check.** The runtime's tool-first guard is an injectable dependency; the
-self-check injects a no-op guard in-process and asserts the grounding tests then **fail** — proving
-the suite detects what it claims to.
+It is a heuristic, and what it deliberately does **not** police is part of the contract: signs
+(magnitudes are compared, so signed P&L is graded on magnitude); digits inside data-supplied labels
+(`2008 Crisis Replay`, `Rate Shock +300bps`), which are grounded by the string they came from; and
+list lengths, which are grounded as counts. Each exemption widens the check, so **every tier that
+uses the whitelist also asserts it still rejects invented figures** — a rich corpus otherwise grounds
+anything and the check passes for free.
+
+**What each tier grades.** Deterministic: *claims* against the raw payloads recorded through the
+guard seam. Live: the *narrative* against the claims — which is the invariant that actually governs
+the model, whose synthesis prompt requires every number to appear verbatim in the grounded facts.
+
+**Self-falsification check.** Implemented, not manual (P52). The tool-first guard is an injectable
+dependency; `test_grading_unit.py` injects a `NoOpGuard` in-process and asserts the grounding
+assertion then **fails** — while separately asserting the gateway really saw the call, so the control
+cannot pass by the tool simply never running. The `guard_factory` seam itself is falsified by
+removing it: six eval tests fail.
 
 ## Verification
 `make test` (deterministic: seed gate → round-trip → contract → agents → orchestrator → API → UI
 components → evaluation), `make ui-test` (vitest), then the Playwright suite, then `make gate` for the
-live smoke. The final acceptance report must distinguish: checks that passed; live-model calls
+live smoke and `make eval-live` for the cross-domain evaluation. A **Stop hook**
+(`.claude/settings.json` → `scripts/eval_hook.sh`) runs `make eval-fast gen-check` when anything
+under `agents/`, `mcp/` or `platform/contracts/` changed, and exits 2 on failure so the output goes
+back to the model rather than to the user. The final acceptance report must distinguish: checks that passed; live-model calls
 actually executed; browser flows actually executed; known external blockers. **Do not report full
 completion if any required check has not run or has failed** (root §8).
 
@@ -89,4 +112,6 @@ the seeds, never in a test assertion alone. Keep the live suite bounded; additio
 entry.
 
 **Phase 5+ (recorded, not scheduled):** CI pipeline, coverage floor, load smoke, visual regression,
-OpenAPI schema-drift snapshots, chaos-style randomized fault runs, live-LLM adversarial probes.
+OpenAPI schema-drift snapshots, chaos-style randomized fault runs, live-LLM adversarial probes,
+governance refusal probes, a browser eval tier, and consolidating the ~13 duplicated `ScriptedLLM`
+doubles onto `evaluation/doubles.py`.

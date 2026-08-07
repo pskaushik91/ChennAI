@@ -37,3 +37,7 @@ memory/_data/
 # Playwright artifacts
 interfaces/analyst-ui/test-results/
 interfaces/analyst-ui/playwright-report/
+
+# Claude Code: .claude/settings.json is shared (the P52 eval Stop hook) and IS committed;
+# settings.local.json is personal (permissions, overrides) and is not.
+.claude/settings.local.json

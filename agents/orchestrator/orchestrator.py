@@ -55,6 +55,13 @@ logger = get_logger("orchestrator")
 # upstream. ``status`` is set only on ``agent_finished``.
 ProgressCallback = Callable[[str, Optional[str], Optional[str]], None]
 
+# guard_factory(agent_name) -> ToolFirstGuard. Evaluation-only seam (P52): the guard is already an
+# injectable dependency on every specialist's ``answer()`` (shared rule 1), but a fan-out turn built
+# its guards internally, so the recorded tool results died with the specialist. Supplying a factory
+# lets the eval suite own them and read back exactly which tools grounded which agent. Default None
+# is today's behaviour — ``run_agent`` constructs its own.
+GuardFactory = Callable[[str], Any]
+
 # Parallel fan-out limits (P45). Env-overridable, same pattern as the gateway/retrieval clients.
 #   timeout — a specialist can legitimately make ~12 model round-trips (5 tool-loop iterations +
 #     6 narration iterations + a flush), so this is generous; it exists to stop a hung provider
@@ -681,6 +688,7 @@ async def run_orchestrator(
     memory_context: Optional[str] = None,
     agent_models: Optional[dict[str, str]] = None,
     progress: Optional[ProgressCallback] = None,
+    guard_factory: Optional[GuardFactory] = None,
 ) -> AgentResult:
     gateway = gateway or make_gateway_client()
     resolver = resolver or RegistryResolver()
@@ -755,6 +763,7 @@ async def run_orchestrator(
                     question=question, history=history, llm=llm, model=_model_for(name),
                     correlation_id=correlation_id, gateway=gateway, resolver=resolver,
                     memory_context=memory_context,
+                    guard=guard_factory(name) if guard_factory is not None else None,
                 ),
                 timeout=SPECIALIST_TIMEOUT_SECONDS,
             )

@@ -4,7 +4,7 @@
 PY := ./.venv/bin/python
 PIP := ./.venv/bin/pip
 
-.PHONY: help setup seeds ingest ingest-full dev-up dev-down test test-contract gate model-check gen gen-check ui-install ui-test clean
+.PHONY: help setup seeds ingest ingest-full dev-up dev-down test test-contract eval eval-fast eval-live gate model-check gen gen-check ui-install ui-test clean
 
 help:
 	@echo "ChennAI targets:"
@@ -17,7 +17,10 @@ help:
 	@echo "  dev-down     stop the stack"
 	@echo "  gen          regenerate the derived architecture/tool artifacts"
 	@echo "  gen-check    fail if those artifacts are stale (also asserted by the contract suite)"
-	@echo "  test         run all pytest suites"
+	@echo "  test         run all pytest suites (includes eval)"
+	@echo "  eval-fast    routing/tool/grounding eval — no seeds, no stack, zero skips (P52)"
+	@echo "  eval         full eval incl. S7-S9 cross-domain on real tool output (needs stack)"
+	@echo "  eval-live    S7-S9 against the configured model — 3 turns (needs .env + stack)"
 	@echo "  ui-test      run UI component tests (vitest)"
 	@echo "  gate         run the live-LLM gate smoke (needs .env + stack)"
 	@echo "  model-check  live capability probe of every allow-listed model (needs .env; not in gate)"
@@ -63,6 +66,24 @@ test:
 
 test-contract:
 	PYTHONPATH=$(CURDIR) $(PY) -m pytest tests/contract -q
+
+# Evaluation suite (P52). Three scopes, split by what they depend on — because a suite that can
+# silently skip must never be the thing guarding a change.
+#   eval-fast  no seeds, no stack, no model, and EVAL_FAIL_ON_SKIP makes any skip a failure.
+#              This is what the Stop hook runs.
+#   eval       adds S7-S9 cross-domain grading against real tool output; skips without the stack.
+#              Already covered by `make test`, which runs all of tests/.
+#   eval-live  the only tier where a real model chooses the tools and writes the prose.
+eval-fast:
+	EVAL_FAIL_ON_SKIP=1 PYTHONPATH=$(CURDIR) $(PY) -m pytest \
+	  tests/evaluation/test_grading_unit.py tests/evaluation/test_routing.py \
+	  tests/evaluation/test_unresolved_entity.py -q -rs
+
+eval:
+	PYTHONPATH=$(CURDIR) $(PY) -m pytest tests/evaluation -q -rs
+
+eval-live:
+	PYTHONPATH=$(CURDIR) $(PY) scripts/eval_live.py
 
 gate:
 	PYTHONPATH=$(CURDIR) $(PY) scripts/live_smoke.py

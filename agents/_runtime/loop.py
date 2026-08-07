@@ -303,6 +303,24 @@ async def _execute_tool_call(
             resolutions[asked] = {
                 "counterparty_id": res.counterparty_id, "display_name": payload["display_name"],
             }
+        else:
+            # A resolution that found nothing is a REAL failure of this turn and must be recorded
+            # as one. Previously it returned here silently: `invocations` stayed empty, so a
+            # specialist that tried to answer a data question and could not identify the entity
+            # was indistinguishable from one that was never asked a data question at all, and
+            # `build_standard_result` returned OK with no claims AND no limitation. On a
+            # cross-domain turn that let the orchestrator present an answer covering this
+            # specialist's domain while the specialist had contributed nothing — the user could
+            # not tell the system had never looked. Root rule 3 requires the limitation be stated.
+            invocations.append(
+                ToolInvocation(
+                    tool="resolve_counterparty",
+                    ok=False,
+                    error_code=("ENTITY_AMBIGUOUS" if res.status == "ambiguous"
+                                else "ENTITY_NOT_FOUND"),
+                    error_message=asked,
+                )
+            )
         return payload
 
     if name in spec.gateway_tool_names:

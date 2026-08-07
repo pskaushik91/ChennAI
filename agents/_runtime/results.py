@@ -137,13 +137,37 @@ def build_standard_result(
 
     - grounded data present  -> OK + claims (+ warnings) from ``claim_builder``
     - a data tool was tried and failed -> FAILED + an honest, nudging limitation
+    - **entity resolution failed and nothing recovered** -> FAILED + a limitation naming what
+      could not be identified (P52 follow-up)
     - no data tool needed (greeting/off-topic) -> OK with no claims (runtime narrates naturally)
+
+    The third case used to fall into the fourth, because a failed ``resolve_counterparty`` never
+    reached ``invocations``. A specialist that could not identify the entity therefore looked
+    exactly like one that was never asked a data question. Note the ordering that makes the fix
+    safe: this branch runs only when ``results`` is empty, so a specialist that fails resolution
+    and then RECOVERS — as ``nse-stress`` does via ``credit_risk.list_counterparties`` — still
+    returns OK with its claims.
     """
     results = {t: guard.get_all(t) for t in data_tools if guard.get(t) is not None}
     if not results:
         failed = [i for i in invocations if not i.ok]
         if failed:
             last = failed[-1]
+            if last.tool == "resolve_counterparty":
+                # Entity resolution failed and nothing was recovered, so this specialist has
+                # nothing to say. Report that plainly instead of returning a silent OK: on a
+                # cross-domain turn the orchestrator rolls this up to PARTIAL, which is what
+                # stops the final answer from appearing to cover a domain nobody queried.
+                asked = (last.error_message or "").strip()
+                named = f" “{asked}”" if asked else ""
+                opening = (f"More than one counterparty matches{named}"
+                           if last.error_code == "ENTITY_AMBIGUOUS"
+                           else f"I couldn't identify a counterparty matching{named}")
+                return (
+                    AgentStatus.FAILED, [], [],
+                    [f"{opening}, so I have no {source_display} data to report for it. Give me "
+                     f"the counterparty ID or an exact alias and I'll pull it. {nudge}"],
+                )
             return (
                 AgentStatus.FAILED, [], [],
                 [f"I couldn't pull that from {last.tool} (source: {source_display}) — "

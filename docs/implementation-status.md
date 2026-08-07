@@ -754,3 +754,107 @@ Migrating the whole layer to `/v1/responses` was considered and rejected (root `
 
 ### External blockers
 - None.
+
+---
+
+## Post-Phase-4 — Evaluation suite for routing, tool selection and grounding (P52)
+**Date:** 2026-08-07 · **Status: COMPLETE**
+
+**Why.** 313 deterministic tests could not answer whether the orchestrator calls the right
+sub-agents, whether they call the right tools, whether data comes from the right source system, or
+whether the answer invents numbers. Every deterministic test injects a scripted LLM double, and a
+double cannot mis-route, mis-select a tool, or hallucinate. Four capabilities the docs asserted
+already existed did not exist in code (numeric whitelist, automated self-falsification, refusal
+probes, S7–S9 orchestrator tests).
+
+**Built**
+- `run_orchestrator(guard_factory=...)` — the single production change, ~4 lines. Every specialist
+  already accepted an injectable `guard`; only fan-out turns built them internally. Routing capture
+  needed no change at all (`progress` already emits `agent_started`/`agent_finished`).
+- `tests/evaluation/`: `scenarios.py` (S7–S9 as data, expectations read from the seed manifest),
+  `grading.py` (`NumericWhitelist` + routing/tool/source assertions), `recording.py`
+  (`RecordingGuard`, `NoOpGuard`, `EvalTrace`), `doubles.py` (`EvalLLM`, `FabricatingLLM`,
+  `FakeGateway` backed by the **real** registry so scope changes cannot pass unnoticed).
+- `make eval-fast` / `make eval` / `make eval-live`; `scripts/eval_live.py`; a Claude Code **Stop
+  hook** (`.claude/settings.json` → `scripts/eval_hook.sh`) running `make eval-fast gen-check` only
+  when `agents/`, `mcp/` or `platform/contracts/` changed.
+
+**Verified**
+- **361 pytest passed, 1 skipped** (was 313), `make gen-check` clean, `make gate` unchanged.
+- `make eval-fast`: **34 passed, zero skips, no stack**. `EVAL_FAIL_ON_SKIP=1` proven to turn a skip
+  into exit 1 — checked against the full suite, which has one intentional skip.
+- `make eval-live`: **3/3 turns passed on `gpt-5.4-nano`** — S7/S8/S9 each routed to the expected
+  specialists, called the expected tools, reached the expected source systems, carried per-claim
+  provenance, and stated no ungrounded figure.
+- Hook: exits 0 when clean, **exit 2** with the failing output when `eval-fast` fails.
+
+**Falsification (each check proven to have teeth)**
+- Removing `guard=guard_factory(name)` from `_run_one` → **6 eval tests fail**. Restored, green.
+- Substituting a real guard where the control injects `NoOpGuard` → the grounding assertion passes,
+  so the control's `pytest.raises` would fail. The control also asserts the gateway really saw the
+  call, so it cannot pass by the tool simply never running.
+- Every whitelist tier asserts the whitelist still rejects invented figures, because the three
+  exemptions below widen it and a rich corpus would otherwise ground anything.
+
+**Findings from the first live run (recorded, not smoothed over)**
+- Three whitelist false-positive classes were real and are now documented exemptions: **signs**
+  (signed P&L reads `$-1.14B`; magnitudes are compared), **digits inside data-supplied labels**
+  (`2008 Crisis Replay`, `Rate Shock +300bps`, `~15 min`), and **list counts** (`44 linked issues`).
+- The live corpus was originally reconstructed by re-reading each used tool from the gateway. The
+  first run disproved it — the model legitimately fetched several reporting periods and the re-read
+  guessed one. The live tier now grades the *narrative against the claims*, which is the invariant
+  the synthesis prompt actually imposes.
+- The S7 fixture originally named the entity by **display name** ("Golden State Securities"), which
+  the resolver returns NOT_FOUND for. Per D10 the seeds resolve by *alias* — "Goldman Sachs" →
+  `GS_001_NYC` — and `live_smoke.py` words its S1 turn the same way. A fixture bug, not a product bug.
+- **A real defect, since fixed — see P53 below.** `nse-stress` recovers from a failed entity
+  resolution by calling `credit_risk.list_counterparties`; `limmon` has no equivalent tool and
+  cannot. On an unresolvable name limmon returned `OK` with zero claims **and zero limitations**, so
+  the turn reported success while contributing nothing. This is the first defect the evaluation
+  suite caught, and no existing test could have caught it.
+
+**Not built (recorded, not claimed):** governance refusal probes; a browser eval tier; consolidating
+the ~13 duplicated `ScriptedLLM` doubles; lint/typecheck in the hook — root CLAUDE.md §6 requires
+formatting and type checking after every component change, but **ruff, mypy, black and flake8 are all
+absent from `.venv`** and there is no `lint`/`typecheck` target, so that instruction is presently
+unenforceable.
+
+### External blockers
+- None.
+
+---
+
+## Post-Phase-4 — Failed entity resolution now reports a limitation (P53)
+**Date:** 2026-08-07 · **Status: COMPLETE**
+
+**Why.** The first defect the P52 evaluation suite caught. A specialist that could not identify the
+entity returned `OK` with zero claims and zero limitations, so a cross-domain answer presented a
+"Limit status" section built entirely from MadRisk while LimMon had contributed nothing, with no
+PARTIAL quality and no limitation anywhere. Root rule 3 requires the limitation be stated.
+
+**Fixed.** `_execute_tool_call` now records a failed `resolve_counterparty` as a failed
+`ToolInvocation` (`ENTITY_NOT_FOUND` / `ENTITY_AMBIGUOUS`, carrying the name), and
+`build_standard_result` gives that case its own limitation naming the unresolved name and the system
+left with no data. Rationale and the rejected alternative are in **P53**.
+
+**Verified**
+- **367 pytest passed, 1 skipped** (was 361), `make gen-check` clean.
+- `make eval-fast`: **40 passed, zero skips, no stack** (the new file joins that scope).
+- `make gate`: **7/7 unchanged**. `make eval-live`: **3/3 on `gpt-5.4-nano`**.
+- **Live, after restarting the stack** (the API runs without `--reload`, so an unrestarted stack
+  will still show the old behaviour): the pure-LimMon turn now returns
+  `error_state=NO_GROUNDED_DATA` with the limitation as the message; the cross-domain turn now
+  returns `data_quality=PARTIAL` with LimMon's limitation attached. Both previously reported success.
+
+**Falsification.** Reverting the fix fails exactly the three behavioural tests in
+`tests/evaluation/test_unresolved_entity.py`, while the premise guard ("this name really is
+unresolvable"), the recovery test and the off-topic test still pass — the shape a correct regression
+test should have.
+
+**Deliberately unchanged.** Recovery (`nse-stress` failing resolution then succeeding via
+`list_counterparties`) still returns OK with claims, because the new branch runs only when nothing
+was grounded. Greetings and off-topic turns still return a plain OK, because they attempt no
+resolution. Both are asserted, not assumed.
+
+### External blockers
+- None.

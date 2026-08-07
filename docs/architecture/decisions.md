@@ -1326,3 +1326,117 @@ handful of tiny calls and is run at acceptance and whenever the allowlist change
 assertion is what keeps `model_call_kwargs` load-bearing rather than decorative — if a provider change
 made the quirk unnecessary, that test fails and tells us to revisit, instead of leaving dead
 compensation in the call path.
+
+## P52 — An evaluation suite for routing, tool selection and grounding
+**Date:** 2026-08-07
+**Context:** 313 deterministic tests could not answer the four questions that matter most for an
+agentic system — is the orchestrator calling the right sub-agents, are they calling the right tools,
+is the data coming from the right source system, and is the answer free of fabricated numbers. The
+reason is structural: every deterministic test injects a scripted LLM double, and a double cannot
+mis-route, cannot pick the wrong tool, and cannot hallucinate. It proves the plumbing carries
+whatever the model decided, not that the model decided well.
+
+Four things the docs asserted already existed did not: the numeric-claim whitelist
+(`tests/CLAUDE.md`), the automated self-falsification check (same), governance refusal probes
+(`tests/CLAUDE.md`, `docs/CLAUDE.md`), and "orchestrator end-to-end tests (S7–S9 …)"
+(`agents/CLAUDE.md`). S7/S8/S9 had manifest entries emitted by the seed generator since Phase 2 and
+no consumer.
+
+**Decision:** Two tiers over one scenario table (`tests/evaluation/scenarios.py`), scoped to the
+cross-domain scenarios. Refusal probes remain unbuilt and are recorded below, not quietly claimed.
+
+- **One production seam.** `run_orchestrator` gains `guard_factory: Optional[GuardFactory] = None`
+  and passes `guard=guard_factory(name)` into each specialist. Every specialist's `answer()` already
+  accepted an injectable `guard` (shared rule 1); only a fan-out turn built them internally, so the
+  recorded results died with the specialist. Default `None` is byte-identical to previous behaviour.
+  Routing capture needed **no** production change — `progress` already emits `agent_started`/
+  `agent_finished`. Deliberately *not* a `ChatResponse` field: the contract change would ripple into
+  the UI, the contract suite and the generated artifacts to serve a test.
+- **Three scopes, split by dependency.** `make eval-fast` (no seeds, no stack, no model) is what the
+  Stop hook runs; `EVAL_FAIL_ON_SKIP=1` turns any skip there into a failure, because pytest exits 0
+  when everything skips and a hook that goes green having run nothing converts "unverified" into
+  "verified". `make eval` adds S7–S9 against real tool output. `make eval-live` is the only tier
+  where a real model chooses.
+- **Mechanical grading, no LLM judge** — consistent with the codebase's existing stance that
+  severity and classification are code-computed, never model judgement.
+- **Live budget: 3 turns, kept out of `make gate`,** following the P51 precedent. `live_smoke.py`
+  keeps its 7 turns unchanged.
+
+**The whitelist heuristic, and what it does not police.** Numeric tokens are extracted after masking
+ISO dates, reporting periods, identifiers (`CHEN-741`, `GS_001_NYC`, `LMS-…`) and years; bare
+integers ≤ 12 and the policy constants 85/100 are excluded. Matching happens in the token's own
+display space, so `$2.37B` grounds against `2373000000.0` by the same arithmetic
+`shared/formatting.py` used to write it. Three exemptions were added only after a real live run
+flagged legitimate figures: **magnitudes are compared, not signs** (signed P&L reaches the reader as
+`$-1.14B`); **digits inside data-supplied labels are grounded by the string they came from**
+("2008 Crisis Replay", "Rate Shock +300bps", a ticket summary reading "~15 min"); and **a list's
+length is grounded** ("44 linked issues"). Each widens the check, so every tier also asserts the
+whitelist still rejects invented figures — without that, a rich corpus grounds anything and the check
+passes for free.
+
+**What each tier grades, and why they differ.** The deterministic tier grades *claims* against the
+raw payloads recorded through the guard seam. The live tier grades the *narrative* against the
+claims. An earlier live version re-read each used tool from the gateway to reconstruct payloads; the
+first live run disproved that — the model legitimately fetched several reporting periods, the re-read
+guessed one, and good figures were flagged. Grading prose against claims is also better aimed: it is
+the invariant that actually governs the model, whose synthesis prompt says every number must appear
+verbatim in the facts below.
+
+**Consequences.** 313 → 361 tests. The seam was falsified by removing it (6 eval tests fail) and the
+no-op-guard control by substituting a real guard (the grounding assertion then passes, so the
+`pytest.raises` has teeth). `make gate` still passes 7/7, which is the evidence the seam changed no
+behaviour. Two findings came out of the first live run and are recorded rather than smoothed over:
+the S7 fixture originally named the entity by **display name**, which the resolver does not resolve —
+per D10 seeds resolve by *alias* ("Goldman Sachs" → `GS_001_NYC`), and `live_smoke.py` words its S1
+turn the same way; and `nse-stress` recovers from a failed resolution by calling
+`credit_risk.list_counterparties` while `limmon` has no equivalent tool and cannot. That asymmetry
+exposed a real defect, fixed in P53.
+
+**Not built (recorded, not claimed):** governance refusal probes; a browser tier (the 41 Playwright
+specs already cover rendering and provenance display); migrating the ~13 duplicated `ScriptedLLM`
+doubles onto the suite's shared one; lint/typecheck in the hook — root CLAUDE.md §6 asks for
+formatting and type checking after every component change, but ruff, mypy, black and flake8 are all
+absent from `.venv` and there is no `lint`/`typecheck` target, so that instruction is currently
+unenforceable and making it enforceable is its own piece of work.
+
+## P53 — A failed entity resolution is a reported limitation, not a silent OK
+**Date:** 2026-08-07
+**Context:** Found by the P52 evaluation suite on its first live run — the first defect it caught,
+and one no existing test could have. Asked "What is *X*'s NSE utilization, and what is its limit
+status?" where *X* does not resolve, `limmon` returned `AgentStatus.OK` with **zero claims and zero
+limitations**, while `nse-stress` answered normally by falling back to
+`credit_risk.list_counterparties` (a tool `limmon`'s scope does not include). The orchestrator then
+produced a confident answer whose "Limit status" section was derived entirely from MadRisk's
+utilization threshold, `data_quality` was not PARTIAL, and nothing anywhere told the reader the
+limits system had never been consulted. Root rule 3 requires the limitation be stated.
+
+**Cause:** narrow and structural. `_execute_tool_call` handles the synthetic `resolve_counterparty`
+before the gateway path and **returned early without recording an invocation**. With `invocations`
+empty and nothing grounded, `build_standard_result` could not distinguish "tried to answer a data
+question and could not identify the entity" from "was never asked a data question", so it fell into
+the greeting-shaped `return AgentStatus.OK, [], [], []`.
+
+**Decision:** Record a failed resolution as what it is — a failed tool invocation
+(`ENTITY_NOT_FOUND` / `ENTITY_AMBIGUOUS`, carrying the name that failed) — and give that case its
+own limitation wording in `build_standard_result`, naming both the unresolved name and the system
+left with no data. Rejected the alternative of granting `limmon` a counterparty-listing tool: that
+widens a tool scope to paper over a reporting defect, would have to be repeated for every specialist,
+and would still leave a genuinely unresolvable name silently OK.
+
+**Consequences.** A single-specialist turn now returns `FAILED`, which the API already renders as an
+honest `NO_GROUNDED_DATA` limitation rather than a fake answer; a cross-domain turn rolls up to
+`PARTIAL`, so `data_quality` says PARTIAL and the UI shows its LIMITED badge. The limitation stays
+friendly and actionable per agents rule 9 ("give me the counterparty ID or an exact alias"), asserted
+by a test rather than left to prose.
+
+Two properties make the change safe, both asserted: **recovery is untouched** — the new branch runs
+only when `results` is empty, so `nse-stress` failing resolution and then succeeding via
+`list_counterparties` still returns OK with claims; and **greetings are untouched** — an off-topic
+turn attempts no resolution, so `invocations` stays empty and the OK path is unchanged.
+
+`tests/evaluation/test_unresolved_entity.py` (6 tests, dependency-free, in the `eval-fast` scope)
+was falsified by reverting the fix: exactly the three behavioural tests fail, while the premise
+guard, the recovery test and the off-topic test still pass — which is the shape a correct regression
+test should have. Verified live end-to-end after restarting the stack: the pure-LimMon turn now
+carries `error_state=NO_GROUNDED_DATA` with the limitation, and the cross-domain turn now reports
+`data_quality=PARTIAL` with LimMon's limitation attached, where both previously reported success.

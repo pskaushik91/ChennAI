@@ -15,7 +15,9 @@ directly, and never to each other (only the orchestrator composes).
    schema-valid tool result exists before any data claim is synthesized; otherwise the agent returns
    `FAILED`/`PARTIAL` with an explicit limitation. Never fall back to LLM training knowledge for live
    data. The guard is an **injectable dependency** so the evaluation suite's self-falsification check
-   can replace it in-process.
+   can replace it in-process — `run_orchestrator(guard_factory=...)` (P52) extends that to a fan-out
+   turn, where the orchestrator previously built each specialist's guard internally and the recorded
+   results died with the specialist. Default `None` keeps the original behaviour exactly.
 2. **Scoped tools only** — exactly the gateway scope in [mcp/](../mcp/CLAUDE.md), plus
    `lineage.get_metadata` and the retrieval API.
 3. **Structured results.** Every agent returns the agent-result schema with per-claim provenance
@@ -142,9 +144,13 @@ correlation ID, redacted.
 ## Verification
 Runtime unit tests (with LLM doubles, including one that tries to answer without tools and must be
 blocked), then per-specialist integration tests against seeded systems asserting the
-[manifest](../data/CLAUDE.md) values and refusal probes, then orchestrator end-to-end tests (S7–S9
-cross-domain traceability, F2 clarification), then the evaluation failure modes, then the bounded
-live-LLM smoke. All results must validate against the agent-result schema.
+[manifest](../data/CLAUDE.md) values, then orchestrator end-to-end tests — **S7–S9 cross-domain
+traceability in `tests/evaluation/test_cross_domain.py` (routing, tool selection, per-claim source
+attribution, numeric whitelist) and F2 clarification in `tests/integration/test_orchestrator_routing.py`**
+— then the evaluation failure modes, then the bounded live-LLM smoke plus `make eval-live` for the
+same three cross-domain scenarios under a real model. All results must validate against the
+agent-result schema. Per-specialist refusal probes are **not built** (recorded in
+[tests/](../tests/CLAUDE.md), P52).
 
 **Before changing:** runtime or result-schema changes affect all seven agents, the API, and the tests
 — update [platform/contracts](../platform/CLAUDE.md) first, then here, then

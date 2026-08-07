@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash scripts/eval_hook.sh",
+            "asyncRewake": true,
+            "timeout": 120,
+            "statusMessage": "eval-fast + gen-check…"
+          }
+        ]
+      }
+    ]
+  }
+}
