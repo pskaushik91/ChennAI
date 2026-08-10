@@ -37,7 +37,7 @@ deliberately ambiguous alias with two candidates exists for failure scenario F2.
 - **Sizing principle, not a record cap (D11):** generate the *smallest* dataset satisfying every
   scenario guarantee and the scale spec below — no padding. Daily history dominates by construction
   (25–40 counterparties × 60–90 days), so low single-digit thousands of logical rows is expected and
-  correct. This is a POC, not a load test.
+  correct. This is a demo dataset, not a load test.
 - **Derived fields are computed, never sampled.** `utilization = NSE/limit`; rollups sum; cross-system
   records share IDs and reconcile. No isolated fake records.
 - **Scenario guarantee.** If random generation does not produce a record satisfying a scenario

@@ -1,4 +1,4 @@
-# ChennAI POC — developer entry points (Phases 1–3).
+# ChennAI — developer entry points.
 # Single shared virtualenv at ./.venv (decision P1).
 
 PY := ./.venv/bin/python

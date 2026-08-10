@@ -1,8 +1,9 @@
-# ChennAI POC — Architecture Decision Log
+# ChennAI — Architecture Decision Log
 
-Freeform ADR log. Root §9 decisions D1–D12 are recorded first (they are binding POC
-assumptions from the canonical index); later material decisions are appended with date,
-context, decision, and consequences.
+Freeform ADR log, and the authoritative record for every decision the root `CLAUDE.md` cites by ID.
+Decisions D1–D12 are recorded first — the binding reconciliations of contradictions in the upstream
+source documents; later material decisions (P1…) are appended with date, context, decision, and
+consequences.
 
 ---
 
@@ -425,8 +426,8 @@ for its own classify/synthesis. A disallowed model → `VALIDATION_ERROR`.
 `ChennAI/` (see P26). A legacy production auth-gateway codename that had appeared only as illustrative
 context is **removed** from `ChennAI/` docs; where a doc previously invoked it as the POC analogue, it
 now names "the POC's single env-configured OpenAI-compatible LLM client". Scope is `ChennAI/` **only**
-— the six upstream source architecture documents (one level above `ChennAI/`) are read-only (root §2,
-§10) and keep their original terminology **by design**.
+— the six upstream source architecture documents (one level above `ChennAI/`) are read-only and keep
+their original terminology **by design**.
 **Consequences:** ChennAI docs use one consistent name (RAGi) and carry no legacy gateway codename; a
 grep of `ChennAI/` for the legacy tokens returns zero. A documented, intentional mismatch with the
 read-only upstream source docs remains.
@@ -1076,10 +1077,12 @@ soft-breach counterparty (`JPM_004_NYC`) is reported as SOFT and still surfaced;
 
 **Context:** An assessment of migrating the agent layer onto the OpenAI Agents SDK concluded **do not
 migrate** — handoffs are incompatible with per-claim provenance (rule 4), code-side merging (P14/P23)
-and the per-specialist isolation semantics of P45; parallelism and sessions are already solved here;
-and the SDK's own top-level `agents` package collides with this repo's. That assessment is recorded
-under "Considered and rejected" in the root `CLAUDE.md` Phase 5+ backlog. It did, however, surface two
-defects that stand on their own merits, which this decision implements.
+and the per-specialist isolation semantics of P45; its `output_type` would let the LLM author its own
+provenance; parallelism is already solved here and its Sessions are superseded by P12/P16; and the
+SDK's own top-level `agents` package collides with this repo's. **That rejection is recorded here** —
+this entry is its authoritative record (it was previously also summarized in the root `CLAUDE.md`
+Phase 5+ backlog, which no longer carries rejected options). It did, however, surface two defects that
+stand on their own merits, which this decision implements.
 
 **Defect 1 — a process spawn per tool call.** `StdioGatewayToolClient._with_session` was invoked from
 inside *both* `list_tools` and `invoke`, so every call paid a `python -m gateway_app.stdio_server`
@@ -1279,8 +1282,8 @@ appears there, so a model→kwargs map in `config.py` would invite model names i
 This is the same sanctioned category as the hard-coded `ALLOWED_MODELS` of P29 — an allowlist-scoped
 capability fact, **not** a model default, which still comes only from `OPENAI_MODEL`.
 
-**Migrating the whole LLM layer to `/v1/responses` was considered and rejected** — recorded in the root
-`CLAUDE.md` §9 "Considered and rejected". In short: chat completions is the provider-portable wire
+**Migrating the whole LLM layer to `/v1/responses` was considered and rejected** — this entry is the
+authoritative record of that rejection. In short: chat completions is the provider-portable wire
 shape and Responses is materially OpenAI-specific, so adopting it trades a replaceable seam for a
 locked-in one against rule 1; its distinguishing features do not apply (server-side search is barred by
 rule 3, and `previous_response_id` state is already owned by P12/P16 and would move that state to the
@@ -1440,3 +1443,92 @@ guard, the recovery test and the off-topic test still pass — which is the shap
 test should have. Verified live end-to-end after restarting the stack: the pure-LimMon turn now
 carries `error_state=NO_GROUNDED_DATA` with the limitation, and the cross-domain turn now reports
 `data_quality=PARTIAL` with LimMon's limitation attached, where both previously reported success.
+
+---
+
+## P54 — The root `CLAUDE.md` is a map, not an archive: records and constants move to their owners
+
+**Date:** 2026-08-10
+
+**Context:** The root `CLAUDE.md` is loaded at the start of every session, so its length is a
+per-session cost. It had grown to 244 lines, and roughly half of that was content already stated
+authoritatively somewhere else: the D1–D12 table (recorded in full in this log), a "canonical
+constants" paragraph whose every value also lives in `data/`, `agents/`, `platform/` or `README.md`,
+a 16-step end-to-end acceptance checklist that `tests/CLAUDE.md` already owns the strategy for, two
+long "considered and rejected" essays (the OpenAI Agents SDK, the `/v1/responses` migration) that are
+recorded as ADRs here, and a pointer list to the six read-only upstream source documents.
+
+**Decision:** The root file keeps only what a session needs *before* it knows which component it is
+touching — what the project is, the component index, the twelve hard rules, the LLM/secrets policy,
+the working protocol, and the acceptance principle. Everything else is cited by ID or by component:
+
+- **§2 "Source architecture documents" removed.** The read-only constraint survives as one line in
+  "Before changing this file"; P26's scope note no longer cites the deleted section by number.
+- **The 16-step acceptance checklist moved verbatim to `tests/CLAUDE.md`**, directly above its
+  `## Verification` section. The root keeps the two binding rules (real model calls, and what the
+  report must distinguish) and points there.
+- **The D1–D12 table and the canonical-constants paragraph collapse to pointers** — to this log, and
+  to the component that owns each constant family.
+- **The Phase 5+ backlog collapses to one paragraph** of what is tentatively planned; the rejected
+  options are cited here instead. Their two ADR entries (**P47** for the Agents SDK, **P50** for
+  `/v1/responses`) were made self-contained first — P47 gained the `output_type`-authored-provenance
+  and superseded-Sessions points the root had carried — so the essays were cited, not lost.
+- **Sections renumbered 10 → 9.** Rule numbers are unchanged, so every `root rule N` citation in
+  `mcp/`, `agents/`, `interfaces/`, `README.md` and the Python docstrings stays valid. The four live
+  `root §N` citations (`platform/CLAUDE.md`, `tests/CLAUDE.md` ×2, `docs/CLAUDE.md` ×2) were rewritten
+  to *name* the section rather than number it, so the next renumbering cannot stale them. The
+  handoff and status documents keep their numeric citations: they are point-in-time records.
+
+Grammar broken by an earlier in-flight edit was repaired in passing (the §1 opener, rule 3's truncated
+clause, rule 10's missing sentence break), preserving that edit's intent of describing ChennAI as a
+platform rather than a proof of concept. The rest of the repo still says "POC"; changing that is a
+separate decision, deliberately not taken here.
+
+**Consequences:** 244 lines → 172 (−30%), with nothing dropped from the repo — every deleted
+statement was verified to survive in `docs/architecture/decisions.md`, `tests/CLAUDE.md`,
+`data/CLAUDE.md`, `agents/CLAUDE.md`, `platform/CLAUDE.md` or `README.md` first. The cost is one more
+hop for a reader who wants a constant or the acceptance steps; the rule that a component's
+`CLAUDE.md` is read before that component is changed already makes that hop mandatory.
+
+---
+
+## P55 — ChennAI is described as a platform, not a proof of concept
+
+**Date:** 2026-08-10
+
+**Context:** P54 rewrote the root `CLAUDE.md` to describe ChennAI as an enterprise credit-risk
+platform, but scoped itself to that one file, leaving the repo self-describing two ways at once:
+the canonical index said "platform" while `README.md`, five component `CLAUDE.md` files, eight
+Python/TypeScript docstrings and comments, the `Makefile` header, the `chennai_platform` package
+description, and one user-visible About-overlay string still said "POC". ~40 occurrences in 20
+tracked files.
+
+**Decision:** Every **current-facing** statement calls it ChennAI or the platform. The replacement is
+never a bare deletion: each sentence keeps the reason it was giving, because several of these
+mentions sit inside safety disclaimers rather than marketing prose.
+
+- **User-visible.** The About-overlay footer now opens "ChennAI runs on invented data — …" instead of
+  "ChennAI is a proof of concept — …", keeping "…all figures are invented demo material, not real
+  bank data or advice" verbatim (the maturity clause was dropped rather than renamed, so the
+  fictional-data disclaimer carries the sentence alone). The Data Grounding honesty note now reads
+  "scoping is a guardrail against accidental misuse — not a security control. ChennAI has no
+  authentication and the caller's identity is self-declared." The landing-page and chat footers were
+  already worded "Fictional demo" and are untouched, as is UI requirement 10 that makes them binding.
+- **Docs and code.** `docs/CLAUDE.md`'s governance section is now "the platform's position", with
+  "not POC scope" → "not in scope"; `data/CLAUDE.md`'s sizing rationale is "a demo dataset, not a load
+  test"; `knowledge/`, `interfaces/`, `platform/CLAUDE.md`, the package docstrings, `pyproject.toml`,
+  `registry.py`'s scope-matrix comment and `tests/conftest.py` name ChennAI. One Pydantic **field
+  description** changed (`marina.FxRate.base_currency`: "Always USD in this POC" → "in ChennAI"), so
+  it ships in the OpenAPI surface; contract and generation checks were rerun. The `Makefile` header
+  also lost its stale "(Phases 1–3)".
+- **History is not rewritten.** The two record documents lose "POC" from their **title lines only**;
+  the bodies of D3, D5, P1, P2, P26 and P48 and the phase acceptance records keep the original word,
+  because an ADR log records what was decided at the time. A grep for "POC" therefore still returns
+  those ~17 hits **by design** — that is the expected end state, not leftover work.
+
+**Consequences:** One consistent self-description across everything a reader or a session sees first,
+with no disclaimer weakened — the three places where the old word sat inside a safety statement (the
+About footer, the grounding honesty note, the gateway scope comment) were each rewritten so the
+statement still says exactly what it said. Verified with `make ui-test` (including
+`AboutChennAI.test.tsx`, which asserts the "invented demo material" wording that had to survive),
+`make test`, `make gen-check` and `make eval-fast`.

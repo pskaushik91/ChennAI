@@ -1,7 +1,7 @@
 # knowledge/ — Atlatica Knowledge & Lineage Layer
 
 ## What it is
-**Atlatica** — the POC's semantic grounding subsystem. It turns ATLAS metadata (served by the
+**Atlatica** — ChennAI's semantic grounding subsystem. It turns ATLAS metadata (served by the
 [atlas-lineage service](../services/CLAUDE.md)) into an AI-queryable knowledge graph and exposes it
 through one retrieval API. Two halves under `atlatica/`:
 
@@ -12,7 +12,7 @@ through one retrieval API. Two halves under `atlatica/`:
   graph store** (root rule 2): concept search, entity resolution, lineage traversal, variance.
 
 Storage is a private **libSQL** database (P25) with `nodes`/`edges` tables and recursive CTEs for
-traversal — no graph database in the POC. Its path is a private implementation detail of this subtree;
+traversal — no graph database in ChennAI. Its path is a private implementation detail of this subtree;
 nothing outside `knowledge/` may open it.
 
 ## Binding rules

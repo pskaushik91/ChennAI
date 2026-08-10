@@ -6,7 +6,7 @@ Human-readable project documentation. No runnable code, schemas-as-code, or data
 | File | Holds |
 |---|---|
 | [architecture/decisions.md](architecture/decisions.md) | The running ADR log — root decisions D1–D12 plus every material implementation decision (P1…). **Authoritative**; other files cite it by ID. |
-| [implementation-status.md](implementation-status.md) | Completed milestones, current assumptions, checks run, remaining external blockers (root §7 item 8). |
+| [implementation-status.md](implementation-status.md) | Completed milestones, current assumptions, checks run, remaining external blockers (root working protocol). |
 | [scenarios.md](scenarios.md) | The demo/evaluation scenario catalogue — characteristics and invariants, never fixed figures. |
 | [contracts/tool-catalogue.md](contracts/tool-catalogue.md) | **Generated** by `scripts/gen_artifacts.py`: every MCP tool with its description, source system, and wrapped route; per-agent scopes; the full REST surface. |
 | `phase-2/3/4-handoff.md` | The per-phase build plans and their end-to-end acceptance records. Historical. |
@@ -24,7 +24,7 @@ Human-readable project documentation. No runnable code, schemas-as-code, or data
 - **Changing a recorded decision means updating everything that cites it** — grep for the ID (`D1`,
   `P37`, …).
 
-## Safety boundaries & governance (the POC's position)
+## Safety boundaries & governance (the platform's position)
 These apply project-wide and cannot be loosened by a document:
 
 - **No financial advice, credit decisions, approvals, limit modifications, market predictions,
@@ -33,11 +33,12 @@ These apply project-wide and cannot be loosened by a document:
 - **Fictional-data notice.** "Bank of Madras" and every entity and figure are invented. Real
   institution names appear **only** as entity-resolution aliases of fictional demo entities (D10).
   The chat UI footer carries this disclaimer.
-- **Enterprise auth/governance concepts are production context, not POC scope** (D5): MadAuth JWT,
-  Quill, and MRM/NAC are documented here and implemented nowhere. The POC has no application
-  authentication (root rule 10) — which does **not** weaken secret protection (root §6).
+- **Enterprise auth/governance concepts are production context, not in scope** (D5): MadAuth JWT,
+  Quill, and MRM/NAC are documented here and implemented nowhere. ChennAI has no application
+  authentication (root rule 10) — which does **not** weaken secret protection (root's LLM
+  configuration & secrets rules).
 - **A demo sign-in gate is not authentication.** The chat UI's landing page asks for fixed demo
-  credentials and sets a `sessionStorage` flag, purely so the POC presents a realistic entry point
+  credentials and sets a `sessionStorage` flag, purely so ChennAI presents a realistic entry point
   (**P48**). It runs entirely in the browser, sends nothing to the API, guards no endpoint, and
   partitions no data. Never describe it as authentication, access control, or a security boundary.
 - **Limit monitoring is NOT in that set.** LimMon is a fully implemented component — a running
@@ -46,7 +47,7 @@ These apply project-wide and cannot be loosened by a document:
 - **Scoping is not security.** The gateway's per-agent tool scoping guards against accidental
   out-of-scope tool use by an agent loop; caller identity is self-declared. Never describe it as a
   security control.
-- **No claimed hallucination prevention is absolute.** The POC implements explicit controls,
+- **No claimed hallucination prevention is absolute.** The platform implements explicit controls,
   evidence, provenance, and failure reporting — and says so (root rule 3).
 
 ## Verification

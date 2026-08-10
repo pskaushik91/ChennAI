@@ -17,7 +17,8 @@ The echo is matched by PREFIX, not equality: nano echoes a dated alias (gpt-5.4-
 while Luna echoes gpt-5.6-luna exactly.
 
 No endpoint or key is hard-coded — the client comes from the one platform factory. Model names are
-printed on purpose: root §5/§7 require acceptance to name the model actually used, and `redact_text`
+printed on purpose: the root LLM/secrets and acceptance rules require acceptance to name the model
+actually used, and `redact_text`
 does not treat model names as secrets.
 
 Run: `make model-check`

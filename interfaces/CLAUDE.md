@@ -7,7 +7,7 @@ The two user-facing surfaces:
   layer: it accepts a chat turn, invokes the [orchestrator](../agents/CLAUDE.md), and returns the
   structured grounded response. No agent logic, no direct tool/LLM/service access.
 - **`analyst-ui/`** — the polished, browser-based, ChatGPT-style chat application (React +
-  TypeScript, Vite dev server port **5173**). **The primary end-user product of the POC.** No business
+  TypeScript, Vite dev server port **5173**). **The primary end-user product of the platform.** No business
   logic — it presents API payloads.
 
 Strict layering (root rule 2): the UI calls **only** the public API; the API invokes **only** the

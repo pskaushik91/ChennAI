@@ -38,14 +38,14 @@ Duplicating a schema in a service, agent, or the UI is a defect; the final-accep
 - **Additive changes preferred:** new fields optional, so existing consumers keep validating.
 
 ### Secrets
-`ChennAI/.env` is opaque (root §6). Values from env are never logged, printed, serialized, or
+`ChennAI/.env` is opaque (root's LLM configuration & secrets rules). Values from env are never logged, printed, serialized, or
 included in an exception — error messages name the missing *variable*, never its value. Redaction is
 applied to every log record, not assumed. `redact()` must catch the configured key even when embedded
 in a larger string. `.env` and `*.db` stay git-ignored; never force-add.
 
 ### LLM access
 `get_llm_client()` / `get_async_llm_client()` (its `AsyncOpenAI` twin, used on the async agent/API
-path — P45) are the **only** LLM entry points in the entire POC. Both build from config alone: no
+path — P45) are the **only** LLM entry points in the entire platform. Both build from config alone: no
 hard-coded provider endpoint, no hard-coded provider key, and no hard-coded model **default** anywhere
 — the default model comes from `OPENAI_MODEL` only. Both set a bounded per-request
 timeout (`LLM_TIMEOUT_SECONDS`, default 60) — the SDK default of 600 s lets one stalled provider call

@@ -1,4 +1,4 @@
-# ChennAI POC — Implementation Status
+# ChennAI — Implementation Status
 
 Living record of build progress, assumptions, checks run, and external blockers.
 See `docs/architecture/decisions.md` for the decision log, and
@@ -855,6 +855,32 @@ test should have.
 `list_counterparties`) still returns OK with claims, because the new branch runs only when nothing
 was grounded. Greetings and off-topic turns still return a plain OK, because they attempt no
 resolution. Both are asserted, not assumed.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — Root `CLAUDE.md` trimmed to a map (P54)
+
+Documentation-only. The root canonical index went from 244 to 172 lines: the upstream source-document
+pointer list was deleted, the D1–D12 table and the canonical-constants paragraph became pointers to
+`docs/architecture/decisions.md` and to the owning component, the 16-step end-to-end acceptance
+checklist moved verbatim into `tests/CLAUDE.md`, and the Phase 5+ backlog's two "considered and
+rejected" essays were dropped in favour of their ADRs (P47, P50 — both made self-contained first).
+Sections renumbered 10 → 9; rule numbers unchanged, and the live `root §N` citations now name the
+section instead. Nothing was removed from the repo, only from the root file. Details in **P54**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — "POC" retired from current-facing text (P55)
+
+Documentation, comments, and one schema description. ChennAI is described as a platform everywhere a
+reader or a session sees it first — `README.md`, five component `CLAUDE.md` files, the package
+docstrings and `pyproject.toml`, the `Makefile` header, the gateway scope comment, `tests/conftest.py`,
+and three UI strings (the About footer, the Data Grounding honesty note, the `session.ts` comment).
+No disclaimer was weakened: the fictional-data and not-a-security-control statements were rewritten to
+keep their full force. Historical entry bodies in this file and in `decisions.md` deliberately keep the
+original word; only the two title lines changed. Details in **P55**.
 
 ### External blockers
 - None.

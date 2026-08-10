@@ -42,7 +42,7 @@ const SCOPED_TOOLS: ArchBlock = {
     "A specialist can only discover and invoke the tools for its own domain, which prevents wrong-tool and",
     "cross-domain answers. Every tool description carries positive uses AND explicit \"Do NOT use for X — use Y\"",
     "exclusions, which the model reads to self-select the correct tool.",
-    "Honesty note: scoping is a guardrail against accidental misuse — not a security control. This POC has no",
+    "Honesty note: scoping is a guardrail against accidental misuse — not a security control. ChennAI has no",
     "authentication and the caller's identity is self-declared.",
   ],
   lists: [

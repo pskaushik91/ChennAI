@@ -20,7 +20,7 @@ make dev-up    # start the full stack
 Then open **http://localhost:5173** and sign in with the demo credentials **`test` / `test`**.
 
 That sign-in is a **cosmetic demo gate**, not authentication: it runs entirely in the browser, sends
-nothing to the API, guards no endpoint, and protects nothing. It exists so the POC has a realistic
+nothing to the API, guards no endpoint, and protects nothing. It exists so ChennAI has a realistic
 landing page. The API is unauthenticated by design (root rule 10, decision P48). It is scoped to the
 browser tab, so a new tab shows it again.
 

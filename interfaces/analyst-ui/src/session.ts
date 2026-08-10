@@ -3,7 +3,7 @@
  *
  * This is NOT authentication. Credentials are compared here, in the browser, against two
  * constants; nothing is sent to the API, no endpoint is gated, and no data is partitioned. It
- * exists so the POC presents a realistic landing page. Root rule 10 permits exactly this and
+ * exists so ChennAI presents a realistic landing page. Root rule 10 permits exactly this and
  * nothing more — real authn/authz is Phase 5+.
  *
  * The flag lives in `sessionStorage`, not `localStorage`, so a reload stays signed in but a new

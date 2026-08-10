@@ -5,7 +5,7 @@ We drive them with **anyio**, whose pytest plugin ships with the already-install
 dependency — no new test dependency, and `make test` is unchanged.
 
 Async tests opt in with `pytestmark = pytest.mark.anyio` (module scope) or the per-test
-marker. This fixture pins the backend to asyncio; the POC has no trio path.
+marker. This fixture pins the backend to asyncio; ChennAI has no trio path.
 """
 
 from __future__ import annotations

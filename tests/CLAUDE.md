@@ -48,7 +48,7 @@ acceptance** suite is `interfaces/analyst-ui/e2e/`. UI component tests are vites
 - **Contract coverage is total:** every public endpoint and every registered MCP tool has at least one
   passing contract test, checked against each service's OpenAPI and the gateway registry. Adding a
   tool without an F1-style failure test for it fails the coverage check.
-- **Live-LLM rules (root §6):** bounded (≈3–7 calls) — S1 single-domain, one cross-domain, one
+- **Live-LLM rules (root's LLM configuration & secrets rules):** bounded (≈3–7 calls) — S1 single-domain, one cross-domain, one
   limitation scenario, and one turn exercising a non-default allow-listed model end-to-end (P51).
   Fictional data only. The model comes from env, is never silently switched
   mid-run, and the acceptance report **names the model actually used**. If the endpoint is
@@ -95,6 +95,36 @@ assertion then **fails** — while separately asserting the gateway really saw t
 cannot pass by the tool simply never running. The `guard_factory` seam itself is falsified by
 removing it: six eval tests fail.
 
+## End-to-end acceptance checklist
+The full acceptance run, owned here and pointed to from the root `CLAUDE.md`:
+
+1. Create and load the fictional cross-system seed data.
+2. Start all local services via `make dev-up`: six simulators, Atlatica retrieval, MCP gateway, public
+   API, chat web app.
+3. Verify source-system REST APIs, Atlatica ingestion/retrieval, MCP tool discovery and execution,
+   every specialist, and orchestrator synthesis.
+4. Run the full contract, integration, end-to-end, and evaluation suites.
+5. Run live, bounded end-to-end smoke tests using the configured model, on fictional data only.
+6. Open the chat webpage and use browser automation (prefer Playwright) to verify real user-facing
+   behaviour.
+7. Confirm the initial page is usable, polished, and free of browser-console errors — including the
+   demo sign-in gate, which must itself be polished, keyboard-operable, and axe-clean in both themes
+   before the chat is reached.
+8. Submit a plain-English NSE utilization question; confirm the user message and the grounded
+   assistant answer both appear in the conversation.
+9. Confirm the answer is readable and displays provenance, source/tool attribution, as-of date, and
+   data-quality state.
+10. Submit a LimMon breach question; confirm breach severity is clearly presented.
+11. Submit a cross-domain question requiring multiple specialists; confirm the combined answer remains
+    traceable by source.
+12. Submit an ambiguous/stale/unavailable/malformed-data scenario; confirm the chat shows an honest
+    limitation, never a fake success.
+13. Confirm "New chat" resets conversation state.
+14. Confirm no raw API payloads, stack traces, credentials, or secrets appear in the interface or the
+    browser console.
+15. Verify server logs contain no unhandled errors and no leaked credentials.
+16. Stop local test processes cleanly unless the user asked for a running environment.
+
 ## Verification
 `make test` (deterministic: seed gate → round-trip → contract → agents → orchestrator → API → UI
 components → evaluation), `make ui-test` (vitest), then the Playwright suite, then `make gate` for the
@@ -103,7 +133,7 @@ live smoke and `make eval-live` for the cross-domain evaluation. A **Stop hook**
 under `agents/`, `mcp/` or `platform/contracts/` changed, and exits 2 on failure so the output goes
 back to the model rather than to the user. The final acceptance report must distinguish: checks that passed; live-model calls
 actually executed; browser flows actually executed; known external blockers. **Do not report full
-completion if any required check has not run or has failed** (root §8).
+completion if any required check has not run or has failed** (root acceptance).
 
 If Playwright cannot run, record a blocker — never fake browser verification.
 

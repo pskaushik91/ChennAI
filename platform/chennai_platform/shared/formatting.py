@@ -13,7 +13,7 @@ def format_pct(value_pct: float) -> str:
     return f"{value_pct:.1f}%"
 
 
-# ISO-style symbols for the POC currency set (display only; USD stays reporting currency).
+# ISO-style symbols for ChennAI's currency set (display only; USD stays reporting currency).
 _CCY_SYMBOL = {"USD": "$", "EUR": "€", "GBP": "£", "JPY": "¥", "SGD": "S$"}
 
 

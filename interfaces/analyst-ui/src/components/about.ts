@@ -97,6 +97,6 @@ export const ABOUT_PRINCIPLES: AboutPrinciple[] = [
 
 /** Fictional-demo disclaimer + pointer to the deeper overlays, shown at the foot of the overlay. */
 export const ABOUT_FOOTER =
-  "ChennAI is a proof of concept — \"Bank of Madras\", every counterparty, and all figures are invented " +
+  "ChennAI runs on invented data — \"Bank of Madras\", every counterparty, and all figures are invented " +
   "demo material, not real bank data or advice. Want to go deeper? See System Architecture, Technical " +
   "Details, and Data Grounding.";

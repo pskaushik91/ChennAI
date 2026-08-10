@@ -1,4 +1,4 @@
-"""The single OpenAI-compatible LLM client factory for the whole POC.
+"""The single OpenAI-compatible LLM client factory for the whole platform.
 
 No hard-coded provider endpoint or key; everything comes from ``load_config()``.
 A deterministic test double can be injected wherever an LLM client is consumed

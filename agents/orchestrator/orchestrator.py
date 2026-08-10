@@ -260,7 +260,7 @@ def _failed_specialist(name: str, exc: BaseException, correlation_id: str) -> Ag
 
     Carries ZERO claims, so no provenance is fabricated for the domain we failed to reach — the
     honesty is structural, not prompt-dependent (root rules 3 and 4). Only the exception TYPE is
-    ever user-visible; the detail stays in the logs (root §6).
+    ever user-visible; the detail stays in the logs (root secrets/observability rules).
     """
     if isinstance(exc, (TimeoutError, asyncio.TimeoutError)):
         msg = (f"The {name} specialist did not respond within "

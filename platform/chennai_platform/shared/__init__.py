@@ -1,4 +1,4 @@
-"""Config, LLM client & common utilities. Every LLM call in the POC goes through here."""
+"""Config, LLM client & common utilities. Every LLM call in ChennAI goes through here."""
 
 from .calendar import (
     ANCHOR_AS_OF_DATE,

@@ -194,7 +194,7 @@ async def test_raising_specialist_is_isolated_and_leaks_nothing(monkeypatch):
     assert result.status == AgentStatus.PARTIAL
     assert [c.source_system for c in result.claims] == ["madrisk-credit"]
     assert len(result.limitations) == 1 and "limmon" in result.limitations[0]
-    # Only the exception TYPE is user-visible; the message never is (root §6).
+    # Only the exception TYPE is user-visible; the message never is (root secrets rules).
     surfaces = [result.narrative or "", *result.limitations, *result.warnings,
                 *[c.text for c in result.claims]]
     assert not any("boom-secret-detail" in s for s in surfaces)

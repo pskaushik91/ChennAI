@@ -158,7 +158,7 @@ class FxRate(BaseModel):
     """One deterministic daily FX mid-rate: USD per 1 unit of the quote currency."""
 
     quote_currency: str = Field(..., description="ISO-style quote currency code, e.g. EUR.")
-    base_currency: str = Field("USD", description="Always USD in this POC (base/reporting currency).")
+    base_currency: str = Field("USD", description="Always USD in ChennAI (base/reporting currency).")
     rate: float = Field(..., description="USD per 1 unit of quote_currency (native * rate = USD).")
     as_of_date: str = Field(..., description="ISO date the mid-rate is as-of.")
 

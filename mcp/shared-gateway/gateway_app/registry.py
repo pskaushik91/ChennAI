@@ -443,7 +443,7 @@ TOOLS: dict[str, ToolSpec] = {
 }
 
 # Agent scoping matrix (a guardrail, not a security boundary — caller identity is
-# self-declared; the POC has no auth). Each entry is a set of DOMAINS ("*" = full catalogue) plus,
+# self-declared; ChennAI has no auth). Each entry is a set of DOMAINS ("*" = full catalogue) plus,
 # for Phase 4 (WS3), optional single TOOL names granting one cross-domain tool without the whole
 # domain (e.g. nse-stress/limmon get marina.get_fx_rates to explain FX, not all of marina.*).
 AGENT_SCOPES: dict[str, set[str]] = {
