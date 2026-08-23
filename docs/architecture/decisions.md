@@ -5,6 +5,7 @@ Decisions D1–D12 are recorded first — the binding reconciliations of contrad
 source documents; later material decisions (P1…) are appended with date, context, decision, and
 consequences.
 
+
 ---
 
 ## D1 — Namespaced MCP tool names (not `getMadRiskData`/`getCreditRiskData`)
@@ -1402,6 +1403,10 @@ formatting and type checking after every component change, but ruff, mypy, black
 absent from `.venv` and there is no `lint`/`typecheck` target, so that instruction is currently
 unenforceable and making it enforceable is its own piece of work.
 
+**Lint half closed by P56** (2026-08-10): ruff is installed and enforced by a `PostToolUse` hook, with
+`make lint`/`format`/`typecheck-ui` targets. Python type checking is still absent — see P56's own
+"Not built".
+
 ## P53 — A failed entity resolution is a reported limitation, not a silent OK
 **Date:** 2026-08-07
 **Context:** Found by the P52 evaluation suite on its first live run — the first defect it caught,
@@ -1532,3 +1537,95 @@ About footer, the grounding honesty note, the gateway scope comment) were each r
 statement still says exactly what it said. Verified with `make ui-test` (including
 `AboutChennAI.test.tsx`, which asserts the "invented demo material" wording that had to survive),
 `make test`, `make gen-check` and `make eval-fast`.
+
+---
+
+## P56 — Lint is enforced by tooling; `ruff format` deliberately is not
+
+**Date:** 2026-08-10
+
+**Context:** Root `CLAUDE.md` §6 has always required formatting and type checking after every
+component change, and it has never been possible to comply. P52 recorded the gap in its own "Not
+built" note: ruff, mypy, black and flake8 were all absent from `.venv`, there was no `lint` or
+`typecheck` target, and so the instruction was unenforceable prose. Every other §6 obligation —
+contract tests, `make gen`, the eval Stop hook — had a target behind it; this one did not.
+
+**Decision:** Ruff is installed and enforced, formatting is not.
+
+- **`ruff>=0.6` as a `dev` extra** in `platform/pyproject.toml`; `make setup` now installs
+  `-e './platform[dev]'`. Nothing in the extra is imported at runtime.
+- **Configuration lives in a root `ruff.toml`, not in `platform/pyproject.toml`.** Ruff resolves
+  configuration by walking up from each file, and `platform/` is not an ancestor of `agents/`,
+  `services/`, `mcp/`, `knowledge/`, `memory/`, `interfaces/`, `data/`, `scripts/` or `tests/`. A
+  config placed there would have governed one tenth of the tree and left the rest on built-in
+  defaults, silently.
+- **`select` is pinned**, not inherited: `E4, E7, E9, E402, F, I, B, ASYNC` at `line-length = 100`,
+  `target-version = "py311"`. The installed ruff (0.16.2) enables a far broader default set than the
+  classic `E4/E7/E9/F`, and a gate whose contents shift when the tool is upgraded is not a gate.
+  `E402` is selected specifically so the `# noqa: E402` markers on the test modules' `sys.path`
+  preludes mean something; unselected, `RUF100` reads them as dead comments and offers to delete them.
+- **`UP` is not selected.** It contributes 221 findings, almost all `Optional[X]` → `X | None`
+  cosmetics. It can be adopted later on its own evidence, not smuggled in with the gate.
+- **New targets:** `lint`, `lint-fix`, `format`, `format-check`, `typecheck-ui`.
+- **A `PostToolUse` hook (`scripts/format_hook.sh`)** runs `ruff check --fix` on the single edited
+  `.py` file and exits 2 with the remainder, so unfixable findings go back to the model rather than
+  to the user. It no-ops on non-Python files, files outside the repo, a malformed payload, and a
+  `.venv` with no ruff in it — all five falsified before wiring it in.
+
+**Why `ruff format` is not run on save:** measured, not assumed. At `line-length = 100` it rewrites
+**99 of 167 Python files, ~8,728 changed lines** (113 files and ~11,237 lines at the default 88). A
+format-on-edit hook would therefore ship a whole-file reflow the first time any file is touched,
+burying the actual change in review — and, worse, it would trip the P52 Stop hook, which fires on
+`git status --porcelain -- agents mcp platform/contracts` and cannot distinguish a whitespace rewrite
+from a logic change. `make format` exists for when that normalisation is wanted deliberately.
+
+**Consequences:** 102 findings went to zero. 65 were ruff's safe autofixes (import ordering,
+f-strings, and 14 genuinely unused imports); the remaining 37 were fixed by hand, and several were
+not cosmetic:
+
+- **`knowledge/atlatica/retrieval/store.py::_cosine` now returns `0.0` on a dimension mismatch**
+  instead of scoring the overlap. A partial dot product is a meaningless similarity that could still
+  clear `_SEMANTIC_MIN_SCORE` and surface an unrelated concept as a match; retrieval now degrades to
+  the deterministic lexical baseline, which is what P26 promises.
+- **`zip(…, strict=…)` was decided per call site, not globally.** `strict=True` where equal length is
+  an invariant worth failing on — the orchestrator's two positional `zip(agents, …)` (whose ordering
+  P45 already documents as load-bearing), the seed `zip(snapshots, targets)`, and the ingestion
+  `zip(embed_ids, vectors)`, where a short vector list would otherwise pair embeddings with the wrong
+  nodes and where raising lands in the existing `except` that drops to lexical-only. `strict=False`
+  on the two `zip(xs, xs[1:])` pairwise audit-chain checks, whose lengths differ by one by design and
+  which `strict=True` would have broken.
+- **`raise … from` added at five sites** in `mcp/shared-gateway/` and `services/marina/`, so a
+  gateway error no longer discards the upstream cause.
+- **`tests/evaluation/test_failure_modes.py` F4 asserts `pydantic.ValidationError`**, not bare
+  `Exception` — the same "`pytest.raises` has teeth" standard P52 applied to itself.
+- **Two `httpx.post` calls inside `async` parity tests became `httpx.AsyncClient`.** Both had been
+  skipping for want of a running stack, so this is the one change here that was unverified until the
+  stack was started for it; both files then ran green (59 passed).
+- `ALLOWED_MODELS` was exported in `platform/chennai_platform/shared/__init__.py` but missing from
+  `__all__`, so the re-export was accidental rather than declared. It is now declared.
+
+**Verification:** `make lint` clean. `make test` **367 passed, 1 skipped, 0 failed** with the stack
+up — the 9 failures seen without it are stack-dependent and identical before and after this change.
+`make gen-check` up to date, `make eval-fast` 40 passed, `make ui-test` 76 passed. No live-model call
+was made and none is claimed.
+
+**Also added, same change:** two review subagents under `.claude/agents/` —
+`architecture-rule-auditor` (root §3 rules 1, 2, 6, 9) and `grounding-and-provenance-reviewer`
+(rules 3, 4, 8, 11, written around the P46 and P53 defect signatures) — and a `/adr` skill under
+`.claude/skills/adr/` that carries this entry format as a template. `.claude/settings.json` is the
+shared, committed file (P52); `settings.local.json` stays personal and git-ignored.
+
+**Not built (recorded, not claimed):**
+
+- **No Python type checker.** §6 asks for formatting *and* type checking; this closes the lint half
+  only. `typecheck-ui` covers the TypeScript side via `tsc --noEmit`. Adding mypy to a 148-file
+  untyped-in-places tree is its own piece of work, and pretending otherwise would repeat exactly the
+  error this entry is fixing.
+- **`ruff format` is not enforced anywhere**, only offered. The tree is not format-clean and `make
+  format-check` will say so.
+- **The `UP` rule family**, and the broader `RUF`/`S`/`PERF` families, remain unselected.
+- **The `.env` PreToolUse guard was assessed and not built this pass.** Root §4 forbids printing,
+  echoing or committing `.env` values; `.gitignore` covers only the commit path, and nothing
+  currently stops a `cat .env` landing a key in a transcript. It is a small, self-contained hook and
+  remains the highest-value automation not yet in place.
+

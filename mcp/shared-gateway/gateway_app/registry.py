@@ -16,8 +16,6 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Type
 
-from pydantic import BaseModel
-
 from chennai_platform.contracts import (
     BreachesResponse,
     CapitalRatiosResponse,
@@ -64,6 +62,7 @@ from chennai_platform.contracts import (
     StressResultsResponse,
     UtilizationOverviewResponse,
 )
+from pydantic import BaseModel
 
 from .settings import (
     ATLAS_BASE_URL,

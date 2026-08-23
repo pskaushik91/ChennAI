@@ -3,6 +3,16 @@
 If a shape crosses a component boundary it is defined here and only here.
 """
 
+from .agent_result import AgentResult, AgentStatus, Claim
+from .chat import (
+    ChatProgressEvent,
+    ChatRequest,
+    ChatResponse,
+    ChatTurn,
+    ConversationDeleteResponse,
+    ErrorState,
+    ProvenanceItem,
+)
 from .envelope import DataQuality, Envelope, MoneyEnvelope
 from .errors import ErrorCode, ErrorDetail, ErrorResponse
 from .faults import (
@@ -12,7 +22,29 @@ from .faults import (
     FAULT_UNAVAILABLE,
     faults_enabled,
 )
-from .rest import HealthResponse, Page, ReadyResponse
+from .limmon import (
+    BreachesResponse,
+    BreachRecord,
+    LimitAuditRecord,
+    LimitAuditResponse,
+    LimitRecord,
+    LimitStatusResponse,
+)
+from .lineage import (
+    AttributeRecord,
+    AttributesResponse,
+    DataQualityRecord,
+    DataQualityResponse,
+    DefinitionsResponse,
+    DomainRecord,
+    DomainsResponse,
+    EntityMapping,
+    EntityMappingsResponse,
+    LineageEdge,
+    LineageResponse,
+    MappingCandidate,
+    MetadataResponse,
+)
 from .madrisk import (
     CounterpartiesResponse,
     CounterpartyRef,
@@ -24,22 +56,7 @@ from .madrisk import (
     UtilizationOverviewResponse,
     UtilizationRow,
 )
-from .stress import (
-    ScenarioDetailResponse,
-    ScenarioParameters,
-    ScenarioRef,
-    ScenariosResponse,
-    StressResult,
-    StressResultsResponse,
-)
-from .limmon import (
-    BreachRecord,
-    BreachesResponse,
-    LimitAuditRecord,
-    LimitAuditResponse,
-    LimitRecord,
-    LimitStatusResponse,
-)
+from .manifest import ExpectationsManifest, ScenarioExpectation
 from .marina import (
     BusinessLineRwaTotal,
     CapitalRatioRow,
@@ -58,49 +75,6 @@ from .marina import (
     RwaMovement,
     RwaMovementDriver,
     RwaResponse,
-)
-from .lineage import (
-    AttributeRecord,
-    AttributesResponse,
-    DataQualityRecord,
-    DataQualityResponse,
-    DefinitionsResponse,
-    DomainRecord,
-    DomainsResponse,
-    EntityMapping,
-    EntityMappingsResponse,
-    LineageEdge,
-    LineageResponse,
-    MappingCandidate,
-    MetadataResponse,
-)
-from .work import (
-    CommentRecord,
-    CommentsResponse,
-    DocumentDetailResponse,
-    DocumentRecord,
-    DocumentsResponse,
-    EpicResponse,
-    EpicRollup,
-    Issue,
-    IssuesResponse,
-    ReleaseDetailResponse,
-    ReleaseRecord,
-    ReleasesResponse,
-    SprintRecord,
-    SprintsResponse,
-)
-from .retrieval import (
-    ConceptDetailResponse,
-    ConceptMatch,
-    ConceptSearchResponse,
-    EntityResolveResponse,
-    LineageTraversalResponse,
-    ResolvedEntity,
-    RetrievalLineageEdge,
-    RetrievalProvenance,
-    VarianceFlag,
-    VarianceResponse,
 )
 from .mcp_tools import (
     GetBreachesInput,
@@ -128,17 +102,43 @@ from .mcp_tools import (
     ToolDescriptor,
     ToolInvokeRequest,
 )
-from .agent_result import AgentResult, AgentStatus, Claim
-from .chat import (
-    ChatProgressEvent,
-    ChatRequest,
-    ChatResponse,
-    ChatTurn,
-    ConversationDeleteResponse,
-    ErrorState,
-    ProvenanceItem,
+from .rest import HealthResponse, Page, ReadyResponse
+from .retrieval import (
+    ConceptDetailResponse,
+    ConceptMatch,
+    ConceptSearchResponse,
+    EntityResolveResponse,
+    LineageTraversalResponse,
+    ResolvedEntity,
+    RetrievalLineageEdge,
+    RetrievalProvenance,
+    VarianceFlag,
+    VarianceResponse,
 )
-from .manifest import ExpectationsManifest, ScenarioExpectation
+from .stress import (
+    ScenarioDetailResponse,
+    ScenarioParameters,
+    ScenarioRef,
+    ScenariosResponse,
+    StressResult,
+    StressResultsResponse,
+)
+from .work import (
+    CommentRecord,
+    CommentsResponse,
+    DocumentDetailResponse,
+    DocumentRecord,
+    DocumentsResponse,
+    EpicResponse,
+    EpicRollup,
+    Issue,
+    IssuesResponse,
+    ReleaseDetailResponse,
+    ReleaseRecord,
+    ReleasesResponse,
+    SprintRecord,
+    SprintsResponse,
+)
 
 __all__ = [
     "DataQuality",

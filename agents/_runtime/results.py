@@ -7,14 +7,13 @@ provenance-carrying claims with code-computed flags.
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Callable
 
 from chennai_platform.contracts import AgentStatus, Claim, DataQuality
 from chennai_platform.shared.formatting import format_fx_money
 
 from .gateway import ToolInvocation
 from .guard import ToolFirstGuard
-
 
 # Breach severity as stored by LimMon, ordered least → most severe. Ranking lives here (not in a
 # prompt) because "what is this counterparty's limit status?" is a CLASSIFICATION, and root rule 11
@@ -110,7 +109,9 @@ def document_claims(grounded: dict, list_tool: str, get_tool: str) -> list[Claim
 
 def fx_rate_claims(fx_data: dict, tool: str) -> list[Claim]:
     """Grounded FX mid-rate claims (Phase 4 WS1/WS3): one per quote currency in the response."""
-    src, as_of, dq = fx_data["source_system"], fx_data["as_of_date"], DataQuality(fx_data["data_quality"])
+    # Each rate row carries its own as_of_date, which is what the claims cite — the envelope's
+    # as_of_date is deliberately not used here.
+    src, dq = fx_data["source_system"], DataQuality(fx_data["data_quality"])
     claims: list[Claim] = []
     for r in fx_data.get("items", []):
         claims.append(Claim(

@@ -20,9 +20,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "interfaces" / "api"))
 
+from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality  # noqa: E402
+
 from agents._runtime import RegistryResolver  # noqa: E402
 from agents.orchestrator import orchestrator as orch  # noqa: E402
-from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 
@@ -242,8 +243,9 @@ def _parse_sse(text: str) -> list[tuple[str, dict]]:
 
 
 def _api_client_with_scripted_llm():
+    from api_app.main import _STATE, app
     from fastapi.testclient import TestClient
-    from api_app.main import app, _STATE
+
     from agents._runtime import GatewayToolClient
 
     def _tc(cid, name, args):

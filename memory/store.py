@@ -146,7 +146,7 @@ class ConversationMemory:
         rows = self._reachable_nodes(conversation_id)
         facts: dict[str, str] = {}
         entities: list[tuple[int, str]] = []
-        for kind, key, label, data, seq in rows:
+        for kind, key, label, _data, seq in rows:
             if kind == "fact":
                 facts[key] = label
             elif kind == "entity":

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI, Query, Request
-
 from chennai_platform.contracts import (
     CommentRecord,
     CommentsResponse,
@@ -22,6 +20,7 @@ from chennai_platform.contracts import (
 )
 from chennai_platform.shared.errors import NotFoundError, ValidationError
 from chennai_platform.shared.service import envelope_kwargs, install_common
+from fastapi import FastAPI, Query, Request
 
 from . import db
 from .settings import SOURCE_SYSTEM

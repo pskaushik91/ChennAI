@@ -422,7 +422,7 @@ def _same_entity(a: str, b: str) -> bool:
 def _sectioned_narrative(results: list[AgentResult], agents: list[str]) -> Optional[str]:
     """Deterministic source-sectioned narrative — the synthesis fallback (no LLM, no re-typing)."""
     sections: list[str] = []
-    for agent, r in zip(agents, results):
+    for agent, r in zip(agents, results, strict=True):
         if r.narrative and r.claims:
             src = sorted({_SOURCE_LABELS.get(c.source_system, c.source_system) for c in r.claims})
             header = f"**{' + '.join(src)}**" if src else f"**{agent}**"
@@ -640,7 +640,7 @@ async def _merge(results: list[AgentResult], question: str, correlation_id: str,
            retrieval: Optional[RetrievalClient] = None) -> AgentResult:
     claims = [c for r in results for c in r.claims]
     warnings = [w for r in results for w in r.warnings]
-    limitations = [l for r in results for l in r.limitations]
+    limitations = [lim for r in results for lim in r.limitations]
 
     conflicts = _detect_conflicts(results)
     warnings.extend(conflicts)
@@ -776,7 +776,7 @@ async def run_orchestrator(
     # _sectioned_narrative zips agents with results positionally, _merge flattens claims in
     # results order, and the API reads claims[0].as_of_date.
     results: list[AgentResult] = []
-    for name, outcome in zip(agents, raw):
+    for name, outcome in zip(agents, raw, strict=True):
         if isinstance(outcome, asyncio.CancelledError):
             # The client hung up / the user pressed Stop. gather(return_exceptions=True) captures a
             # child's CancelledError instead of propagating it; re-raise, or a cancelled turn would

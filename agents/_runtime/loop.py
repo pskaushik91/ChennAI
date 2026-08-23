@@ -11,14 +11,13 @@ from __future__ import annotations
 import json
 import math
 import statistics
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Callable, Optional
-
-from simpleeval import EvalWithCompoundTypes
 
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim
 from chennai_platform.observability import get_logger
 from chennai_platform.shared import model_call_kwargs, snapshot_dates_sentence
+from simpleeval import EvalWithCompoundTypes
 
 from .gateway import GatewayToolClient, ToolInvocation
 from .guard import ToolFirstGuard

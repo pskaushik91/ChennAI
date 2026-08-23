@@ -8,8 +8,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError as PydanticValidationError
-
 from chennai_platform.contracts import (
     AgentResult,
     AgentStatus,
@@ -23,6 +21,7 @@ from chennai_platform.security import redact_config, redact_text
 from chennai_platform.shared import format_pct, format_usd_billions, new_correlation_id
 from chennai_platform.shared.config import ALLOWED_MODELS, load_config
 from chennai_platform.shared.llm import MODEL_CALL_KWARGS, model_call_kwargs
+from pydantic import ValidationError as PydanticValidationError
 
 
 def test_format_helpers():

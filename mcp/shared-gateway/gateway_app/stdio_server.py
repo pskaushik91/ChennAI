@@ -27,11 +27,10 @@ import os
 import sys
 
 import mcp.types as types
-from mcp.server import Server
-from mcp.server.stdio import stdio_server
-
 from chennai_platform.shared import new_correlation_id
 from chennai_platform.shared.errors import ChennAIError
+from mcp.server import Server
+from mcp.server.stdio import stdio_server
 
 from .invoke import execute_tool
 from .registry import TOOL_NAME_RE, TOOLS, scoped_tools
@@ -88,7 +87,7 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
         outcome = await execute_tool(name, arguments or {}, AGENT, cid)
     except ChennAIError as exc:
         # Same structured error body as the HTTP surface, surfaced as an MCP tool error.
-        raise RuntimeError(json.dumps(exc.to_error_response(cid).model_dump()))
+        raise RuntimeError(json.dumps(exc.to_error_response(cid).model_dump())) from exc
     if outcome.status_code >= 400:
         raise RuntimeError(json.dumps(outcome.body))
     return [types.TextContent(type="text", text=json.dumps(outcome.body))]

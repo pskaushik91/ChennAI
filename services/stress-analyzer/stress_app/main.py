@@ -5,8 +5,6 @@ from __future__ import annotations
 import json
 import re
 
-from fastapi import FastAPI, Query, Request
-
 from chennai_platform.contracts import (
     ScenarioDetailResponse,
     ScenarioParameters,
@@ -17,6 +15,7 @@ from chennai_platform.contracts import (
 )
 from chennai_platform.shared.errors import NotFoundError, ValidationError
 from chennai_platform.shared.service import envelope_kwargs, install_common
+from fastapi import FastAPI, Query, Request
 
 from . import db
 from .settings import SOURCE_SYSTEM

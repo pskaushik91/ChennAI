@@ -24,11 +24,12 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality  # noqa: E402
+
 from agents._runtime import hierarchy_status_rollup, material_findings_directive  # noqa: E402
 from agents._runtime import loop as runtime_loop  # noqa: E402
 from agents.limmon import agent as limmon  # noqa: E402
 from agents.orchestrator import orchestrator as orch  # noqa: E402
-from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 

@@ -131,7 +131,9 @@ components → evaluation), `make ui-test` (vitest), then the Playwright suite, 
 live smoke and `make eval-live` for the cross-domain evaluation. A **Stop hook**
 (`.claude/settings.json` → `scripts/eval_hook.sh`) runs `make eval-fast gen-check` when anything
 under `agents/`, `mcp/` or `platform/contracts/` changed, and exits 2 on failure so the output goes
-back to the model rather than to the user. The final acceptance report must distinguish: checks that passed; live-model calls
+back to the model rather than to the user. A **`PostToolUse` hook** (`scripts/format_hook.sh`, P56)
+applies ruff's safe fixes to each edited `.py` file and exits 2 with anything it cannot fix;
+`make lint` is the whole-tree equivalent. The final acceptance report must distinguish: checks that passed; live-model calls
 actually executed; browser flows actually executed; known external blockers. **Do not report full
 completion if any required check has not run or has failed** (root acceptance).
 

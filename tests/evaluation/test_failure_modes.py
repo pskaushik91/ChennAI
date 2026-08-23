@@ -12,26 +12,25 @@ import sys
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError as PydanticValidationError
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "madrisk-credit"))
 sys.path.insert(0, str(ROOT / "services" / "marina"))
 
-from fastapi.testclient import TestClient  # noqa: E402
-
-from chennai_platform.contracts import NseResponse, HvarResponse  # noqa: E402
-from chennai_platform.contracts.faults import FAULT_ENV_FLAG, FAULT_HEADER  # noqa: E402
-from chennai_platform.contracts.agent_result import AgentResult, AgentStatus, Claim  # noqa: E402
-
 import madrisk_app.main as madrisk_main  # noqa: E402
-from madrisk_app import db as madrisk_db  # noqa: E402
 import marina_app.main as marina_main  # noqa: E402
+from chennai_platform.contracts import HvarResponse, NseResponse  # noqa: E402
+from chennai_platform.contracts.agent_result import AgentResult, AgentStatus, Claim  # noqa: E402
+from chennai_platform.contracts.faults import FAULT_ENV_FLAG, FAULT_HEADER  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from madrisk_app import db as madrisk_db  # noqa: E402
 from marina_app import db as marina_db  # noqa: E402
 
 from agents._runtime import RegistryResolver, ToolFirstGuard  # noqa: E402
 from agents._runtime.gateway import ToolInvocation  # noqa: E402
-from agents.orchestrator.orchestrator import _detect_ambiguous, _detect_conflicts  # noqa: E402
 from agents.load import load_agent_module  # noqa: E402
+from agents.orchestrator.orchestrator import _detect_ambiguous, _detect_conflicts  # noqa: E402
 
 MANIFEST = ROOT / "data" / "seeds" / "_out" / "manifest.json"
 pytestmark = [
@@ -86,8 +85,10 @@ def test_f4_malformed_body_fails_schema_validation():
         r = madrisk.get("/api/v1/nse", params={"counterparty_id": "GS_001_NYC"},
                         headers={FAULT_HEADER: "malformed"})
         assert r.status_code == 200  # 200 but schema-invalid
-        with pytest.raises(Exception):
-            NseResponse.model_validate(r.json())  # gateway would surface MALFORMED_UPSTREAM
+        # Named rather than blind: the gateway maps exactly this failure to MALFORMED_UPSTREAM,
+        # so a different exception type here would mean the fault took a different path.
+        with pytest.raises(PydanticValidationError):
+            NseResponse.model_validate(r.json())
     finally:
         os.environ.pop(FAULT_ENV_FLAG, None)
 

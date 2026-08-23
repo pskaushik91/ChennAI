@@ -9,14 +9,13 @@ server (P24), so both transports behave identically by construction.
 
 from __future__ import annotations
 
-from fastapi import FastAPI, Path, Request
-from fastapi.responses import JSONResponse
-
 from chennai_platform.contracts import HealthResponse, ReadyResponse, ToolInvokeRequest
 from chennai_platform.contracts.faults import FAULT_HEADER
 from chennai_platform.observability import get_logger
 from chennai_platform.shared import CORRELATION_HEADER, new_correlation_id
 from chennai_platform.shared.errors import ChennAIError
+from fastapi import FastAPI, Path, Request
+from fastapi.responses import JSONResponse
 
 from .invoke import execute_tool
 from .registry import TOOL_NAME_RE, TOOLS, ToolSpec, scoped_tools

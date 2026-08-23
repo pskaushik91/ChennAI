@@ -123,7 +123,9 @@ acceptance records are in `docs/phase-2/3/4-handoff.md`; every material decision
    production code, or known broken.
 6. Keep [docs/implementation-status.md](docs/implementation-status.md) current.
 
-**After each component change:** run formatting, type checking, and the smallest relevant test set —
+**After each component change:** run linting (`make lint`; a `PostToolUse` hook already fixes what it
+can, per **P56**), type checking (`make typecheck-ui` — the TypeScript side; no Python type checker is
+installed yet), and the smallest relevant test set —
 contract tests whenever a public REST, MCP, agent-result, or knowledge-retrieval schema changes, and
 `make gen` when the tool registry, an agent's tool scope, or a service route changes (the contract
 suite fails on stale generated artifacts). Start affected services, verify health/readiness, and
@@ -155,14 +157,9 @@ and data-quality states in [platform/](platform/CLAUDE.md); ports in [README.md]
 
 ## 8. Phase 5+ backlog (recorded, not scheduled)
 
-Tentatively planned, none of it scheduled: per-domain MCP servers and full stdio-only replacement; a
-BYOA agent registry and a dedicated RWA-movement agent; quality-gate infra (CI, coverage floor, load
-smoke, visual regression, schema-drift snapshots); the real auth/governance layer; async chat-memory
-access; infra (Docker, Kafka, Redis, Kubernetes, cloud) and a dedicated graph DB if scale outgrows
-libSQL; OpenTelemetry; versioned contract packaging; chaos-style fault runs and live-LLM adversarial
-probes; deeper service features; rate limiting; cross-session user history; a docs site. Options that
-were assessed and rejected are recorded in
-[docs/architecture/decisions.md](docs/architecture/decisions.md).
+Recorded in [docs/implementation-status.md](docs/implementation-status.md); options assessed and
+rejected are in [docs/architecture/decisions.md](docs/architecture/decisions.md). Nothing in it is
+scheduled — do not treat it as guidance for a current change.
 
 ## 9. Before changing this file
 

@@ -12,8 +12,8 @@ import pytest
 
 pytestmark = pytest.mark.anyio
 
-from agents._runtime import RegistryResolver
-from agents.orchestrator.orchestrator import (
+from agents._runtime import RegistryResolver  # noqa: E402
+from agents.orchestrator.orchestrator import (  # noqa: E402
     _detect_ambiguous,
     classify,
     run_orchestrator,

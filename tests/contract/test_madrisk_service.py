@@ -17,9 +17,8 @@ SERVICE = ROOT / "services" / "madrisk-credit"
 sys.path.insert(0, str(SERVICE))
 
 from fastapi.testclient import TestClient  # noqa: E402
-
-from madrisk_app.main import app  # noqa: E402
 from madrisk_app import db  # noqa: E402
+from madrisk_app.main import app  # noqa: E402
 
 MANIFEST = ROOT / "data" / "seeds" / "_out" / "manifest.json"
 REGISTRY = ROOT / "data" / "canonical" / "registry.json"

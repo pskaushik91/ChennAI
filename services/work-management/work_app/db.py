@@ -41,13 +41,17 @@ def anchor(conn) -> str:
 def issues(conn, filters: dict, limit: int, offset: int):
     clauses, params = [], []
     if filters.get("epic_key"):
-        clauses.append("epic_key = ?"); params.append(filters["epic_key"])
+        clauses.append("epic_key = ?")
+        params.append(filters["epic_key"])
     if filters.get("sprint"):
-        clauses.append("sprint = ?"); params.append(filters["sprint"])
+        clauses.append("sprint = ?")
+        params.append(filters["sprint"])
     if filters.get("status"):
-        clauses.append("lower(status) = ?"); params.append(filters["status"].lower())
+        clauses.append("lower(status) = ?")
+        params.append(filters["status"].lower())
     if filters.get("release_id"):
-        clauses.append("release_id = ?"); params.append(filters["release_id"])
+        clauses.append("release_id = ?")
+        params.append(filters["release_id"])
     if filters.get("blocked") is True:
         clauses.append("is_blocker = 1")
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
@@ -112,9 +116,11 @@ def document(conn, doc_id: str):
 def comments(conn, parent_type: Optional[str], parent_id: Optional[str], limit: int, offset: int):
     clauses, params = [], []
     if parent_type:
-        clauses.append("parent_type = ?"); params.append(parent_type.upper())
+        clauses.append("parent_type = ?")
+        params.append(parent_type.upper())
     if parent_id:
-        clauses.append("parent_id = ?"); params.append(parent_id)
+        clauses.append("parent_id = ?")
+        params.append(parent_id)
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     total = conn.execute(f"SELECT COUNT(*) AS n FROM comments {where}", params).fetchone()["n"]
     rows = conn.execute(

@@ -132,11 +132,11 @@ async def test_http_stdio_payload_parity(tool_name):
     cid = f"parity-{tool_name}"
     stdio_inv = await client.invoke(tool_name, TOOL_ARGS[tool_name], agent=None, correlation_id=cid)
     assert stdio_inv.ok, f"stdio {tool_name}: {stdio_inv.error_code}"
-    r = httpx.post(
-        f"{GATEWAY_HTTP}/tools/{tool_name}/invoke",
-        json={"agent": None, "arguments": TOOL_ARGS[tool_name], "correlation_id": cid},
-        timeout=15.0,
-    )
+    async with httpx.AsyncClient(timeout=15.0) as http:
+        r = await http.post(
+            f"{GATEWAY_HTTP}/tools/{tool_name}/invoke",
+            json={"agent": None, "arguments": TOOL_ARGS[tool_name], "correlation_id": cid},
+        )
     assert r.status_code == 200, f"http {tool_name}: {r.status_code}"
     http_data = r.json()["data"]
     assert json.dumps(stdio_inv.data, sort_keys=True) == json.dumps(http_data, sort_keys=True)

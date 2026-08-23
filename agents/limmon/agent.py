@@ -6,20 +6,19 @@ it. Utilization figures are emitted as %-claims so the API computes the risk bad
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Optional
 
 from chennai_platform.contracts import AgentResult, Claim, DataQuality
 from chennai_platform.shared import format_pct, format_usd_billions
 
 from agents._runtime import (
     AgentSpec,
-    GatewayToolClient,
-    make_gateway_client,
     RegistryResolver,
     ToolFirstGuard,
     build_standard_result,
     fx_rate_claims,
     hierarchy_status_rollup,
+    make_gateway_client,
 )
 from agents._runtime.gateway import ToolInvocation
 from agents._runtime.loop import run_agent

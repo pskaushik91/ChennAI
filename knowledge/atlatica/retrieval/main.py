@@ -13,9 +13,6 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from fastapi import FastAPI, Query, Request  # noqa: E402
-from fastapi.responses import JSONResponse  # noqa: E402
-
 from chennai_platform.contracts import (  # noqa: E402
     ConceptDetailResponse,
     ConceptMatch,
@@ -31,9 +28,15 @@ from chennai_platform.contracts import (  # noqa: E402
     VarianceFlag,
     VarianceResponse,
 )
-from chennai_platform.shared import CORRELATION_HEADER, new_correlation_id  # noqa: E402
-from chennai_platform.shared.errors import ChennAIError, NotFoundError, UpstreamUnavailableError  # noqa: E402
 from chennai_platform.observability import get_logger  # noqa: E402
+from chennai_platform.shared import CORRELATION_HEADER, new_correlation_id  # noqa: E402
+from chennai_platform.shared.errors import (  # noqa: E402
+    ChennAIError,
+    NotFoundError,
+    UpstreamUnavailableError,
+)
+from fastapi import FastAPI, Query, Request  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
 
 from knowledge.atlatica.graph_store import graph_ready  # noqa: E402
 from knowledge.atlatica.retrieval import store  # noqa: E402

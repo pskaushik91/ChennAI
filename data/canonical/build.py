@@ -104,7 +104,6 @@ def _pad_counterparties(target_total: int) -> list[dict]:
 
 def _legal_entities(cid: str, display_name: str, n: int) -> list[dict]:
     suffixes = ["Intl", "Securities", "AG", "Ltd", "LLC"]
-    base = cid.split("_")[0]
     return [
         {
             "legal_entity_id": f"{cid}-LE{k + 1}",

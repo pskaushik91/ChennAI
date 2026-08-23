@@ -1,5 +1,18 @@
 {
   "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash scripts/format_hook.sh",
+            "timeout": 30,
+            "statusMessage": "ruff…"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

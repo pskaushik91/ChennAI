@@ -59,7 +59,9 @@ def utilization_path(
     knots: list[tuple[str, float]] = []
     if dates[0] < snapshots[0]:
         knots.append((dates[0], lead_value))
-    knots.extend(zip(snapshots, targets))
+    # strict: one target per snapshot is a seed invariant (ARCHETYPES offsets are sized to
+    # SNAPSHOT_DATES). A mismatch must fail generation loudly, not silently drop a snapshot.
+    knots.extend(zip(snapshots, targets, strict=True))
 
     index = {d: i for i, d in enumerate(dates)}
     out: dict[str, float] = {}

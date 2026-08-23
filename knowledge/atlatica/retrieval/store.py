@@ -44,15 +44,20 @@ def lexical_search(conn, q: str, limit: int = 10) -> list[dict[str, Any]]:
         definition = r["definition"] or ""
         matched, score = [], 0.0
         if name_n == qn:
-            matched.append("name"); score = max(score, 1.0)
+            matched.append("name")
+            score = max(score, 1.0)
         elif qn in name_n or name_n in qn:
-            matched.append("name"); score = max(score, 0.7)
+            matched.append("name")
+            score = max(score, 0.7)
         if qn in alias_ns:
-            matched.append("alias"); score = max(score, 0.9)
+            matched.append("alias")
+            score = max(score, 0.9)
         elif any(qn in a or a in qn for a in alias_ns):
-            matched.append("alias"); score = max(score, 0.6)
+            matched.append("alias")
+            score = max(score, 0.6)
         if definition and qn in _norm(definition):
-            matched.append("definition"); score = max(score, 0.5)
+            matched.append("definition")
+            score = max(score, 0.5)
         if matched:
             results.append({
                 "concept_id": r["node_id"], "kind": r["kind"], "name": r["name"],
@@ -65,7 +70,13 @@ def lexical_search(conn, q: str, limit: int = 10) -> list[dict[str, Any]]:
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
-    dot = sum(x * y for x, y in zip(a, b))
+    # Mismatched dimensions mean the stored vector came from a different embedder than the query.
+    # Score it 0.0 rather than comparing the overlap: a partial dot product is a meaningless
+    # similarity that could still clear _SEMANTIC_MIN_SCORE and surface an unrelated concept.
+    # Retrieval then degrades to the deterministic lexical baseline, which is the P26 contract.
+    if len(a) != len(b):
+        return 0.0
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
     na = math.sqrt(sum(x * x for x in a))
     nb = math.sqrt(sum(x * x for x in b))
     return dot / (na * nb) if na and nb else 0.0

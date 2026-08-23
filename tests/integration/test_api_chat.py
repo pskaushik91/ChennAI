@@ -16,11 +16,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "interfaces" / "api"))
 
+from api_app.main import _STATE, app  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from api_app.main import app, _STATE  # noqa: E402
-from agents.load import load_agent_module  # noqa: E402
 from agents._runtime import GatewayToolClient, RegistryResolver  # noqa: E402
+from agents.load import load_agent_module  # noqa: E402
 
 
 def _tc(cid, name, args):

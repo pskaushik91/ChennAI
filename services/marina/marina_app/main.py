@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI, Query, Request
-
 from chennai_platform.contracts import (
     BusinessLineRwaTotal,
     CapitalRatioRow,
@@ -25,6 +23,7 @@ from chennai_platform.contracts import (
 )
 from chennai_platform.shared.errors import NotFoundError, ValidationError
 from chennai_platform.shared.service import envelope_kwargs, install_common
+from fastapi import FastAPI, Query, Request
 
 from . import db
 from .settings import SOURCE_SYSTEM
@@ -171,13 +170,13 @@ def create_app() -> FastAPI:
                 raise ValidationError(
                     f"Unknown metric or group/filter key: {exc}.",
                     details={"metric": metric, "group_by": groups, "filters": filters},
-                )
+                ) from exc
             if not rows or (rows and rows[0]["value_usd"] is None):
                 raise NotFoundError("No data matches the query.",
                                     details={"metric": metric, "filters": filters})
             out_rows = []
             for r in rows:
-                keys = dict(zip(group_cols, [r[c] for c in group_cols])) if group_cols else {}
+                keys = {c: r[c] for c in group_cols} if group_cols else {}
                 out_rows.append(MarinaQueryRow(
                     period=keys.get("period"),
                     business_line_id=keys.get("business_line_id"),

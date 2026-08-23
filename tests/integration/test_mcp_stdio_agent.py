@@ -16,9 +16,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from agents.load import load_agent_module  # noqa: E402
-from agents._runtime.gateway import GatewayToolClient, StdioGatewayToolClient  # noqa: E402
 from chennai_platform.contracts import AgentStatus  # noqa: E402
+
+from agents._runtime.gateway import GatewayToolClient, StdioGatewayToolClient  # noqa: E402
+from agents.load import load_agent_module  # noqa: E402
 
 
 def _stack_up() -> bool:

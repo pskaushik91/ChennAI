@@ -4,9 +4,6 @@ from __future__ import annotations
 
 import re
 
-from fastapi import FastAPI, Query, Request
-from fastapi.responses import JSONResponse
-
 from chennai_platform.contracts import (
     CounterpartiesResponse,
     CounterpartyRef,
@@ -27,12 +24,14 @@ from chennai_platform.contracts.faults import (
     FAULT_UNAVAILABLE,
     faults_enabled,
 )
+from chennai_platform.observability import get_logger
 from chennai_platform.shared import CORRELATION_HEADER, new_correlation_id
 from chennai_platform.shared.errors import ChennAIError, NotFoundError, ValidationError
-from chennai_platform.observability import get_logger
+from fastapi import FastAPI, Query, Request
+from fastapi.responses import JSONResponse
 
 from . import db
-from .settings import DB_PATH, DISPLAY_NAME, SOURCE_SYSTEM
+from .settings import SOURCE_SYSTEM
 
 logger = get_logger("madrisk-credit")
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")

@@ -27,6 +27,7 @@ __all__ = [
     "SNAPSHOT_DATES",
     "MONTH_END_SNAPSHOTS",
     "snapshot_dates_sentence",
+    "ALLOWED_MODELS",
     "Config",
     "load_config",
     "CORRELATION_HEADER",

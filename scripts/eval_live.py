@@ -32,7 +32,6 @@ sys.path.insert(0, str(ROOT / "tests" / "evaluation"))
 
 from chennai_platform.security import redact_text  # noqa: E402
 from chennai_platform.shared.config import load_config  # noqa: E402
-
 from grading import (  # noqa: E402
     NumericWhitelist,
     assert_routing,
@@ -214,9 +213,9 @@ def main() -> None:
         print(f"  Model actually used: {cfg.openai_model}")
         sys.exit(1)
 
-    print(f"✓ LIVE EVAL PASSED (3 turns) — S7/S8/S9 cross-domain: the model routed to the "
-          f"expected specialists, called the expected tools, reached the expected source systems, "
-          f"carried per-claim provenance, and stated no ungrounded figure.")
+    print("✓ LIVE EVAL PASSED (3 turns) — S7/S8/S9 cross-domain: the model routed to the "
+          "expected specialists, called the expected tools, reached the expected source systems, "
+          "carried per-claim provenance, and stated no ungrounded figure.")
     print(f"  Model actually used: {cfg.openai_model}")
 
 

@@ -1,9 +1,9 @@
 """Shared agent runtime: tool-first loop, gateway client, resolver, grounding guard."""
 
 from .gateway import GatewayToolClient, StdioGatewayToolClient, ToolInvocation, make_gateway_client
-from .resolver import RegistryResolver
 from .guard import ToolFirstGuard
 from .loop import AgentSpec, run_agent
+from .resolver import RegistryResolver
 from .results import (
     build_standard_result,
     document_claims,

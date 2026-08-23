@@ -9,7 +9,6 @@ result so movements are traceable; uplift_pct and pnl are derived exactly (S3 in
 
 from __future__ import annotations
 
-import random
 from typing import Any
 
 from data.canonical.loader import Registry

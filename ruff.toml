@@ -1,0 +1,43 @@
+# ChennAI — lint and format configuration.
+#
+# This lives at the repo root, not in platform/pyproject.toml, because ruff resolves configuration
+# by walking up from each file: platform/ is not an ancestor of agents/, services/, mcp/, knowledge/,
+# memory/, interfaces/, data/, scripts/ or tests/, so a config there would govern one tenth of the
+# tree and silently leave the rest on ruff's built-in defaults.
+#
+# `select` is pinned rather than inherited. Ruff's default rule set has widened between releases, and
+# a lint gate whose contents change when the tool is upgraded is not a gate.
+
+line-length = 100
+target-version = "py311"  # platform/pyproject.toml: requires-python = ">=3.11"
+
+extend-exclude = [
+    ".venv",
+    ".run",
+    "data/seeds/_out",          # generated seed artifacts
+    "interfaces/analyst-ui",    # TypeScript; tsc owns it
+]
+
+[lint]
+# Deliberately narrow and high-signal. Each group earns its place:
+#   E4/E7/E9  import placement, statement style, syntax errors
+#   E402      module-level import not at top — meaningful only when selected, and several test
+#             modules carry `# noqa: E402` for a deliberate sys.path prelude that would be dead
+#             comments otherwise
+#   F         pyflakes: undefined names, unused imports and locals
+#   I         import sorting, so ordering never shows up in a review diff
+#   B         bugbear: mutable defaults, bare zip, missing raise-from
+#   ASYNC     blocking calls on the async agent/API path — a live-behaviour concern here (P45)
+# Not selected: UP (221 findings, almost all Optional[X] -> X | None cosmetics) and the broader
+# RUF/S/PERF families. They can be added later on their own evidence.
+select = ["E4", "E7", "E9", "E402", "F", "I", "B", "ASYNC"]
+
+[lint.per-file-ignores]
+# Seed generators and eval scripts build dict/list fixtures where an intermediate binding documents
+# the shape being assembled; that is not the same defect as a stray unused local in agent logic.
+"data/seeds/*.py" = ["F841"]
+
+[format]
+# Not enforced on edit. `make format` normalises the tree on request; see the ADR for why a
+# format-on-save hook was rejected (it would rewrite ~99 of 167 files on first touch).
+quote-style = "double"

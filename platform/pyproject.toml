@@ -19,6 +19,14 @@ dependencies = [
     "mcp>=1.2",
 ]
 
+# Installed by `make setup`. Lint/format tooling only — nothing here is imported at runtime.
+# Configuration lives in the repo-root ruff.toml, not here: ruff resolves config by walking up
+# from each file, and platform/ is not an ancestor of the rest of the tree (P56).
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.6",
+]
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["chennai_platform*"]

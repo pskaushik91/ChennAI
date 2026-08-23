@@ -18,8 +18,12 @@ ROOT = Path(__file__).resolve().parents[2]
 for svc in ["madrisk-credit", "stress-analyzer", "limmon", "marina", "atlas-lineage", "work-management"]:
     sys.path.insert(0, str(ROOT / "services" / svc))
 
-from fastapi.testclient import TestClient  # noqa: E402
-
+import atlas_app.main as atlas_main  # noqa: E402
+import limmon_app.main as limmon_main  # noqa: E402
+import madrisk_app.main as madrisk_main  # noqa: E402
+import marina_app.main as marina_main  # noqa: E402
+import stress_app.main as stress_main  # noqa: E402
+import work_app.main as work_main  # noqa: E402
 from chennai_platform.contracts import (  # noqa: E402
     CommentsResponse,
     DataQualityResponse,
@@ -33,15 +37,9 @@ from chennai_platform.contracts import (  # noqa: E402
     NseResponse,
     ScenarioDetailResponse,
 )
-
-import madrisk_app.main as madrisk_main  # noqa: E402
-import stress_app.main as stress_main  # noqa: E402
-import limmon_app.main as limmon_main  # noqa: E402
-import marina_app.main as marina_main  # noqa: E402
-import atlas_app.main as atlas_main  # noqa: E402
-import work_app.main as work_main  # noqa: E402
-from madrisk_app import db as madrisk_db  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 from limmon_app import db as limmon_db  # noqa: E402
+from madrisk_app import db as madrisk_db  # noqa: E402
 from marina_app import db as marina_db  # noqa: E402
 from work_app import db as work_db  # noqa: E402
 
@@ -156,7 +154,7 @@ def test_limmon_audit_history_chain():
     _envelope_ok(body, "lms")
     items = body["items"]
     assert len(items) == audit["changes"]
-    for a, b in zip(items, items[1:]):
+    for a, b in zip(items, items[1:], strict=False):  # pairwise: lengths differ by one by design
         assert a["new_value"] == b["prior_value"]
     assert items[-1]["new_value"] == audit["current_limit_usd"]
 

@@ -16,11 +16,12 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from agents.load import load_agent_module  # noqa: E402
-from chennai_platform.contracts import AgentStatus  # noqa: E402
-import json as _json
+import json as _json  # noqa: E402
 
 import pytest  # noqa: E402
+from chennai_platform.contracts import AgentStatus  # noqa: E402
+
+from agents.load import load_agent_module  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 _REGISTRY = __import__("pathlib").Path(__file__).resolve().parents[2] / "data" / "canonical" / "registry.json"

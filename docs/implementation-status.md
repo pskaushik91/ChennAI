@@ -819,6 +819,9 @@ formatting and type checking after every component change, but **ruff, mypy, bla
 absent from `.venv`** and there is no `lint`/`typecheck` target, so that instruction is presently
 unenforceable.
 
+**Lint half closed by P56** (2026-08-10): ruff installed and enforced by a `PostToolUse` hook, with
+`make lint`/`format`/`typecheck-ui`. Python type checking remains absent.
+
 ### External blockers
 - None.
 
@@ -884,3 +887,36 @@ original word; only the two title lines changed. Details in **P55**.
 
 ### External blockers
 - None.
+
+## Post-Phase-4 — Lint enforcement via ruff + a PostToolUse hook (P56)
+
+Closes the gap P52 recorded against itself: root `CLAUDE.md` §6 required formatting and type checking
+after every component change, and no linter, formatter or target existed to do it. `ruff>=0.6` is now
+a `dev` extra installed by `make setup`, configured by a **root** `ruff.toml` (ruff resolves config by
+walking up from each file, so a config under `platform/` would have governed one tenth of the tree)
+with an explicitly pinned rule set — `E4, E7, E9, E402, F, I, B, ASYNC` at line length 100. New
+targets: `lint`, `lint-fix`, `format`, `format-check`, `typecheck-ui`. A `PostToolUse` hook
+(`scripts/format_hook.sh`) applies ruff's safe fixes to the one edited file and exits 2 with anything
+it cannot fix. `ruff format` is deliberately **not** run on save: measured at 99 of 167 files and
+~8,728 lines, it would bury real changes and trip the P52 Stop hook's `git status` scoping on pure
+whitespace. All 102 findings were cleared — 65 autofixes, 37 by hand, including a dimension guard in
+Atlatica's `_cosine`, per-call-site `zip(strict=…)` decisions, five `raise … from` sites in the
+gateway, and two async parity tests that had been silently skipping. Two review subagents and an
+`/adr` skill were added under `.claude/` in the same change. Verified: `make lint` clean, `make test`
+367 passed / 1 skipped / 0 failed with the stack up, `make gen-check` current, `make eval-fast` 40
+passed, `make ui-test` 76 passed. No live-model call was made or claimed. Details in **P56**.
+
+### External blockers
+- None.
+
+## Phase 5+ backlog (recorded, not scheduled)
+
+Moved here from root `CLAUDE.md` §8 so it stops loading into every session; it is a forward-looking
+record, not operative guidance for a change. Tentatively planned, none of it scheduled: per-domain
+MCP servers and full stdio-only replacement; a BYOA agent registry and a dedicated RWA-movement
+agent; quality-gate infra (CI, coverage floor, load smoke, visual regression, schema-drift
+snapshots); the real auth/governance layer; async chat-memory access; infra (Docker, Kafka, Redis,
+Kubernetes, cloud) and a dedicated graph DB if scale outgrows libSQL; OpenTelemetry; versioned
+contract packaging; chaos-style fault runs and live-LLM adversarial probes; deeper service features;
+rate limiting; cross-session user history; a docs site. Options that were assessed and rejected are
+recorded in `docs/architecture/decisions.md`.

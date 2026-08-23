@@ -18,11 +18,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "interfaces" / "api"))
 
-from agents._runtime.guard import ToolFirstGuard  # noqa: E402
-from agents._runtime.loop import _extract_rows  # noqa: E402
+from api_app.main import _severity_from_claims  # noqa: E402
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality  # noqa: E402
 
-from api_app.main import _severity_from_claims  # noqa: E402
+from agents._runtime.guard import ToolFirstGuard  # noqa: E402
+from agents._runtime.loop import _extract_rows  # noqa: E402
 
 TOOL = "credit_risk.get_nse"
 

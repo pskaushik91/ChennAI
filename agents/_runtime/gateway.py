@@ -163,8 +163,9 @@ class StdioGatewayToolClient:
 
     async def _own(self, agent: str | None, sess: _StdioSession) -> None:
         """Own one session's context managers start to finish. Never raises to the task."""
-        from mcp import ClientSession
         from mcp.client.stdio import stdio_client
+
+        from mcp import ClientSession
 
         try:
             async with stdio_client(self._server_params(agent)) as (read_stream, write_stream):

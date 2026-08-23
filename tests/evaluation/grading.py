@@ -239,7 +239,10 @@ def assert_tools_in_scope(calls: Iterable[tuple[str, str]]) -> None:
     Checked against the real ``AGENT_SCOPES``/``agent_can_call`` from the gateway registry, so a
     scope change that widens an agent's reach fails here without anyone updating a fixture.
     """
-    from gateway_app.registry import TOOLS, agent_can_call  # imported lazily: needs the gateway path
+    from gateway_app.registry import (  # imported lazily: needs the gateway path
+        TOOLS,
+        agent_can_call,
+    )
 
     violations = [
         (agent, tool)

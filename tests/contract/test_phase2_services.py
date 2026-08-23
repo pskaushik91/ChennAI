@@ -16,8 +16,12 @@ ROOT = Path(__file__).resolve().parents[2]
 for svc in ["stress-analyzer", "limmon", "marina", "atlas-lineage", "work-management"]:
     sys.path.insert(0, str(ROOT / "services" / svc))
 
-from fastapi.testclient import TestClient  # noqa: E402
-
+import atlas_app.main as atlas_main  # noqa: E402
+import limmon_app.main as limmon_main  # noqa: E402
+import marina_app.main as marina_main  # noqa: E402
+import stress_app.main as stress_main  # noqa: E402
+import work_app.main as work_main  # noqa: E402
+from atlas_app import db as atlas_db  # noqa: E402
 from chennai_platform.contracts import (  # noqa: E402
     BreachesResponse,
     CapitalRatiosResponse,
@@ -31,16 +35,10 @@ from chennai_platform.contracts import (  # noqa: E402
     ScenariosResponse,
     StressResultsResponse,
 )
-
-import stress_app.main as stress_main  # noqa: E402
-import limmon_app.main as limmon_main  # noqa: E402
-import marina_app.main as marina_main  # noqa: E402
-import atlas_app.main as atlas_main  # noqa: E402
-import work_app.main as work_main  # noqa: E402
-from stress_app import db as stress_db  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 from limmon_app import db as limmon_db  # noqa: E402
 from marina_app import db as marina_db  # noqa: E402
-from atlas_app import db as atlas_db  # noqa: E402
+from stress_app import db as stress_db  # noqa: E402
 from work_app import db as work_db  # noqa: E402
 
 MANIFEST = ROOT / "data" / "seeds" / "_out" / "manifest.json"

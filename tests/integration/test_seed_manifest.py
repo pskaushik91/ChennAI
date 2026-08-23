@@ -10,7 +10,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from chennai_platform.contracts import ExpectationsManifest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -133,7 +132,7 @@ def test_limmon_states_and_audit_chain_integrity():
     assert chains
     for limit_id, changes in chains.items():
         changes.sort(key=lambda c: c["changed_at"])
-        for a, b in zip(changes, changes[1:]):
+        for a, b in zip(changes, changes[1:], strict=False):  # pairwise: lengths differ by one
             assert a["new_value"] == b["prior_value"], f"audit chain broken for {limit_id}"
         assert changes[-1]["new_value"] == limits[limit_id]["limit_usd"]
     # The temporary uplift clears the breach while the base row keeps it (S12).

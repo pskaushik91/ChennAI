@@ -99,8 +99,9 @@ async def test_new_tool_http_stdio_parity(tool, args):
     stdio = StdioGatewayToolClient()
     stdio_inv = await stdio.invoke(tool, args, agent=None, correlation_id=cid)
     assert stdio_inv.ok, f"stdio {tool}: {stdio_inv.error_code}"
-    http = httpx.post(f"{GATEWAY}/tools/{tool}/invoke",
-                      json={"agent": None, "arguments": args, "correlation_id": cid}, timeout=15)
+    async with httpx.AsyncClient(timeout=15) as client:
+        http = await client.post(f"{GATEWAY}/tools/{tool}/invoke",
+                                 json={"agent": None, "arguments": args, "correlation_id": cid})
     assert http.status_code == 200, http.text
     assert json.dumps(stdio_inv.data, sort_keys=True) == json.dumps(http.json()["data"], sort_keys=True)
 
@@ -108,9 +109,9 @@ async def test_new_tool_http_stdio_parity(tool, args):
 async def test_s17_orchestrator_lineage_context_no_llm():
     """The orchestrator answers an S17 lineage question from Atlatica (chain + desk + document),
     with no LLM call and provenance tagged to atlatica."""
-    from agents.orchestrator.orchestrator import run_orchestrator
     from agents._runtime import make_gateway_client
     from agents._runtime.retrieval_client import RetrievalClient
+    from agents.orchestrator.orchestrator import run_orchestrator
 
     class _NoLLM:
         class chat:

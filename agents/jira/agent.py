@@ -10,12 +10,11 @@ from chennai_platform.contracts import AgentResult, Claim, DataQuality
 
 from agents._runtime import (
     AgentSpec,
-    GatewayToolClient,
-    make_gateway_client,
     RegistryResolver,
     ToolFirstGuard,
     build_standard_result,
     document_claims,
+    make_gateway_client,
 )
 from agents._runtime.gateway import ToolInvocation
 from agents._runtime.loop import run_agent

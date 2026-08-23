@@ -21,21 +21,19 @@ ROOT = Path(__file__).resolve().parents[2]
 for svc in ["madrisk-credit", "stress-analyzer", "limmon", "marina"]:
     sys.path.insert(0, str(ROOT / "services" / svc))
 
-from fastapi.testclient import TestClient  # noqa: E402
-
+import limmon_app.main as limmon_main  # noqa: E402
+import madrisk_app.main as madrisk_main  # noqa: E402
+import marina_app.main as marina_main  # noqa: E402
+import stress_app.main as stress_main  # noqa: E402
 from chennai_platform.contracts import (  # noqa: E402
     IntradayResponse,
     LimitStatusResponse,
     NseResponse,
     StressResultsResponse,
 )
-
-import madrisk_app.main as madrisk_main  # noqa: E402
-import limmon_app.main as limmon_main  # noqa: E402
-import marina_app.main as marina_main  # noqa: E402
-import stress_app.main as stress_main  # noqa: E402
-from madrisk_app import db as madrisk_db  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 from limmon_app import db as limmon_db  # noqa: E402
+from madrisk_app import db as madrisk_db  # noqa: E402
 from marina_app import db as marina_db  # noqa: E402
 from stress_app import db as stress_db  # noqa: E402
 

@@ -6,9 +6,11 @@ Requires the gateway (8300) + madrisk-credit (8101) running with seeds loaded
 
 from __future__ import annotations
 
+import json as _json
+
 import httpx
 import pytest
-import json as _json
+
 _REGISTRY = __import__("pathlib").Path(__file__).resolve().parents[2] / "data" / "canonical" / "registry.json"
 CP_TOTAL = len(_json.loads(_REGISTRY.read_text())["counterparties"]) if _REGISTRY.exists() else 0
 

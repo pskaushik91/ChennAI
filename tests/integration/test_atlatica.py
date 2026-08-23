@@ -10,7 +10,6 @@ no network embeddings (use_default_embedder=False everywhere).
 from __future__ import annotations
 
 import importlib
-import math
 import sys
 from pathlib import Path
 
@@ -19,10 +18,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "atlas-lineage"))
 
-from fastapi.testclient import TestClient  # noqa: E402
-
 import atlas_app.main as atlas_main  # noqa: E402
 from atlas_app import db as atlas_db  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
 from knowledge.atlatica.graph_store import NODE_COLUMNS, connect  # noqa: E402
 from knowledge.atlatica.ingestion import ingest as ing  # noqa: E402
 from knowledge.atlatica.retrieval import store as ret_store  # noqa: E402

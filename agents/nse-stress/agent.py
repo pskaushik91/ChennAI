@@ -310,7 +310,6 @@ def _build_overview_result(
     src = overview["source_system"]
     as_of = overview["as_of_date"]
     items = overview.get("items", [])
-    total = overview.get("total", len(items))
 
     # One grounded claim per counterparty (provenance for the complete dataset). The LLM computes
     # any ranking/aggregate/count/filter from the full data during narration; per-row flags are

@@ -25,10 +25,11 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from chennai_platform.contracts import AgentResult, AgentStatus  # noqa: E402
+
+from agents._runtime.resolver import RegistryResolver  # noqa: E402
 from agents.load import load_agent_module  # noqa: E402
 from agents.orchestrator import orchestrator as orch  # noqa: E402
-from agents._runtime.resolver import RegistryResolver  # noqa: E402
-from chennai_platform.contracts import AgentResult, AgentStatus  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 

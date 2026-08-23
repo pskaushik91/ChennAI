@@ -24,10 +24,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from fastapi import FastAPI, Request  # noqa: E402
-from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
-from fastapi.exceptions import RequestValidationError  # noqa: E402
+import asyncio  # noqa: E402
+import json  # noqa: E402
 
 from chennai_platform.contracts import (  # noqa: E402
     ChatProgressEvent,
@@ -45,13 +43,14 @@ from chennai_platform.observability import get_logger  # noqa: E402
 from chennai_platform.shared import CORRELATION_HEADER, new_correlation_id  # noqa: E402
 from chennai_platform.shared.config import ALLOWED_MODELS, load_config  # noqa: E402
 from chennai_platform.shared.llm import get_async_llm_client, model_call_kwargs  # noqa: E402
+from fastapi import FastAPI, Request  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
 
-import asyncio  # noqa: E402
-import json  # noqa: E402
-
-from agents.load import load_agent_module, preload_all  # noqa: E402
-from agents._runtime import GatewayToolClient, RegistryResolver, make_gateway_client  # noqa: E402
+from agents._runtime import RegistryResolver, make_gateway_client  # noqa: E402
 from agents._runtime.retrieval_client import RetrievalClient  # noqa: E402
+from agents.load import load_agent_module, preload_all  # noqa: E402
 from agents.orchestrator.orchestrator import run_orchestrator  # noqa: E402
 from memory import ConversationMemory  # noqa: E402
 

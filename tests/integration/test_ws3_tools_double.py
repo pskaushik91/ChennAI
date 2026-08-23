@@ -19,8 +19,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from agents.load import load_agent_module  # noqa: E402
 from chennai_platform.contracts import AgentStatus  # noqa: E402
+
+from agents.load import load_agent_module  # noqa: E402
 
 MANIFEST = json.loads((ROOT / "data" / "seeds" / "_out" / "manifest.json").read_text())["scenarios"]
 

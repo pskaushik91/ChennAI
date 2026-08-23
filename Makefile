@@ -3,8 +3,9 @@
 
 PY := ./.venv/bin/python
 PIP := ./.venv/bin/pip
+RUFF := ./.venv/bin/ruff
 
-.PHONY: help setup seeds ingest ingest-full dev-up dev-down test test-contract eval eval-fast eval-live gate model-check gen gen-check ui-install ui-test clean
+.PHONY: help setup seeds ingest ingest-full dev-up dev-down test test-contract eval eval-fast eval-live gate model-check gen gen-check lint lint-fix format format-check typecheck-ui ui-install ui-test clean
 
 help:
 	@echo "ChennAI targets:"
@@ -17,6 +18,11 @@ help:
 	@echo "  dev-down     stop the stack"
 	@echo "  gen          regenerate the derived architecture/tool artifacts"
 	@echo "  gen-check    fail if those artifacts are stale (also asserted by the contract suite)"
+	@echo "  lint         ruff lint over the Python tree (config: ruff.toml)"
+	@echo "  lint-fix     apply ruff's safe autofixes"
+	@echo "  format       normalise Python formatting (opt-in; not run on save — P56)"
+	@echo "  format-check report formatting drift without writing"
+	@echo "  typecheck-ui tsc --noEmit over the chat UI"
 	@echo "  test         run all pytest suites (includes eval)"
 	@echo "  eval-fast    routing/tool/grounding eval — no seeds, no stack, zero skips (P52)"
 	@echo "  eval         full eval incl. S7-S9 cross-domain on real tool output (needs stack)"
@@ -28,7 +34,7 @@ help:
 setup:
 	test -d .venv || python3 -m venv .venv
 	$(PIP) install --quiet --upgrade pip
-	$(PIP) install --quiet -e ./platform
+	$(PIP) install --quiet -e './platform[dev]'
 	cd interfaces/analyst-ui && npm install --no-audit --no-fund --loglevel=error
 
 seeds:
@@ -60,6 +66,26 @@ gen:
 
 gen-check:
 	PYTHONPATH=$(CURDIR) $(PY) scripts/gen_artifacts.py --check
+
+# Lint & format (P56). Root CLAUDE.md §6 asks for formatting and type checking after every
+# component change; before P56 neither existed and the instruction was unenforceable.
+#   lint         the gate. Clean tree = zero findings; the PostToolUse hook keeps it that way.
+#   format       deliberately NOT run on save. `ruff format` rewrites ~99 of 167 files on a first
+#                pass, which would bury real changes and trip the Stop hook's diff scoping.
+lint:
+	$(RUFF) check .
+
+lint-fix:
+	$(RUFF) check --fix .
+
+format:
+	$(RUFF) format .
+
+format-check:
+	$(RUFF) format --check .
+
+typecheck-ui:
+	cd interfaces/analyst-ui && npx tsc -b --noEmit
 
 test:
 	PYTHONPATH=$(CURDIR) $(PY) -m pytest tests -q

@@ -12,8 +12,6 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 import httpx
-from pydantic import ValidationError as PydanticValidationError
-
 from chennai_platform.contracts.errors import ErrorCode
 from chennai_platform.observability import get_logger
 from chennai_platform.shared import CORRELATION_HEADER
@@ -24,6 +22,7 @@ from chennai_platform.shared.errors import (
     UpstreamUnavailableError,
     ValidationError,
 )
+from pydantic import ValidationError as PydanticValidationError
 
 from .registry import TOOLS, agent_can_call
 from .settings import UPSTREAM_TIMEOUT_SECONDS
@@ -74,7 +73,7 @@ async def execute_tool(
         _audit(agent, tool_name, "bad_input", started, cid)
         raise ValidationError(
             f"Invalid arguments for '{tool_name}'.", details={"errors": e.errors(include_url=False)}
-        )
+        ) from e
 
     path = spec.path_builder(parsed) if spec.path_builder else spec.path
     url = spec.base_url + path
@@ -93,7 +92,7 @@ async def execute_tool(
         raise UpstreamUnavailableError(
             f"Source system '{spec.source_system}' is unavailable.",
             details={"tool": tool_name, "source_system": spec.source_system, "reason": type(e).__name__},
-        )
+        ) from e
 
     if resp.status_code >= 400:
         # Propagate the upstream structured error faithfully.
@@ -109,12 +108,12 @@ async def execute_tool(
     # Validate upstream response against the contract model.
     try:
         validated = spec.output_model.model_validate(resp.json())
-    except (PydanticValidationError, ValueError):
+    except (PydanticValidationError, ValueError) as e:
         _audit(agent, tool_name, "malformed_upstream", started, cid)
         raise MalformedUpstreamError(
             f"Source system '{spec.source_system}' returned a schema-invalid response.",
             details={"tool": tool_name, "source_system": spec.source_system},
-        )
+        ) from e
 
     _audit(agent, tool_name, "ok", started, cid)
     return ToolOutcome(status_code=200, body={"tool": tool_name, "data": validated.model_dump()})

@@ -168,7 +168,7 @@ def transform(export: dict[str, Any], embedder: Embedder = None) -> tuple[dict[s
         put_node(cid, "Entity", info["display_name"], aliases=info["aliases"], source_ref=cid)
 
     # Lineage edges (create System nodes for any chain node not already present).
-    for aid, chain in export["lineage"].items():
+    for _aid, chain in export["lineage"].items():
         for e in chain:
             for node_name in (e["from_node"], e["to_node"]):
                 if node_name not in nodes:
@@ -194,7 +194,9 @@ def transform(export: dict[str, Any], embedder: Embedder = None) -> tuple[dict[s
         texts = [f"{nodes[nid][2]}. {nodes[nid][4] or ''}".strip() for nid in embed_ids]
         try:
             vectors = embedder(texts) if texts else []
-            for nid, vec in zip(embed_ids, vectors):
+            # strict: a short/long vector list would otherwise silently pair embeddings with the
+            # wrong nodes. Raising lands in the except below, which drops to lexical-only (P26).
+            for nid, vec in zip(embed_ids, vectors, strict=True):
                 row = list(nodes[nid])
                 row[11] = json.dumps([round(x, 6) for x in vec])
                 nodes[nid] = tuple(row)
