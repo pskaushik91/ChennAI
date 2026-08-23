@@ -5,6 +5,10 @@ gateway CLAUDE.md registry tables from `registry.py`, the agent specs, the FastA
 canonical registry. Without this test those artifacts silently drift the moment a tool, scope,
 agent, or route changes — which is exactly what happened before they were generated.
 
+It also covers the two record documents' `## Index` blocks, which are derived from those documents'
+own `## ` headings (root CLAUDE.md, "Documentation architecture"). A P-entry appended without
+`make gen` leaves an index that omits it, and an index nobody can trust is worse than none.
+
 Failure here is not a broken test: it means an artifact is stale. Run `make gen`.
 """
 
@@ -67,3 +71,33 @@ def test_agent_tool_scopes_are_permitted_by_the_gateway_matrix() -> None:
             spec = registry.TOOLS.get(name)
             assert spec is not None, f"{agent} requests unregistered tool {name}"
             assert registry.agent_can_call(agent, spec), f"{agent} is not scoped for {name}"
+
+
+def test_every_recorded_decision_reaches_the_decisions_index(
+    outputs: dict[Path, str],
+) -> None:
+    """Guards the index generator: a D/P entry missing from the index would never be found."""
+    text = outputs[gen_artifacts.DECISIONS_MD]
+    index = text[: text.index("<!-- END GENERATED: decision-index -->")]
+    ids = [f"{m.group(1)}{m.group(2)}" for m in gen_artifacts._DECISION_HEADING.finditer(text)]
+
+    assert len(ids) > 50, f"only {len(ids)} decisions parsed — the heading format likely changed"
+    assert len(ids) == len(set(ids)), "duplicate decision IDs in the log"
+    for decision_id in ids:
+        assert f"`{decision_id}`" in index, f"{decision_id} missing from the decisions index"
+
+
+def test_every_status_section_reaches_the_status_index(outputs: dict[Path, str]) -> None:
+    """The index must list the whole history below it, and must not list itself."""
+    text = outputs[gen_artifacts.STATUS_MD]
+    end = "<!-- END GENERATED: status-index -->"
+    index, history = text[: text.index(end)], text[text.index(end) + len(end) :]
+
+    sections = [m.group(1).strip() for m in gen_artifacts._STATUS_HEADING.finditer(history)]
+    assert len(sections) > 10, f"only {len(sections)} sections parsed — heading format changed?"
+    for raw in sections:
+        assert gen_artifacts._section_name(raw) in index, f"{raw!r} missing from the status index"
+
+    # The block sits beneath these two headings; indexing them would be self-reference.
+    assert "| Current state |" not in index
+    assert "| Index |" not in index

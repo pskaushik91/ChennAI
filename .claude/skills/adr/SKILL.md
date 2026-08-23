@@ -13,6 +13,11 @@ house format, so entry 56 reads like entry 1.
 short companion entry. Both are updated together — a decision in one and not the other is the failure
 mode this skill exists to prevent.
 
+Both files open with a **generated `## Index` block** built by parsing their own `## ` headings
+(root `CLAUDE.md` §9). So the order is fixed: **append the entry first, then run `make gen`** —
+running `make gen` first silently omits the new ID, and skipping it leaves the index stale, which
+fails `make gen-check` and the contract suite.
+
 ## What counts
 
 Record it if it constrains future work: a contract or schema change, a tool-scope change, a routing
@@ -37,7 +42,13 @@ reconciliations; never renumber or rewrite them.
 
 **2. Write the entry.** Append to `docs/architecture/decisions.md`, preceded by a `---` separator
 line and a blank line, following `references/entry-template.md` in this skill directory. Match the
-prevailing voice: past tense, specific, naming files and figures. Two conventions carry real weight:
+prevailing voice: past tense, specific, naming files and figures.
+
+The heading `## P<nn> — <title>` **is the index source**: that one line is all a future session sees
+before deciding whether to open the entry, so the title must stand alone as a summary, and lineage
+belongs in it (`(supersedes P9)`, `(superseded by P26)`) — that is how the index shows it.
+
+Two conventions carry real weight:
 
 - **`**Context:**` explains why the decision was forced**, not what was done. An entry whose context
   could describe any decision is not worth having written.
@@ -60,6 +71,11 @@ entry names the model that was actually used.
 - None.
 ```
 
+Then update the **hand-written `## Current state` block** at the top of that file — at minimum its
+`Latest recorded decision` line. It sits *outside* the generated index, so nothing regenerates it and
+nothing fails if you forget: it just quietly starts naming the wrong decision, which is the drift
+root `CLAUDE.md` §9.3 exists to prevent.
+
 **4. Re-check citations.** For every ID the decision touches — the new one and any it supersedes:
 
 ```
@@ -71,10 +87,11 @@ The eleven `CLAUDE.md` files, `README.md`, and Python docstrings all cite P-numb
 decision means every citation of the old ID needs to still be true, or needs updating. Report what
 you changed.
 
-**5. Verify.** If the decision changed code as well as documentation, run what it claims:
-`make lint`, `make gen-check`, `make eval-fast`, and `make test` at minimum. If it changed a tool
-registry, an agent's tool scope, or a service route, `make gen` is required — the contract suite
-fails on stale generated artifacts.
+**5. Verify.** `make gen` is **always** required — the two `## Index` blocks are generated from the
+entries you just appended, so every P-entry makes them stale. Then `make gen-check` to confirm.
+If the decision changed code as well as documentation, also run what it claims: `make lint`,
+`make eval-fast`, and `make test` at minimum. A tool-registry, tool-scope, or service-route change
+regenerates the tool catalogue in the same `make gen` pass.
 
 ## Before finishing
 

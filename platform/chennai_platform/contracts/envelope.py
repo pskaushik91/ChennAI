@@ -1,4 +1,4 @@
-"""Common response envelope carried by every data-bearing response (root §5.4)."""
+"""Common response envelope carried by every data-bearing response (root rule 4)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,5 @@
 # knowledge/ — Atlatica Knowledge & Lineage Layer
+> Component of **ChennAI** · map: [root CLAUDE.md](../CLAUDE.md) · records: [decisions](../docs/architecture/decisions.md) · [status](../docs/implementation-status.md)
 
 ## What it is
 **Atlatica** — ChennAI's semantic grounding subsystem. It turns ATLAS metadata (served by the

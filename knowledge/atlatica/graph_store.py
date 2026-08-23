@@ -1,7 +1,7 @@
 """Atlatica graph store: a private **libSQL** nodes/edges knowledge graph (decision P25).
 
 Shared by ingestion (writer) and retrieval (read-only). Traversal uses a recursive CTE over
-the edges table (root §5.9 graph pattern); libSQL preserves full SQLite SQL semantics, so
+the edges table (root rule 9's graph pattern); libSQL preserves full SQLite SQL semantics, so
 the swap is invisible above this module. This file is internal to the knowledge/ subtree —
 nothing outside it may open the graph-store database (root rule 2).
 

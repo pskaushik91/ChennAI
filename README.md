@@ -53,6 +53,8 @@ Browser acceptance runs from `interfaces/analyst-ui` via `npx playwright test` w
 ## Where to read next
 
 [`CLAUDE.md`](CLAUDE.md) is the canonical index — architecture, the hard rules, and a map of every
-component. Each component directory has its own `CLAUDE.md`. Decisions are recorded in
-[`docs/architecture/decisions.md`](docs/architecture/decisions.md); current state is in
-[`docs/implementation-status.md`](docs/implementation-status.md).
+component, plus the rules every doc in this repo follows (§9). Each component directory has its own
+`CLAUDE.md`. Decisions are recorded in
+[`docs/architecture/decisions.md`](docs/architecture/decisions.md) and current state in
+[`docs/implementation-status.md`](docs/implementation-status.md) — both open with an index, so look
+things up there rather than reading either front to back.

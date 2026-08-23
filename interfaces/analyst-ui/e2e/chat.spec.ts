@@ -4,7 +4,8 @@ const UI = process.env.UI_URL ?? "http://localhost:5173";
 
 // These tests drive the REAL stack (UI -> API -> orchestrator -> specialists -> gateway ->
 // simulators) with the live LLM. Run with the full stack up (`make dev-up`). They implement
-// the browser-acceptance items in root §8 and assert zero console errors / no secrets.
+// the browser-acceptance items in tests/CLAUDE.md's end-to-end acceptance checklist
+// and assert zero console errors / no secrets.
 
 async function ask(page: any, text: string) {
   const input = page.getByRole("textbox", { name: /Message ChennAI/i });

@@ -1,4 +1,5 @@
 # mcp/ — Shared MCP Gateway
+> Component of **ChennAI** · map: [root CLAUDE.md](../CLAUDE.md) · records: [decisions](../docs/architecture/decisions.md) · [status](../docs/implementation-status.md)
 
 ## What it is
 `shared-gateway/` is **the only agent-facing adapter to the six REST source systems** (root rule 2).

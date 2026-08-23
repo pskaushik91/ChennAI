@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Claude Code PostToolUse hook (P56): keep edited Python lint-clean, one file at a time.
 #
-# Root CLAUDE.md §6 requires formatting and type checking after every component change. Before P56
-# no linter was installed and there was no target to run, so the instruction could not be enforced.
+# Root CLAUDE.md's working protocol requires formatting and type checking after every component
+# change. Before P56 no linter was installed and there was no target to run, so the instruction
+# could not be enforced.
 # This closes the lint half at the cheapest possible moment — the edit itself.
 #
 # Scope is deliberately one file:

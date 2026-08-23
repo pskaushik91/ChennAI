@@ -1,4 +1,5 @@
 # services/ — Mock Source-System REST Simulators
+> Component of **ChennAI** · map: [root CLAUDE.md](../CLAUDE.md) · records: [decisions](../docs/architecture/decisions.md) · [status](../docs/implementation-status.md)
 
 ## What it is
 Six independent FastAPI services simulating the bank's underlying systems. Each is a standalone

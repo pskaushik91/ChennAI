@@ -33,18 +33,21 @@ acceptance records are in `docs/phase-2/3/4-handoff.md`; every material decision
 
 ## 2. Component index
 
-| Path | Owns |
-|---|---|
-| [platform/](platform/CLAUDE.md) | The shared `chennai_platform` package: **contracts** (the canonical schemas — the most depended-on component), shared utilities + the one LLM client, observability, security |
-| [data/](data/CLAUDE.md) | The canonical entity/ID model and the fictional seed generators + expectations manifest |
-| [services/](services/CLAUDE.md) | The six REST source-system simulators (ports 8101–8106) |
-| [knowledge/](knowledge/CLAUDE.md) | Atlatica — libSQL-graph ingestion and the retrieval service (8200) |
-| [mcp/](mcp/CLAUDE.md) | The shared gateway (8300) — the only agent-facing adapter to the REST systems |
-| [agents/](agents/CLAUDE.md) | The orchestrator, the six specialists, and the shared agent runtime |
-| [interfaces/](interfaces/CLAUDE.md) | The public query API (8400) and the chat web application (5173) |
-| [memory/](memory/CLAUDE.md) | The per-conversation chat-memory libSQL graph, orchestrated by the API |
-| [tests/](tests/CLAUDE.md) | Contract, integration, and evaluation suites plus live-LLM and browser acceptance, and the end-to-end acceptance checklist |
-| [docs/](docs/CLAUDE.md) | Decisions, implementation status, [scenarios](docs/scenarios.md), the generated [tool catalogue](docs/contracts/tool-catalogue.md), governance |
+Each row's `CLAUDE.md` is that component's binding contract — **load it before changing that
+component**, and only then (§9).
+
+| Path | Owns | Load when |
+|---|---|---|
+| [platform/](platform/CLAUDE.md) | The shared `chennai_platform` package: **contracts** (the canonical schemas — the most depended-on component), shared utilities + the one LLM client, observability, security | Any shape crosses a component boundary; anything touches config, logging, secrets or the LLM client |
+| [data/](data/CLAUDE.md) | The canonical entity/ID model and the fictional seed generators + expectations manifest | An ID, date constant, scale target or seed invariant is in play |
+| [services/](services/CLAUDE.md) | The six REST source-system simulators (ports 8101–8106) | Changing a simulator's routes, data or envelope |
+| [knowledge/](knowledge/CLAUDE.md) | Atlatica — libSQL-graph ingestion and the retrieval service (8200) | Touching the knowledge graph, entity resolution or lineage |
+| [mcp/](mcp/CLAUDE.md) | The shared gateway (8300) — the only agent-facing adapter to the REST systems | Adding, renaming or rescoping a tool; either transport |
+| [agents/](agents/CLAUDE.md) | The orchestrator, the six specialists, and the shared agent runtime | Touching the runtime, a specialist, routing, or narration prompts |
+| [interfaces/](interfaces/CLAUDE.md) | The public query API (8400) and the chat web application (5173) | Changing the chat contract, an API route, or anything the user sees |
+| [memory/](memory/CLAUDE.md) | The per-conversation chat-memory libSQL graph, orchestrated by the API | Changing conversation memory or its schema |
+| [tests/](tests/CLAUDE.md) | Contract, integration, and evaluation suites plus live-LLM and browser acceptance, and the end-to-end acceptance checklist | Choosing which suite to run; running final acceptance |
+| [docs/](docs/CLAUDE.md) | Decisions, implementation status, [scenarios](docs/scenarios.md), the generated [tool catalogue](docs/contracts/tool-catalogue.md), governance | Looking up a decision by ID, project history, or a scenario |
 
 ## 3. Hard architectural rules (apply everywhere)
 
@@ -161,9 +164,35 @@ Recorded in [docs/implementation-status.md](docs/implementation-status.md); opti
 rejected are in [docs/architecture/decisions.md](docs/architecture/decisions.md). Nothing in it is
 scheduled — do not treat it as guidance for a current change.
 
-## 9. Before changing this file
+## 9. Documentation architecture (progressive disclosure)
+
+Every markdown file in this repo — including any new one — follows these rules, so the set reads as
+one snapshot that a session can enter at any depth and load **only** the part it needs.
+
+1. **Three layers, loaded on demand.** This file is the **map**, and the only one read every session.
+   A component `CLAUDE.md` is that component's **binding contract**, read before changing it (§2).
+   `docs/` holds the **records**, opened when a specific ID, scenario or piece of history is needed.
+   Follow one link down per layer; never pre-load a layer you have no work in.
+2. **Summary first, detail behind a link.** Every file opens by saying what it is in ≤3 lines. Any
+   file long enough to scroll carries an index at the top so a reader can jump instead of scanning.
+3. **State a fact once, in the file that owns it** — everywhere else cites it by ID or relative link.
+   A duplicated fact is a defect: copies drift, which is why `scripts/gen_artifacts.py` exists.
+4. **Every file is reachable and reaches back.** A new `.md` gets one line in its parent index (§2
+   for a directory, [docs/CLAUDE.md](docs/CLAUDE.md) for a document) **and** a breadcrumb at its top
+   linking back to this file and the records. No orphans, no dead ends.
+5. **Records grow by appending under a generated index**, never by rewriting history — see the
+   [`/adr`](.claude/skills/adr/SKILL.md) procedure.
+6. **Generated blocks are never hand-edited.** Change the source and run `make gen`; the contract
+   suite fails on a stale artifact. Marked blocks are `<!-- BEGIN GENERATED: … -->`.
+7. **Size discipline.** A component `CLAUDE.md` stays skimmable (~150 lines). Past that, move detail
+   to the record that owns it rather than letting the file accrete — root length is a per-session
+   cost paid by every session (**P54**).
+8. **Point-in-time records are frozen** (phase handoffs, acceptance reports): a status banner and a
+   backlink, never edited to match the present (**P55**).
+
+## 10. Before changing this file
 
 This is the canonical index: any directory added, removed, or renamed must be reflected in §2 and in
-the affected component `CLAUDE.md`. Changes to the hard rules (§3), the LLM policy (§4), or acceptance
-(§6) ripple into nearly every component file — update them. Never modify `.env` or the read-only
+the affected component `CLAUDE.md`. Changes to the hard rules (§3), the LLM policy (§4), acceptance
+(§6), or the documentation rules (§9) ripple into nearly every markdown file — update them. Never modify `.env` or the read-only
 architecture reference documents outside `ChennAI/`.

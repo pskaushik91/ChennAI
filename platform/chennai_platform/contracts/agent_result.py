@@ -1,4 +1,4 @@
-"""Agent-result schema — per-claim provenance is mandatory (contracts §6, root §5.4)."""
+"""Agent-result schema — per-claim provenance is mandatory (contracts §6, root rule 4)."""
 
 from __future__ import annotations
 

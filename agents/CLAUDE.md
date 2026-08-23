@@ -1,4 +1,5 @@
 # agents/ — Orchestrator & Specialist Agents
+> Component of **ChennAI** · map: [root CLAUDE.md](../CLAUDE.md) · records: [decisions](../docs/architecture/decisions.md) · [status](../docs/implementation-status.md)
 
 ## What it is
 The agent layer: one **orchestrator** plus six scoped specialists, all thin over the shared runtime in

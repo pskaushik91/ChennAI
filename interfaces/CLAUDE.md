@@ -1,4 +1,5 @@
 # interfaces/ — Public API & Chat Web Application
+> Component of **ChennAI** · map: [root CLAUDE.md](../CLAUDE.md) · records: [decisions](../docs/architecture/decisions.md) · [status](../docs/implementation-status.md)
 
 ## What it is
 The two user-facing surfaces:

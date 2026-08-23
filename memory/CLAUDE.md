@@ -1,4 +1,5 @@
 # memory/ — Per-Conversation Chat-Memory Knowledge Graph (libSQL)
+> Component of **ChennAI** · map: [root CLAUDE.md](../CLAUDE.md) · records: [decisions](../docs/architecture/decisions.md) · [status](../docs/implementation-status.md)
 
 ## What it is
 A lightweight **libSQL knowledge graph** that makes conversations feel natural: it links each turn to

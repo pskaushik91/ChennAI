@@ -1,4 +1,5 @@
 # data/ — Canonical Model & Fictional Seed Data
+> Component of **ChennAI** · map: [root CLAUDE.md](../CLAUDE.md) · records: [decisions](../docs/architecture/decisions.md) · [status](../docs/implementation-status.md)
 
 ## What it is
 - **`canonical/`** — the single, stable, fictional reference model every component shares: entity

@@ -1,7 +1,7 @@
 """libSQL-backed conversation knowledge graph.
 
 Nodes: conversation | turn | entity | fact. Edges: has_turn, mentions, knows.
-Traversal uses a recursive CTE from the conversation node (root §5.9 KG pattern). The store is
+Traversal uses a recursive CTE from the conversation node (root rule 9's KG pattern). The store is
 pure persistence — entity-linking and fact extraction are done by the orchestrating API and
 passed in, keeping this component free of LLM/registry dependencies.
 """

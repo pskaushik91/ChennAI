@@ -1,4 +1,7 @@
-"""Deterministic error shape shared by all REST + MCP responses (root §5, contracts §2)."""
+"""Deterministic error shape shared by all REST + MCP responses.
+
+Mandated by root's hard rules; contracts §2.
+"""
 
 from __future__ import annotations
 

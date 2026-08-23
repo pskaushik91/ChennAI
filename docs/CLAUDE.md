@@ -1,23 +1,30 @@
 # docs/ — Project Documentation
+> Component of **ChennAI** · map: [root CLAUDE.md](../CLAUDE.md) · records: [decisions](architecture/decisions.md) · [status](implementation-status.md)
 
 ## What it is
-Human-readable project documentation. No runnable code, schemas-as-code, or data live here.
+Human-readable project documentation — the **records** layer of root §9. No runnable code,
+schemas-as-code, or data live here.
 
-| File | Holds |
-|---|---|
-| [architecture/decisions.md](architecture/decisions.md) | The running ADR log — root decisions D1–D12 plus every material implementation decision (P1…). **Authoritative**; other files cite it by ID. |
-| [implementation-status.md](implementation-status.md) | Completed milestones, current assumptions, checks run, remaining external blockers (root working protocol). |
-| [scenarios.md](scenarios.md) | The demo/evaluation scenario catalogue — characteristics and invariants, never fixed figures. |
-| [contracts/tool-catalogue.md](contracts/tool-catalogue.md) | **Generated** by `scripts/gen_artifacts.py`: every MCP tool with its description, source system, and wrapped route; per-agent scopes; the full REST surface. |
-| `phase-2/3/4-handoff.md` | The per-phase build plans and their end-to-end acceptance records. Historical. |
+The two long records open with a **generated index**, so the entry you need is one grep away and the
+other 60-odd never load. Never read either end-to-end.
+
+| File | Holds | Load when |
+|---|---|---|
+| [architecture/decisions.md](architecture/decisions.md) | The running ADR log — root decisions D1–D12 plus every material implementation decision (P1…). **Authoritative**; other files cite it by ID. Opens with an ID → title index. | A `D`/`P` ID needs looking up, or a decision needs recording |
+| [implementation-status.md](implementation-status.md) | Current state, then the append-only history: milestones, assumptions, checks run, external blockers (root working protocol). Opens with a section index. | Asking what state the project is in, or what a past increment did |
+| [scenarios.md](scenarios.md) | The demo/evaluation scenario catalogue — characteristics and invariants, never fixed figures. | Changing seeds, expectations, or a test's ground truth |
+| [contracts/tool-catalogue.md](contracts/tool-catalogue.md) | **Generated** by `scripts/gen_artifacts.py`: every MCP tool with its description, source system, and wrapped route; per-agent scopes; the full REST surface. | Needing a tool's exact name, scope or wrapped route |
+| `phase-2/3/4-handoff.md` | The per-phase build plans and their end-to-end acceptance records. **Frozen** point-in-time records (root §9.8) — their `root §N` citations refer to the numbering of the day. | Reconstructing why a phase was built the way it was |
 
 ## Binding rules
 - **Documentation never defines a contract.** The machine-authoritative schemas live in
   [platform/contracts](../platform/CLAUDE.md); if the two disagree, `platform/contracts` wins and the
   doc must be corrected.
-- **Never hand-edit a generated file.** `contracts/tool-catalogue.md` and the marked block in
-  [mcp/CLAUDE.md](../mcp/CLAUDE.md) are produced by `make gen`; the contract suite fails if they are
-  stale.
+- **Never hand-edit a generated file or block.** `contracts/tool-catalogue.md`, the marked block in
+  [mcp/CLAUDE.md](../mcp/CLAUDE.md), and the `## Index` blocks in `architecture/decisions.md` and
+  `implementation-status.md` are produced by `make gen`; the contract suite fails if they are stale.
+  The indexes are parsed from the `## ` headings below them, so **append the entry first, then run
+  `make gen`**.
 - **All examples are fictional.** Canonical IDs only, from [data/canonical](../data/CLAUDE.md). No
   real bank information, no personal data, and **never** a `.env` value, key, or secret-bearing config
   in any document.
@@ -51,7 +58,8 @@ These apply project-wide and cannot be loosened by a document:
   evidence, provenance, and failure reporting — and says so (root rule 3).
 
 ## Verification
-Relative links across `docs/**/*.md` resolve; `decisions.md` and `implementation-status.md` reflect
+Relative links across `docs/**/*.md` resolve; every document opens with what it is and, if it is long
+enough to scroll, an index (root §9); `decisions.md` and `implementation-status.md` reflect
 the latest build state; every agent's behaviour is consistent with the safety boundaries above; the
 evaluation suite covers every documented refusal class; `make gen-check` is clean.
 

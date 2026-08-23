@@ -1,4 +1,5 @@
 # tests/ — Cross-Component Suites & Acceptance Strategy
+> Component of **ChennAI** · map: [root CLAUDE.md](../CLAUDE.md) · records: [decisions](../docs/architecture/decisions.md) · [status](../docs/implementation-status.md)
 
 ## What it is
 The project-wide suites that cross component boundaries. Component-local unit tests live with their

@@ -1,7 +1,8 @@
 // Content for the "About ChennAI" overlay — a newcomer-facing, at-a-glance overview of what ChennAI is
 // and does. Editorial (not a hover flowchart): a hero line, a four-step "how it works" strip, example
 // questions, and trust principles. Documentation only; reads nothing from the backend. Grounded in the
-// canonical description (root CLAUDE.md §1). All content is fictional "Bank of Madras" demo material.
+// canonical description (root CLAUDE.md, "What it is"). All content is fictional
+// "Bank of Madras" demo material.
 
 export type Accent = "amber" | "blue" | "purple" | "neutral";
 

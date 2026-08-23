@@ -1,4 +1,5 @@
 # platform/ — Cross-Cutting Python Foundations
+> Component of **ChennAI** · map: [root CLAUDE.md](../CLAUDE.md) · records: [decisions](../docs/architecture/decisions.md) · [status](../docs/implementation-status.md)
 
 ## What it is
 The one installable package (`chennai_platform`) every backend component imports — the only code any
