@@ -11,7 +11,15 @@ from typing import Any
 
 # Env keys whose *values* are secrets and must never be emitted.
 SECRET_ENV_KEYS = frozenset(
-    {"OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_BASE_URL", "API_KEY", "AUTHORIZATION"}
+    {
+        "OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_BASE_URL", "API_KEY", "AUTHORIZATION",
+        # P58 — the evaluator provider. Many provider keys already trip the `sk-` pattern in
+        # redact_text, but redact_config matches env names exactly, so name them here.
+        # OPENROUTER_API_KEY is accepted as a fallback for EVALUATOR_API_KEY, so it needs the
+        # same protection. EVALUATOR_MODEL is deliberately ABSENT: P59 shows it to the user, so
+        # redacting it here would contradict the product.
+        "EVALUATOR_API_KEY", "EVALUATOR_BASE_URL", "OPENROUTER_API_KEY",
+    }
 )
 
 _REDACTED = "***REDACTED***"

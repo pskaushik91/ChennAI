@@ -6,7 +6,9 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from .agent_result import AgentConsulted
 from .envelope import DataQuality
+from .evaluation import EvaluationVerdict, ToolCallRecord
 
 
 class ChatTurn(BaseModel):
@@ -36,14 +38,15 @@ class ChatProgressEvent(BaseModel):
 
     Guaranteed: ``classifying`` is first; ``final`` is last and its data payload is the
     complete ChatResponse; every ``agent_finished(X)`` follows its ``agent_started(X)``;
-    ``synthesizing``, when present, follows every ``agent_finished``.
+    ``synthesizing``, when present, follows every ``agent_finished``; ``evaluating`` (P58),
+    when present, is the last stage before ``final``.
     """
 
     stage: str = Field(
         ...,
         description=(
             "classifying | resolving_entities | agent_started | agent_finished | "
-            "synthesizing | final."
+            "synthesizing | evaluating | final."
         ),
     )
     agent: Optional[str] = Field(
@@ -86,6 +89,33 @@ class ChatResponse(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
     error_state: Optional[ErrorState] = None
+    # P58 — the grounding audit behind the clickable provenance section. `tools_used` above stays
+    # claim-derived ("tools that grounded a claim"); `tool_calls` is the complete honest ledger,
+    # including calls that minted no claim (resolution, calculation) and calls that failed.
+    tool_calls: list[ToolCallRecord] = Field(default_factory=list)
+    agents_consulted: list[AgentConsulted] = Field(default_factory=list)
+    evaluation: Optional[EvaluationVerdict] = Field(
+        None,
+        description="Independent grounding verdict, or null when the evaluator is not configured.",
+    )
+
+
+class ModelsResponse(BaseModel):
+    """What models are in play for this deployment (P59).
+
+    Exists so the UI's model pane can name the independent evaluator without hard-coding a model
+    name in source (root §4) — the evaluator's model is configuration, and it changes with the
+    deployment. Only the evaluator's model is exposed: the answering models the user selects are
+    already the fixed `ALLOWED_MODELS` allowlist the UI knows, and no key or endpoint appears here.
+    """
+
+    selectable: list[str] = Field(
+        default_factory=list, description="Models the user may pick per agent (ALLOWED_MODELS)."
+    )
+    evaluator_enabled: bool = False
+    evaluator_model: Optional[str] = Field(
+        None, description="The independent grounding evaluator's model, or null when unconfigured."
+    )
 
 
 class ConversationDeleteResponse(BaseModel):

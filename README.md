@@ -9,7 +9,27 @@ provenance: source system, tool, as-of date, and data-quality state on every cla
 
 ## Quickstart
 
-Requires Python 3.14+, Node 20+, and an `OPENAI_API_KEY` in `ChennAI/.env` (git-ignored).
+Requires Python 3.14+ and Node 20+.
+
+Configuration is split by what it is (**P61**). **Secrets and provider endpoints** go in
+`ChennAI/.env`, which is git-ignored — only `OPENAI_API_KEY` is required:
+
+```
+OPENAI_API_KEY=...
+OPENROUTER_API_KEY=...      # optional: the independent grounding evaluator
+EVALUATOR_BASE_URL=...      # its OpenAI-compatible endpoint, e.g. .../api/v1
+```
+
+**Model names and selection policy** go in [`config/models.toml`](config/models.toml), which is
+committed, so which models you run is reviewable and diffable rather than buried in a secrets file
+or hard-coded in source: the default model, the set the UI offers per agent, and the evaluator's
+model. Any value there can be overridden by an environment variable (`OPENAI_MODEL`,
+`EVALUATOR_MODEL`, `EVALUATOR_REASONING_EFFORT`) so a deployment can pin a model without editing
+the repo.
+
+Leave the evaluator's key unset and every answer behaves exactly as before — the audit popup still
+shows the full tool-call ledger and the code-computed grounding checks, simply with no independent
+model's opinion.
 
 ```bash
 make setup     # venv + install the platform package + npm install

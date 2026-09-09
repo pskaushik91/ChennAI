@@ -45,8 +45,14 @@ export const ABOUT_STEPS: AboutStep[] = [
   },
   {
     n: 4,
+    title: "The work is checked",
+    text: "Before you see it, ChennAI checks its own record of the run — was a tool really called, does every figure carry a source — and a separate model reviews whether the right data was asked for.",
+    accent: "purple",
+  },
+  {
+    n: 5,
     title: "You get a grounded answer",
-    text: "The results are synthesized into one readable answer, with the source system, tool, and as-of date attached.",
+    text: "The results are synthesized into one readable answer, with the source system, tool, and as-of date attached — and the checks are there to open.",
     accent: "amber",
   },
 ];
@@ -90,6 +96,11 @@ export const ABOUT_PRINCIPLES: AboutPrinciple[] = [
     accent: "purple",
   },
   {
+    title: "Independently checked",
+    text: "Every answer carries a grounding audit: the exact calls made and the values passed to them, checked in code and reviewed by a separate model that did not write the answer. Click Provenance on any reply to see it.",
+    accent: "amber",
+  },
+  {
     title: "Read-only",
     text: "ChennAI reports and explains. It makes no decisions, gives no advice, and changes nothing in any system.",
     accent: "neutral",
@@ -99,5 +110,5 @@ export const ABOUT_PRINCIPLES: AboutPrinciple[] = [
 /** Fictional-demo disclaimer + pointer to the deeper overlays, shown at the foot of the overlay. */
 export const ABOUT_FOOTER =
   "ChennAI runs on invented data — \"Bank of Madras\", every counterparty, and all figures are invented " +
-  "demo material, not real bank data or advice. Want to go deeper? See System Architecture, Technical " +
+  "demo material, not real bank data or advice. Want to go deeper? Open Provenance on any answer for its grounding audit, or see System Architecture, Technical " +
   "Details, and Data Grounding.";

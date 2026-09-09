@@ -12,6 +12,7 @@ export const PROGRESS_LABELS: Record<string, string> = {
   agent_finished: "Consulting specialists",
   agent_running: "Consulting specialist", // legacy alias; kept so a stale bundle degrades gracefully
   synthesizing: "Synthesizing grounded answer…",
+  evaluating: "Checking the answer is grounded…", // P58
 };
 
 /** Fold one progress event into the pending message's state. */

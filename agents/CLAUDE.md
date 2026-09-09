@@ -23,6 +23,13 @@ directly, and never to each other (only the orchestrator composes).
    `lineage.get_metadata` and the retrieval API.
 3. **Structured results.** Every agent returns the agent-result schema with per-claim provenance
    (`source_system`, `tool`, `as_of_date`, `data_quality`), warnings, limitations, correlation ID.
+   Plus the **tool-call ledger** (P58): every call the runtime makes — gateway, the synthetic
+   `resolve_counterparty`/`calculate`, and the Atlatica lookups — is recorded with its arguments,
+   in order, successes and failures alike, on `AgentResult.tool_calls`. It is written by the code
+   that makes the call and **never self-reported by a model**: a model that can fabricate an answer
+   can fabricate the tool list that proves it. Anything that mints a `Claim` must appear in it;
+   `tests/evaluation/test_cross_domain.py` executes that invariant against real orchestrator
+   output (the contract test only states it over hand-built results).
 4. **Failure behaviour.** Tool error/empty/stale/invalid → report it precisely (which tool, which
    system, what state). Ambiguous entity → surface the candidates, never pick. Out-of-domain →
    `REFUSED` with a redirect hint for the orchestrator.
@@ -110,6 +117,29 @@ GSST stressed-P&L aggregates and Historical VaR per portfolio.
   plain business language, with a ticket reference on every item.
 - **Include only changes present in the data** — never an assumed or "probably shipped" item.
 
+### `evaluator/` — the grounding audit (P58, narrowed by P60)
+Not a specialist: no MCP scope, no `AGENT_SCOPES` entry, calls no tools.
+- **Code owns every falsifiable check** (`checks.py`): `tool_called`, `entity_resolved`,
+  `claim_provenance`, `claims_trace_to_recorded_calls`, `failures_acknowledged`. These are facts,
+  so a model must not be asked to restate them (root rule 11, P46) — and they cost nothing and
+  cannot be wrong. **They also bound the verdict:** any failed check caps it at
+  `PARTIALLY_GROUNDED`, and no tool call at all is `UNGROUNDED`, whatever the model says.
+- **The model answers one question:** do the tool *arguments* reflect what the user asked? Code can
+  see the arguments; it cannot judge whether `GS_001_NYC` relates to "Goldman Sachs".
+- `failures_acknowledged` covers only failures that **lose data** — gateway calls and entity
+  resolution, classified via `ledger.classify_kind`. A failed `calculate` is retried and an absent
+  Atlatica lookup costs context, not a figure (root rule 5).
+- **A second provider** via `get_evaluator_client()`, so no model audits itself. Unconfigured →
+  `evaluation` is null and nothing changes.
+- **Advisory and display-only.** It never edits the narrative, `data_quality`, `severity` or
+  `limitations`. `tool_call_made` comes from the ledger, never the model.
+- **Fail-soft:** a timeout, provider error or unparseable reply costs the *opinion*; the code checks
+  still ship. `CancelledError` is re-raised. Skipped only when a turn has no claims **and** no tool
+  calls — not the same as "conversational", since a FAILED data turn made calls and is worth checking.
+- Its roster is built inside `agents/` (`_AGENT_PURPOSE` + each `build_spec()`), never from
+  `gateway_app.registry`, which is another component's internal module. The prompt stays under
+  `MAX_PROMPT_CHARS`; at 13.7k a live evaluation took 96s (P60).
+
 ### `orchestrator/` — the coordinator
 The single entry point [interfaces/api](../interfaces/CLAUDE.md) invokes. Classifies the turn,
 resolves entities, routes and decomposes, then synthesizes **only grounded sub-agent results** into
@@ -132,7 +162,11 @@ one answer.
   re-transcription by the model.
 - **Progress events** fire in order through a callback for the API's SSE endpoint:
   `classifying → resolving_entities → agent_started/agent_finished (one pair per specialist,
-  interleaved) → synthesizing → final`.
+  interleaved) → synthesizing → evaluating → final`.
+- **`run_orchestrator` is a thin wrapper over `_orchestrate`** (P58). The body has five return
+  points — conversational, lineage, clarification, single-domain, merge — so the audit is attached
+  in one place after it. `_merge` and the single-domain path also record `agents_consulted` before
+  `r.agent = "orchestrator"` erases which specialist ran.
 - Per-agent model selection (`agent_models`, P29) is threaded from the request to each specialist and
   to the orchestrator's own classify/synthesis calls.
 

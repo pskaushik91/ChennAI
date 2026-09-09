@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { deleteConversation as purgeConversationMemory, sendChatStream } from "./api";
+import {
+  deleteConversation as purgeConversationMemory,
+  fetchModelsInfo,
+  sendChatStream,
+} from "./api";
 import { applyProgress, progressLabel } from "./progress";
 import type {
   AgentModel,
@@ -7,6 +11,7 @@ import type {
   ChatMessage,
   ChatTurn,
   Conversation,
+  ModelsInfo,
   ProgressEventData,
 } from "./types";
 import { AssistantBubble } from "./components/AssistantBubble";
@@ -74,6 +79,18 @@ export function App({
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [paneOpen, setPaneOpen] = useState(false);
+  // Which models this deployment runs (P59). Fetched once; the pane degrades to
+  // "not configured" if the call fails, and nothing else depends on it.
+  const [modelsInfo, setModelsInfo] = useState<ModelsInfo | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetchModelsInfo().then((info) => {
+      if (live) setModelsInfo(info);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const [hubOpen, setHubOpen] = useState(false);
   // Per-agent model selection (P29): session-only, sent per request, reset by New chat.
   const [agentModels, setAgentModels] = useState<AgentModels>({});
@@ -394,6 +411,7 @@ export function App({
       {paneOpen && (
         <ModelPane
           models={agentModels}
+          modelsInfo={modelsInfo}
           onChange={setAgentModel}
           onClose={() => {
             setPaneOpen(false);

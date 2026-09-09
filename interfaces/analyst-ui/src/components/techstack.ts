@@ -48,7 +48,7 @@ const API_TECH: ArchBlock = {
         "Deterministic keyword routing + LLM router",
         "Code-side claim merge (no re-transcription)",
         "Per-conversation libSQL memory graph",
-        "One OpenAI-compatible LLM client",
+        "One OpenAI-compatible LLM client (a second for the audit)",
       ],
     },
   ],
@@ -179,10 +179,39 @@ const ATLATICA_TECH: ArchBlock = {
   ],
 };
 
+const EVALUATOR_TECH: ArchBlock = {
+  id: "tech-evaluator",
+  label: "Grounding evaluator",
+  chip: "second provider",
+  accent: "purple",
+  summary: "Audits each turn: checks computed in Python, one judgement from an independent model.",
+  detail: [
+    "Runs after the answer is assembled. The runtime records every tool call with its arguments as it happens,",
+    "and Python computes the falsifiable checks from that ledger — no model needed, so they cost nothing and",
+    "cannot be wrong. A separate model, reached through the same OpenAI-compatible client but a different",
+    "provider and API key, answers only what code cannot: whether the arguments match the question. Keeping the",
+    "prompt to what it actually needs took the check from ~25s to a few seconds.",
+  ],
+  lists: [
+    {
+      title: "How it's built",
+      items: [
+        "Tool-call ledger recorded in the agent runtime (Python)",
+        "Deterministic checks in code — no model call",
+        "Second OpenAI-compatible client, separate key + endpoint",
+        "JSON-mode reply parsed into a Pydantic contract",
+        "Bounded timeout; on failure the code checks still ship",
+        "Model name from config/models.toml, shown in the audit",
+      ],
+    },
+  ],
+};
+
 export const TECH_LAYERS: ArchLayer[] = [
   { id: "tech-layer-ui", title: "Interface", blocks: [UI_TECH] },
   { id: "tech-layer-api", title: "API & orchestration", blocks: [API_TECH] },
   { id: "tech-layer-agents", title: "Specialist sub-agents", blocks: [AGENTS_TECH] },
+  { id: "tech-layer-evaluator", title: "Grounding audit", blocks: [EVALUATOR_TECH] },
   { id: "tech-layer-mcp", title: "Tool gateway", blocks: [MCP_TECH] },
   { id: "tech-layer-data", title: "Data & knowledge layer", blocks: [SERVICES_TECH, ATLAS_TECH, ATLATICA_TECH] },
 ];
@@ -190,4 +219,5 @@ export const TECH_LAYERS: ArchLayer[] = [
 // One-line note about the code every Python component shares (rendered under the flow).
 export const TECH_PLATFORM_NOTE =
   "Cross-cutting chennai_platform package (imported by every Python component): Pydantic contracts, " +
-  "one env-configured OpenAI-compatible LLM client, structured logging, and secret redaction.";
+  "OpenAI-compatible LLM clients configured from env + a committed models file, structured logging, " +
+  "and secret redaction.";

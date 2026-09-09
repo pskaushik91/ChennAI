@@ -26,6 +26,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 import asyncio  # noqa: E402
 import json  # noqa: E402
+from typing import Optional  # noqa: E402
 
 from chennai_platform.contracts import (  # noqa: E402
     ChatProgressEvent,
@@ -35,6 +36,7 @@ from chennai_platform.contracts import (  # noqa: E402
     DataQuality,
     ErrorState,
     HealthResponse,
+    ModelsResponse,
     ProvenanceItem,
     ReadyResponse,
 )
@@ -42,7 +44,11 @@ from chennai_platform.contracts.agent_result import AgentResult, AgentStatus  # 
 from chennai_platform.observability import get_logger  # noqa: E402
 from chennai_platform.shared import CORRELATION_HEADER, new_correlation_id  # noqa: E402
 from chennai_platform.shared.config import ALLOWED_MODELS, load_config  # noqa: E402
-from chennai_platform.shared.llm import get_async_llm_client, model_call_kwargs  # noqa: E402
+from chennai_platform.shared.llm import (  # noqa: E402
+    get_async_llm_client,
+    get_evaluator_client,
+    model_call_kwargs,
+)
 from fastapi import FastAPI, Request  # noqa: E402
 from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
@@ -50,6 +56,7 @@ from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
 
 from agents._runtime import RegistryResolver, make_gateway_client  # noqa: E402
 from agents._runtime.retrieval_client import RetrievalClient  # noqa: E402
+from agents.evaluator import build_roster  # noqa: E402
 from agents.load import load_agent_module, preload_all  # noqa: E402
 from agents.orchestrator.orchestrator import run_orchestrator  # noqa: E402
 from memory import ConversationMemory  # noqa: E402
@@ -71,7 +78,19 @@ def _ensure_ready() -> dict:
         _STATE["config"] = cfg
         _STATE["model"] = cfg.openai_model
         _STATE["llm"] = get_async_llm_client(cfg)
+        # P58: the independent grounding evaluator, on its own provider. None when unconfigured,
+        # which simply leaves `evaluation` null on every response.
+        _STATE["evaluator_llm"] = get_evaluator_client(cfg)
+        _STATE["evaluator_model"] = cfg.evaluator_model
+        _STATE["evaluator_reasoning_effort"] = cfg.evaluator_reasoning_effort
     return _STATE
+
+
+def _evaluator_roster(state: dict) -> Optional[dict]:
+    """The evaluator's compact agent roster, built once and cached (never per turn)."""
+    if "evaluator_roster" not in state:
+        state["evaluator_roster"] = build_roster() if state.get("evaluator_llm") else None
+    return state["evaluator_roster"]
 
 
 _FACT_SYSTEM = (
@@ -171,6 +190,9 @@ def _result_to_chat(result: AgentResult) -> ChatResponse:
         for c in result.claims
     ]
     source_systems = sorted({c.source_system for c in result.claims})
+    # Unchanged and deliberately claim-derived: `tools_used` means "tools that grounded a claim".
+    # The complete ledger — including calls that grounded nothing, and calls that failed — travels
+    # separately as `tool_calls` (P58), so neither field has to lie to serve the other.
     tools_used = sorted({c.tool for c in result.claims})
     as_of = result.claims[0].as_of_date if result.claims else None
     qualities = [c.data_quality for c in result.claims]
@@ -212,6 +234,11 @@ def _result_to_chat(result: AgentResult) -> ChatResponse:
         warnings=result.warnings,
         limitations=result.limitations,
         error_state=error_state,
+        # P58 — the grounding audit, passed through faithfully. This layer never synthesizes a
+        # ledger entry or a verdict; it only transports what the runtime recorded.
+        tool_calls=result.tool_calls,
+        agents_consulted=result.agents_consulted,
+        evaluation=result.evaluation,
     )
 
 
@@ -327,6 +354,23 @@ def create_app() -> FastAPI:
     async def health():
         return HealthResponse(status="ok", service="chennai-api")
 
+    @app.get("/api/v1/models", response_model=ModelsResponse)
+    async def models():
+        """Which models this deployment is running (P59). No key, no endpoint, no answering-model
+        default — only the fixed selectable allowlist and the evaluator's configured model."""
+        cfg = _STATE.get("config")
+        if cfg is None:
+            try:
+                cfg = _ensure_ready()["config"]
+            except Exception as e:  # unconfigured is a state, not an error surface for the UI
+                logger.info("models: config unavailable: %s", type(e).__name__)
+                return ModelsResponse(selectable=sorted(ALLOWED_MODELS))
+        return ModelsResponse(
+            selectable=sorted(ALLOWED_MODELS),
+            evaluator_enabled=cfg.evaluator_enabled,
+            evaluator_model=cfg.evaluator_model if cfg.evaluator_enabled else None,
+        )
+
     @app.get("/ready", response_model=ReadyResponse)
     async def ready():
         checks = {"agent_loaded": False, "config": False, "gateway": False}
@@ -384,6 +428,10 @@ def create_app() -> FastAPI:
                 memory_context=memory_context,
                 agent_models=agent_models,
                 progress=progress,
+                evaluator_llm=state.get("evaluator_llm"),
+                evaluator_model=state.get("evaluator_model"),
+                evaluator_roster=_evaluator_roster(state),
+                evaluator_reasoning_effort=state.get("evaluator_reasoning_effort"),
             )
             response = _result_to_chat(result)
             if memory is not None:
@@ -415,8 +463,9 @@ def create_app() -> FastAPI:
 
     @app.post("/api/v1/chat/stream")
     async def chat_stream(request: Request, body: ChatRequest):
-        """SSE progress events (P28): classifying → resolving_entities → agent_running:<name>
-        → synthesizing → final; the final event's data is the complete ChatResponse."""
+        """SSE progress events (P28/P45/P58): classifying → resolving_entities →
+        agent_started/agent_finished (one pair per specialist, interleaved) → synthesizing →
+        evaluating → final; the final event's data is the complete ChatResponse."""
         cid = getattr(request.state, "correlation_id", new_correlation_id())
         logger.info("chat stream request len=%d", len(body.message), extra={"correlation_id": cid})
         try:

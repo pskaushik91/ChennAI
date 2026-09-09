@@ -8,7 +8,7 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P57 — progressive-disclosure pass over the repo's markdown.
+- **Latest recorded decision:** P61 — model names in a committed config/models.toml; .env holds only secrets and endpoints.
 - **Open external blockers:** none.
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
   a forward-looking record, never guidance for a current change.
@@ -42,6 +42,10 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — Lint enforcement via ruff + a PostToolUse hook | — | `P56` |
 | Post-Phase-4 — Progressive-disclosure rules and generated record indexes | — | `P57` |
 | Phase 5+ backlog (recorded, not scheduled) | — | — |
+| Post-Phase-4 — grounding audit: tool-call ledger + independent evaluator | — | `P58` |
+| Post-Phase-4 — evaluator wired live: GLM-5.3 Flash via OpenRouter, model name shown | — | `P59` |
+| Post-Phase-4 — grounding checks moved into code; evaluator latency 25s → ~3-5s | — | `P60` |
+| Post-Phase-4 — model names moved to a committed `config/models.toml` | — | `P61` |
 
 <!-- END GENERATED: status-index -->
 
@@ -987,3 +991,85 @@ Kubernetes, cloud) and a dedicated graph DB if scale outgrows libSQL; OpenTeleme
 contract packaging; chaos-style fault runs and live-LLM adversarial probes; deeper service features;
 rate limiting; cross-session user history; a docs site. Options that were assessed and rejected are
 recorded in `docs/architecture/decisions.md`.
+
+## Post-Phase-4 — grounding audit: tool-call ledger + independent evaluator (P58)
+
+The runtime now records every tool call it makes — gateway, the synthetic `resolve_counterparty` and
+`calculate`, and the Atlatica lookups — with the arguments passed, in order, successes and failures
+alike, on `AgentResult.tool_calls`; tool arguments were previously recorded nowhere in the repo.
+Agent attribution and the fan-out roster survive the orchestrator's merge via `agents_consulted`. A
+new `agents/evaluator/` reads that ledger on a second provider and returns an advisory,
+display-only `EvaluationVerdict` that never alters the answer, its data quality, or its badges; it
+fails soft to `UNAVAILABLE` on any timeout or provider error. The chat UI's Provenance section keeps
+its inline content and gains a verdict chip and a "View grounding audit" popup listing the agents
+consulted and every tool call with its arguments. Verified: `make lint`, `make typecheck-ui` and
+`make gen-check` clean; `make ui-test` 96 passed; `make eval-fast` 40 passed; and with the stack up
+`make test` 415 passed / 1 skipped / 0 failed. Details in **P58**.
+
+### External blockers
+- **No live-model acceptance.** `.env` has no `OPENAI_MODEL`, so `load_config()` raises and the API
+  reports `config: false`. `make gate`, `make eval-live` and the Playwright suite did not run, and
+  the evaluator has not been exercised against a real model. Needs `OPENAI_MODEL` plus
+  `EVALUATOR_API_KEY` / `EVALUATOR_MODEL` / `EVALUATOR_BASE_URL` in `.env`.
+
+## Post-Phase-4 — evaluator wired live: GLM-5.3 Flash via OpenRouter, model name shown (P59)
+
+The grounding evaluator now runs for real. `.env` gained the missing `OPENAI_MODEL` plus the
+evaluator's model, base URL and reasoning effort (at the user's request), `OPENROUTER_API_KEY` is
+accepted as a fallback for `EVALUATOR_API_KEY`, and the evaluator's model name is deliberately shown
+to the user — in the audit popup and as a read-only row in the model pane — because an independent
+check the reader cannot identify does not establish independence. A new `GET /api/v1/models` supplies
+that name so it stays out of UI source. Live: a single-domain turn (~19s) and a cross-domain turn
+(~27s) both return GROUNDED with 6/6 checks, using `gpt-5.4-nano` for answers and `z-ai/glm-5.3-flash`
+for the check. `make test` 415 passed / 1 skipped / 0 failed; `make ui-test` 99 passed. Details in
+**P59**.
+
+### External blockers
+- None. The previous blocker (no `OPENAI_MODEL`) is resolved; the API reports `config: true`.
+
+### Known follow-ups
+- **Evaluator latency (~25s/turn, occasional timeouts)** — addressed in **P60**.
+- **3 of 4 browser specs fail on their own assertions**, not the product; re-run once after P60.
+
+## Post-Phase-4 — grounding checks moved into code; evaluator latency 25s → ~3-5s (P60)
+
+Four of the evaluator's six checks were facts code already held — one of them was computed in Python,
+put into the prompt, and read back by the model. `agents/evaluator/checks.py` now computes them
+deterministically and the model answers only what code cannot: whether the tool arguments reflect the
+question. The tool catalogue (`catalogue.py`) is retired in favour of a compact roster, and the answer
+narrative and per-claim list are no longer sent. Code checks bound the verdict, so a failed fact caps
+the status regardless of the model's opinion, and a provider outage now costs the opinion rather than
+the audit. Verified live: evaluator 2.8-5.6s with no timeouts, down from 13-96s; single-domain and
+cross-domain turns both GROUNDED with 6/6 checks. `make test` 432 passed / 1 skipped / 0 failed;
+`make ui-test` 100 passed. Details in **P60**.
+
+### External blockers
+- None.
+
+### Known follow-ups
+- Browser suite not re-run since this change (~29 min, live model calls).
+- Model names still split between `.env` and Python/TS source — **P61**.
+
+## Post-Phase-4 — model names moved to a committed `config/models.toml` (P61)
+
+Model configuration was split between `.env` (a non-secret in a secrets file) and Python/TypeScript
+source (which root §4 forbids). It now lives in a committed, reviewable `config/models.toml` —
+default model, the selectable allowlist, per-model capability quirks, and the evaluator's model —
+while `.env` keeps only keys and provider endpoints. Environment variables still override every file
+value, so deployments can pin a model without editing the repo. The model pane now reads the
+allowlist from `GET /api/v1/models` rather than mirroring a TypeScript constant. Verified live: no
+model names remain in `.env`, a real turn returns GROUNDED in ~20s, and `make model-check` passes for
+both models including the Luna negative control. `make test` 434 passed / 1 skipped / 0 failed;
+`make ui-test` 102 passed. Details in **P61**.
+
+### External blockers
+- None.
+
+The browser suite ran and passes **46/46 in 2.2 minutes** (the audit specs alone take 1.1 min, down
+from 29 thanks to P60), after fixing two real axe violations it surfaced: small text using the
+border-purple token instead of the AA-legible one, and a scrollable audit panel that was not
+keyboard-reachable.
+
+### Known follow-ups
+- `agents/CLAUDE.md` is 205 lines against the ~150 guidance (root §9.7).
+- `config/models.toml` has no schema validation — a typo'd key is ignored, not rejected.

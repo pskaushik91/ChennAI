@@ -1,0 +1,108 @@
+import { test, expect } from "./fixtures";
+import AxeBuilder from "@axe-core/playwright";
+
+const UI = process.env.UI_URL ?? "http://localhost:5173";
+
+// The grounding audit (P58), driven against the REAL stack with the live LLM. Run with the full
+// stack up (`make dev-up`) and OPENAI_MODEL set. Asserts that what the popup shows is the
+// system's own record of the turn — and that it shows no tool results, model names, or secrets.
+
+async function ask(page: any, text: string) {
+  const input = page.getByRole("textbox", { name: /Message ChennAI/i });
+  await input.fill(text);
+  await input.press("Enter");
+  return page.locator(".bubble.assistant").last();
+}
+
+test("the audit lists the agents and tool calls behind a grounded answer", async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+  page.on("pageerror", (e) => consoleErrors.push(e.message));
+  await page.goto(UI);
+
+  const assistant = await ask(page, "What is our Goldman Sachs NSE utilization?");
+  await expect(assistant.locator(".markdown")).toContainText(/utilization/i, { timeout: 90000 });
+
+  // The inline provenance block is unchanged and still visible (UI requirement 4).
+  await expect(assistant.locator(".provenance")).toContainText("credit_risk.get_nse");
+
+  await assistant.getByRole("button", { name: /View grounding audit/i }).click();
+  const modal = page.getByRole("dialog", { name: /Grounding audit/i });
+  await expect(modal).toBeVisible();
+
+  // The specialist that ran, and the tool call with the argument culled from the question.
+  await expect(modal.locator(".audit-agents")).toContainText("nse-stress");
+  await expect(modal.locator(".audit-calls")).toContainText("credit_risk.get_nse");
+  await expect(modal.locator(".audit-call-args").first()).toContainText("=");
+
+  // Entity resolution is shown even though it grounds no claim — the whole point of the ledger.
+  await expect(modal.locator(".audit-calls")).toContainText("resolve_counterparty");
+
+  // The EVALUATOR's model is named on purpose (P59) — an independent check the reader cannot
+  // identify does not establish independence. Everything else stays out: no secret, no endpoint,
+  // and never the name of the models that produced the answer.
+  const modalText = await modal.innerText();
+  expect(modalText).not.toMatch(/sk-[A-Za-z0-9_-]{8,}/);
+  expect(modalText).not.toMatch(/gpt-5/i);
+  expect(modalText).not.toMatch(/openrouter/i);
+  expect(consoleErrors, `console errors: ${consoleErrors.join("; ")}`).toHaveLength(0);
+});
+
+test("the audit is keyboard operable and axe-clean", async ({ page }) => {
+  await page.goto(UI);
+  const assistant = await ask(page, "What is our Goldman Sachs NSE utilization?");
+  await expect(assistant.locator(".markdown")).toContainText(/utilization/i, { timeout: 90000 });
+
+  await assistant.getByRole("button", { name: /View grounding audit/i }).click();
+  const modal = page.getByRole("dialog", { name: /Grounding audit/i });
+  await expect(modal).toBeVisible();
+
+  // Focus is moved into the dialog on open (P34/WS4).
+  await expect(page.getByRole("button", { name: /Close grounding audit/i })).toBeFocused();
+
+  const results = await new AxeBuilder({ page }).include(".arch-modal").analyze();
+  const serious = results.violations.filter((v) => ["serious", "critical"].includes(v.impact ?? ""));
+  expect(serious, JSON.stringify(serious, null, 2)).toHaveLength(0);
+
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeHidden();
+});
+
+test("a turn that could not be grounded still exposes its audit", async ({ page }) => {
+  // The turn the evaluator exists for: the system looked, nothing came back. The answer must not
+  // look successful, AND the record of the attempt must still be reachable — this is the browser
+  // check for the ProvenanceBlock gating defect caught in P58's self-review, so it has to open
+  // the modal rather than merely read the message.
+  await page.goto(UI);
+  const assistant = await ask(page, "What is the NSE for Nonexistent Holdings PLC?");
+  await expect(assistant.locator(".provenance")).toBeVisible({ timeout: 90000 });
+
+  // Deliberately NOT asserted on the wording. This check broke three times on phrasing alone
+  // ("couldn't" vs "can't" vs "does not appear") while the product was correct every time —
+  // pinning a live model's prose tests the model, not the system. What must hold is structural:
+  // the turn must not be dressed as a successful risk answer, and its audit must be reachable.
+  await expect(assistant.locator(".badge-warning")).toHaveCount(0);
+  await expect(assistant.locator(".badge-breach")).toHaveCount(0);
+
+  await assistant.getByRole("button", { name: /View grounding audit/i }).click();
+  const modal = page.getByRole("dialog", { name: /Grounding audit/i });
+  await expect(modal).toBeVisible();
+  // Either a recorded attempt or an explicit "no tools were called" — never a blank dialog.
+  await expect(modal.locator(".audit-section").filter({ hasText: /Tool calls/ })).toBeVisible();
+  // The system did look, and the audit says so — that is the evidence the popup exists to give.
+  await expect(modal.locator(".audit-checks")).toContainText(/verified in code/i);
+});
+
+test("the verdict chip never outranks the code-computed badges", async ({ page }) => {
+  // P46: a classification the code makes must not be contradicted by prose or a chip beside it.
+  await page.goto(UI);
+  const assistant = await ask(page, "Compare our Goldman Sachs NSE with its limit breaches.");
+  await expect(assistant.locator(".markdown")).toContainText(/./, { timeout: 90000 });
+
+  const chip = assistant.locator(".provenance-verdict");
+  if ((await chip.count()) === 0) return; // evaluator not configured; nothing to check
+  const limited = await assistant.locator(".badge-limitation, .badge-stale").count();
+  if (limited > 0) {
+    await expect(chip).toHaveText(/Partially grounded|Grounding unconfirmed|Check unavailable/);
+  }
+});

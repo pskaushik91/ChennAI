@@ -1717,3 +1717,284 @@ input:focus-visible,
   border-top: 1px solid var(--border);
   line-height: 1.55;
 }
+
+/* ---- Grounding audit (P58): the clickable provenance detail ----------------------------
+   Colour note: amber and red are reserved by the badge semantics (warning-band utilization,
+   hard breach) and gray for limitations. The evaluator verdict is a different KIND of signal —
+   about process, not risk — so it uses the purple already carrying provenance meaning here
+   (the .provenance-title diamond). Outline and text only; never a filled purple panel. */
+.provenance-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 12px;
+}
+.provenance-head .provenance-toggle {
+  flex: 1;
+}
+.provenance-verdict {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  /* Border keeps the brand tint; TEXT uses --purple-text, which is the AA-legible shade. Using
+     --purple for small text fails WCAG AA at 4.2:1 — caught by axe in the browser suite. */
+  border: 1px solid var(--purple);
+  color: var(--purple-text);
+  white-space: nowrap;
+}
+.provenance-verdict.verdict-ungrounded,
+.provenance-verdict.verdict-unavailable {
+  border-color: var(--border-strong);
+  color: var(--muted);
+}
+.provenance-audit-btn {
+  background: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 12px;
+  padding: 4px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.provenance-audit-btn:hover {
+  border-color: var(--purple);
+  color: var(--purple-text);
+}
+
+.arch-modal.audit-modal {
+  width: min(880px, 96vw);
+}
+.audit-body {
+  padding: 18px 22px 22px;
+  overflow-y: auto;
+}
+/* The audit scrolls, so it must be reachable by keyboard (WCAG 2.1.1) — axe flags a scrollable
+   region with no focusable content as a serious violation. The outline is drawn only for keyboard
+   focus so a mouse click on the panel does not ring it. */
+.audit-body:focus {
+  outline: none;
+}
+.audit-body:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: -2px;
+}
+.audit-section {
+  margin-bottom: 22px;
+}
+.audit-h {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+.audit-count {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  color: var(--faint);
+}
+.audit-verdict {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 6px;
+  color: var(--purple-text);
+}
+.audit-verdict-ungrounded,
+.audit-verdict-unavailable {
+  color: var(--muted);
+}
+.audit-reason,
+.audit-clarify {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.audit-note,
+.audit-empty {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--faint);
+}
+.audit-checks {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.audit-checks li {
+  display: grid;
+  grid-template-columns: 18px 190px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.audit-check-mark {
+  color: var(--purple-text);
+  font-weight: 700;
+}
+.audit-check-name {
+  font-weight: 600;
+  color: var(--text);
+}
+.audit-check-detail {
+  color: var(--muted);
+}
+.audit-agents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.audit-agents li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  background: var(--surface-2);
+}
+.audit-agent-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.audit-agent-status {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.audit-agent-status.status-failed,
+.audit-agent-status.status-refused {
+  color: var(--red);
+}
+.audit-calls {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: audit-call;
+}
+.audit-calls li {
+  counter-increment: audit-call;
+  border-top: 1px solid var(--border);
+  padding: 9px 0 9px 30px;
+  position: relative;
+}
+.audit-calls li::before {
+  content: counter(audit-call);
+  position: absolute;
+  left: 0;
+  top: 10px;
+  font-size: 11px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.audit-call-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 3px;
+}
+.audit-call-agent {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.audit-call-tool {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.audit-call-kind {
+  font-size: 11px;
+  color: var(--faint);
+}
+.audit-call-outcome {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.audit-call-outcome.ok {
+  color: var(--muted);
+}
+.audit-call-outcome.bad {
+  color: var(--red);
+}
+.audit-call-args {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-x: auto;
+  white-space: pre;
+}
+.audit-claims {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.audit-claims li {
+  border-top: 1px solid var(--border);
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.audit-cid {
+  margin: 0;
+  font-size: 11px;
+  color: var(--faint);
+}
+
+/* ---- Model pane: the grounding evaluator row (P59) ------------------------------------
+   Listed with the selectable agents so every model in play is visible, but presented as a
+   fixed value: it runs on a separate provider by design, and making it selectable would let a
+   user point it at the model that wrote the answer. */
+.model-row-fixed {
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+  padding-top: 10px;
+}
+.model-agent-sub {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--faint);
+  letter-spacing: 0.02em;
+}
+.model-fixed-value {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--purple-text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+.model-pane-foot {
+  margin-top: 10px;
+}
+.audit-model {
+  font-family: var(--mono);
+  font-weight: 600;
+  color: var(--purple-text);
+}
+
+/* Provenance of the audit's own checks (P60): code-computed facts vs the model's one judgement. */
+.audit-check-origin {
+  display: block;
+  font-size: 9px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--faint);
+}

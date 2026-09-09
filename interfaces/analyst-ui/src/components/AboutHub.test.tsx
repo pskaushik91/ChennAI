@@ -50,3 +50,34 @@ describe("AboutHub tabbed window", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 });
+
+// P58-P61 — the grounding audit is a headline feature, so every tab that describes how ChennAI
+// works must mention it. These assert presence per tab, not wording, so copy can be edited freely.
+describe("the grounding audit appears in every relevant tab", () => {
+  async function openTab(name: RegExp) {
+    render(<AboutHub onClose={() => {}} />);
+    await userEvent.click(screen.getByRole("tab", { name }));
+  }
+
+  test("About ChennAI — as a step in the flow and a reason to trust it", async () => {
+    render(<AboutHub onClose={() => {}} />);
+    expect(screen.getByText("The work is checked")).toBeTruthy();
+    expect(screen.getByText("Independently checked")).toBeTruthy();
+  });
+
+  test("System Architecture — as a block in the orchestration layer", async () => {
+    await openTab(/System Architecture/i);
+    expect(screen.getAllByText("Grounding evaluator").length).toBeGreaterThan(0);
+  });
+
+  test("Data Grounding — in the 'answer with evidence' stage", async () => {
+    await openTab(/Data Grounding/i);
+    expect(screen.getAllByText("Checked before you see it").length).toBeGreaterThan(0);
+  });
+
+  test("Tech Stack — with the second-provider detail", async () => {
+    await openTab(/Tech Stack/i);
+    expect(screen.getAllByText("Grounding evaluator").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("second provider").length).toBeGreaterThan(0);
+  });
+});

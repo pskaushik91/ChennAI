@@ -12,6 +12,7 @@ from typing import Optional
 
 from openai import AsyncOpenAI, OpenAI
 
+from .config import MODEL_CALL_KWARGS as _CONFIG_MODEL_CALL_KWARGS
 from .config import Config, load_config
 
 # Per-request bound on a single LLM call. The SDK's own default is 600s, which is far longer
@@ -45,9 +46,9 @@ LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "60"))
 #
 # This is an allow-list-scoped capability fact, the same sanctioned category as ALLOWED_MODELS —
 # NOT a model default, which still comes only from OPENAI_MODEL. Keep it out of any config dump.
-MODEL_CALL_KWARGS: dict[str, dict[str, object]] = {
-    "gpt-5.6-luna": {"reasoning_effort": "none"},
-}
+#: Re-exported from .config, which reads it from `config/models.toml` (P61). Kept importable from
+#: here because every call site already imports it beside the client factories.
+MODEL_CALL_KWARGS = _CONFIG_MODEL_CALL_KWARGS
 
 
 def model_call_kwargs(model: str) -> dict[str, object]:
@@ -78,6 +79,30 @@ def get_llm_client(config: Optional[Config] = None) -> OpenAI:
     The agent layer uses :func:`get_async_llm_client` instead.
     """
     return OpenAI(**_client_kwargs(config))
+
+
+def get_evaluator_client(config: Optional[Config] = None) -> Optional[AsyncOpenAI]:
+    """The grounding evaluator's client (P58), or ``None`` when it is not configured.
+
+    A separate client, not a separate model string: the evaluator answers on a different provider
+    from the one that produced the answer, so ``EVALUATOR_*`` carries its own key and base URL.
+    Returning ``None`` rather than raising is deliberate — the evaluator is advisory, and an
+    unconfigured one must leave every answer exactly as it was.
+
+    Its model is NOT added to ``ALLOWED_MODELS``: that set is probed against the default client by
+    ``scripts/live_model_check.py`` and is the per-agent selection the UI offers, neither of which
+    applies here.
+    """
+    cfg = config or load_config()
+    if not cfg.evaluator_enabled:
+        return None
+    kwargs: dict[str, object] = {
+        "api_key": cfg.evaluator_api_key,
+        "timeout": LLM_TIMEOUT_SECONDS,
+    }
+    if cfg.evaluator_base_url:
+        kwargs["base_url"] = cfg.evaluator_base_url
+    return AsyncOpenAI(**kwargs)
 
 
 def get_async_llm_client(config: Optional[Config] = None) -> AsyncOpenAI:

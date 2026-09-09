@@ -15,6 +15,56 @@ export interface ErrorState {
   message: string;
 }
 
+// P58 — the grounding audit. One record per tool the runtime ACTUALLY invoked, written by the
+// code that made the call rather than reported by a model. `tools_used` above stays claim-derived
+// ("tools that grounded a claim"); this is the complete ledger, failures included.
+export interface ToolCallRecord {
+  agent: string;
+  tool: string;
+  kind: "gateway" | "runtime" | "knowledge";
+  arguments: Record<string, unknown>;
+  ok: boolean;
+  error_code?: string | null;
+  duration_ms?: number | null;
+}
+
+export interface AgentConsulted {
+  agent: string;
+  status: "OK" | "PARTIAL" | "FAILED" | "REFUSED";
+}
+
+export interface EvaluationCheck {
+  name: string;
+  passed: boolean;
+  detail: string;
+}
+
+export type EvaluationStatus =
+  | "GROUNDED"
+  | "PARTIALLY_GROUNDED"
+  | "UNGROUNDED"
+  | "NOT_APPLICABLE"
+  | "UNAVAILABLE";
+
+// The independent evaluator's verdict. Advisory and display-only: it never alters the answer,
+// the data-quality state, or the severity badge. Carries no model or provider name by design.
+export interface EvaluationVerdict {
+  status: EvaluationStatus;
+  tool_call_made: boolean;
+  reason: string;
+  checks: EvaluationCheck[];
+  clarification_suggested?: string | null;
+  // The independent model that produced this verdict (P59). The one user-visible model name.
+  model?: string | null;
+}
+
+// GET /api/v1/models — so the evaluator's model is never hard-coded in UI source (root §4).
+export interface ModelsInfo {
+  selectable: string[];
+  evaluator_enabled: boolean;
+  evaluator_model?: string | null;
+}
+
 export interface ChatResponse {
   message_markdown: string;
   provenance: ProvenanceItem[];
@@ -27,6 +77,9 @@ export interface ChatResponse {
   warnings: string[];
   limitations: string[];
   error_state?: ErrorState | null;
+  tool_calls: ToolCallRecord[];
+  agents_consulted: AgentConsulted[];
+  evaluation?: EvaluationVerdict | null;
 }
 
 export interface ChatTurn {
@@ -35,8 +88,8 @@ export interface ChatTurn {
 }
 
 // Phase 3 (P29): per-agent model selection, sent per request; resets on New chat.
-// Mirrors ALLOWED_MODELS in platform/chennai_platform/shared/config.py — change both together.
-// P50 replaced gpt-5.4-mini with gpt-5.6-luna.
+// P61: the authoritative list is `config/models.toml`, served by GET /api/v1/models. These
+// constants are only the fallback for when that fetch fails — do not add a model here alone.
 export type AgentModel = "gpt-5.4-nano" | "gpt-5.6-luna";
 export type AgentModels = Record<string, AgentModel>;
 

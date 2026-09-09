@@ -43,3 +43,55 @@ test("selecting Luna fires onChange with the agent + allowed model", async () =>
   await userEvent.click(luna!);
   expect(onChange).toHaveBeenCalledWith("limmon", "gpt-5.6-luna");
 });
+
+// P59 — the grounding evaluator is listed so the user can see every model in play, but it is
+// deliberately NOT selectable: it runs on a separate provider so no model audits its own answer.
+test("lists the grounding evaluator's model, read-only", () => {
+  render(
+    <ModelPane
+      models={{}}
+      onChange={() => {}}
+      onClose={() => {}}
+      modelsInfo={{
+        selectable: ["gpt-5.4-nano", "gpt-5.6-luna"],
+        evaluator_enabled: true,
+        evaluator_model: "z-ai/glm-5.3-flash",
+      }}
+    />,
+  );
+  expect(screen.getByText("Grounding evaluator")).toBeTruthy();
+  expect(screen.getByText("glm-5.3-flash")).toBeTruthy();
+  expect(screen.getByText(/not selectable/i)).toBeTruthy();
+  // No radio buttons for it — the row is a value, not a choice.
+  expect(document.querySelectorAll('[data-agent="evaluator"] button')).toHaveLength(0);
+});
+
+test("says so plainly when no evaluator is configured", () => {
+  render(<ModelPane models={{}} onChange={() => {}} onClose={() => {}} modelsInfo={null} />);
+  expect(screen.getByText("not configured")).toBeTruthy();
+});
+
+// P61 — the authoritative model list is config/models.toml, served by GET /api/v1/models. The pane
+// renders what the server sends so the two cannot drift; the TS constant is only a fallback.
+test("renders the model choices the server supplies, not a hard-coded list", async () => {
+  render(
+    <ModelPane
+      models={{}}
+      onChange={() => {}}
+      onClose={() => {}}
+      modelsInfo={{
+        selectable: ["gpt-5.4-nano", "gpt-9.9-future"],
+        evaluator_enabled: true,
+        evaluator_model: "z-ai/glm-5.3-flash",
+      }}
+    />,
+  );
+  // A model that appears in no TypeScript constant still renders.
+  expect(screen.getAllByText("GPT 9.9-future").length).toBeGreaterThan(0);
+  expect(document.querySelectorAll('[data-model="gpt-9.9-future"]').length).toBeGreaterThan(0);
+});
+
+test("falls back to the bundled list when the server call failed", () => {
+  render(<ModelPane models={{}} onChange={() => {}} onClose={() => {}} modelsInfo={null} />);
+  expect(document.querySelectorAll('[data-model="gpt-5.4-nano"]').length).toBeGreaterThan(0);
+});

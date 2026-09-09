@@ -222,6 +222,38 @@ const ORCHESTRATOR_BLOCK: ArchBlock = {
     "Handles conversation directly and, for data questions, routes to specialist sub-agents,",
     "resolves entities, and synthesizes ONE grounded answer with provenance. Aware of every tool",
     "(full catalogue scope) but calls them only through the specialists when data is needed.",
+    "Every tool call it and its specialists make is recorded as it happens — tool, arguments,",
+    "outcome — and shown in the Grounding audit behind each answer's Provenance section.",
+  ],
+};
+
+const EVALUATOR_BLOCK: ArchBlock = {
+  id: "evaluator",
+  label: "Grounding evaluator",
+  chip: "independent check",
+  accent: "purple",
+  summary: "Audits every turn against the runtime's own record of what it called.",
+  detail: [
+    "Reads the recorded tool-call ledger for a finished turn — not the model's account of it.",
+    "Most checks are computed in CODE, so they are facts: a tool ran, claims carry provenance,",
+    "every claim's tool is in the ledger, failures are admitted. A separate model on a different",
+    "provider judges only what code cannot — whether the arguments match what you asked. A failed",
+    "code check caps the verdict regardless of the model's opinion, and the verdict is advisory:",
+    "it never changes the answer, its data-quality state, or its badges. If the model cannot be",
+    "reached, the code checks still stand.",
+  ],
+  lists: [
+    {
+      title: "What it checks",
+      items: [
+        "A real tool call was made, with its arguments recorded",
+        "The name you typed was resolved to a canonical entity",
+        "Every claim carries a source system, tool and as-of date",
+        "Every claim's tool appears in the recorded ledger",
+        "Any failed data lookup is admitted as a limitation",
+        "The arguments match your question (independent model)",
+      ],
+    },
   ],
 };
 
@@ -256,7 +288,7 @@ export const ATLATICA_BLOCK: ArchBlock = {
 
 export const ARCH_LAYERS: ArchLayer[] = [
   { id: "layer-ui", title: "Interface", blocks: [UI_BLOCK] },
-  { id: "layer-orchestrator", title: "Orchestration", blocks: [ORCHESTRATOR_BLOCK] },
+  { id: "layer-orchestrator", title: "Orchestration", blocks: [ORCHESTRATOR_BLOCK, EVALUATOR_BLOCK] },
   { id: "layer-agents", title: "Specialist sub-agents", blocks: SUB_AGENTS },
   { id: "layer-mcp", title: "Tool gateway", blocks: [MCP_BLOCK] },
   { id: "layer-services", title: "Source systems", blocks: SOURCE_SYSTEMS },

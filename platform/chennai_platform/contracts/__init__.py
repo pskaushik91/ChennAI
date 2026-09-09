@@ -3,7 +3,7 @@
 If a shape crosses a component boundary it is defined here and only here.
 """
 
-from .agent_result import AgentResult, AgentStatus, Claim
+from .agent_result import AgentConsulted, AgentResult, AgentStatus, Claim
 from .chat import (
     ChatProgressEvent,
     ChatRequest,
@@ -11,10 +11,17 @@ from .chat import (
     ChatTurn,
     ConversationDeleteResponse,
     ErrorState,
+    ModelsResponse,
     ProvenanceItem,
 )
 from .envelope import DataQuality, Envelope, MoneyEnvelope
 from .errors import ErrorCode, ErrorDetail, ErrorResponse
+from .evaluation import (
+    EvaluationCheck,
+    EvaluationStatus,
+    EvaluationVerdict,
+    ToolCallRecord,
+)
 from .faults import (
     FAULT_ENV_FLAG,
     FAULT_HEADER,
@@ -263,6 +270,7 @@ __all__ = [
     "ToolDescriptor",
     "ToolInvokeRequest",
     # agent + chat + manifest
+    "AgentConsulted",
     "AgentResult",
     "AgentStatus",
     "Claim",
@@ -272,7 +280,13 @@ __all__ = [
     "ChatTurn",
     "ConversationDeleteResponse",
     "ErrorState",
+    "ModelsResponse",
     "ProvenanceItem",
+    # grounding audit (P58)
+    "EvaluationCheck",
+    "EvaluationStatus",
+    "EvaluationVerdict",
+    "ToolCallRecord",
     "ExpectationsManifest",
     "ScenarioExpectation",
 ]

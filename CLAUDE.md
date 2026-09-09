@@ -39,6 +39,7 @@ component**, and only then (§9).
 | Path | Owns | Load when |
 |---|---|---|
 | [platform/](platform/CLAUDE.md) | The shared `chennai_platform` package: **contracts** (the canonical schemas — the most depended-on component), shared utilities + the one LLM client, observability, security | Any shape crosses a component boundary; anything touches config, logging, secrets or the LLM client |
+| `config/models.toml` |  Model names + selection policy, committed and reviewable (keys/endpoints stay in `.env`) | Changing which model any agent runs on |
 | [data/](data/CLAUDE.md) | The canonical entity/ID model and the fictional seed generators + expectations manifest | An ID, date constant, scale target or seed invariant is in play |
 | [services/](services/CLAUDE.md) | The six REST source-system simulators (ports 8101–8106) | Changing a simulator's routes, data or envelope |
 | [knowledge/](knowledge/CLAUDE.md) | Atlatica — libSQL-graph ingestion and the retrieval service (8200) | Touching the knowledge graph, entity resolution or lineage |
@@ -95,12 +96,15 @@ component**, and only then (§9).
 
 ## 4. LLM configuration and secrets
 
-- `ChennAI/.env` is the local configuration source for `OPENAI_API_KEY`, `OPENAI_MODEL`, and optional
-  `OPENAI_BASE_URL`. **Treat it as opaque.** Never print, log, echo, commit, or embed its values
+- `ChennAI/.env` holds **secrets and provider endpoints only** — `OPENAI_API_KEY`, optional
+  `OPENAI_BASE_URL`, and the evaluator's key + base URL. **Treat it as opaque.**
+  **Model names live in `config/models.toml`**, which is committed and reviewable (P61); env vars
+  override it. Never print, log, echo, commit, or embed its values
   anywhere — not in terminal output, test output, error messages, generated docs, browser views, or
   source control. Ensure it is git-ignored before any source-control action; never force-add it.
-- All LLM access goes through the one OpenAI-compatible client in [platform/](platform/CLAUDE.md),
-  configured only from environment/.env. Never hard-code a provider endpoint, key, or model name.
+- All LLM access goes through the OpenAI-compatible clients in [platform/](platform/CLAUDE.md),
+  configured only from `.env` + `config/models.toml`. Never hard-code a provider endpoint, key,
+  or model name **in source**.
 - **The model is a configuration choice, not a hard requirement.** If the configured model cannot
   drive the tool-first loop reliably, changing `OPENAI_MODEL` is a legitimate fix — record the change
   and the evidence in `docs/architecture/decisions.md`. What remains prohibited: silently switching

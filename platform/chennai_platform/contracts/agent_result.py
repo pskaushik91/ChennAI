@@ -8,6 +8,7 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 from .envelope import DataQuality
+from .evaluation import EvaluationVerdict, ToolCallRecord
 
 
 class AgentStatus(str, Enum):
@@ -15,6 +16,17 @@ class AgentStatus(str, Enum):
     PARTIAL = "PARTIAL"
     FAILED = "FAILED"
     REFUSED = "REFUSED"
+
+
+class AgentConsulted(BaseModel):
+    """A specialist the orchestrator ran this turn, and how it ended (P58).
+
+    Recorded explicitly rather than derived from the ledger: a REFUSED or timed-out specialist
+    makes no tool calls, so ``distinct(tool_calls[].agent)`` would under-report the fan-out.
+    """
+
+    agent: str
+    status: AgentStatus
 
 
 class Claim(BaseModel):
@@ -40,4 +52,17 @@ class AgentResult(BaseModel):
     correlation_id: str
     narrative: Optional[str] = Field(
         None, description="Optional LLM narration of the claims; must not add ungrounded facts."
+    )
+    # P58 — the grounding audit. All three are additive and default-empty, so a result built
+    # before this existed still validates.
+    tool_calls: list[ToolCallRecord] = Field(
+        default_factory=list,
+        description="Every tool this turn actually invoked, in order, with its arguments.",
+    )
+    agents_consulted: list[AgentConsulted] = Field(
+        default_factory=list,
+        description="Specialists the orchestrator ran, including ones that made no tool call.",
+    )
+    evaluation: Optional[EvaluationVerdict] = Field(
+        None, description="Independent grounding verdict. Advisory: never alters the answer."
     )

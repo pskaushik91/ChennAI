@@ -20,8 +20,12 @@ orchestrator. Neither touches services, datastores, MCP tools, or LLM providers.
 - `POST /api/v1/chat` — request `{message, conversation_id?, history?, agent_models?}`; response per
   the chat contract: `message_markdown`, structured `provenance[]` (per claim: `source_system`,
   `tool`, `as_of_date`, `data_quality`), `source_systems`, `tools_used`, `as_of_date`,
-  `data_quality`, `correlation_id`, `warnings[]`, `limitations[]`, `error_state?`.
-- `POST /api/v1/chat/stream` — SSE, emitting the ordered progress events then the final payload.
+  `data_quality`, `correlation_id`, `warnings[]`, `limitations[]`, `error_state?`, plus the P58
+  audit: `tool_calls[]` (the complete code-recorded ledger, arguments included),
+  `agents_consulted[]`, and an advisory `evaluation?`. **`tools_used` stays claim-derived** —
+  "tools that grounded a claim" — so neither field has to lie to serve the other.
+- `POST /api/v1/chat/stream` — SSE, emitting the ordered progress events (…`synthesizing` →
+  `evaluating` → `final`) then the final payload.
   Non-streaming `/chat` remains the **honest fallback**, never a fake progress animation. The SSE
   endpoint uses `asyncio.Queue` + `create_task` and **cancels the orchestrator on client disconnect**
   (P45).
@@ -62,7 +66,16 @@ gradient buttons, no panels/cards with a single accent border down one side.**
 3. Assistant responses rendered as readable business content — markdown headings, lists, tables
    (`remark-gfm`), structured risk summaries.
 4. **A provenance section on every factual response** — source systems, tools used, as-of date,
-   data-quality state, correlation ID. Collapsible is fine; **fully hidden is not.**
+   data-quality state, correlation ID. Collapsible is fine; **fully hidden is not.** It also carries
+   the P58 grounding audit: an optional verdict chip and a **"View grounding audit"** button (its own
+   control — the header is the collapse toggle) opening a modal with the agents consulted and every
+   tool call with its arguments, each check labelled **verified in code** or **independent model**
+   (P60). The audit **never** renders a tool *result*, the evaluator's
+   unparsed response body, or any model/provider name. Its three free-prose fields (`reason`,
+   `checks[].detail`, `clarification_suggested`) are the only second-provider text in the
+   product and are **length-bounded at render**. The verdict chip is clamped in code to what
+   `data_quality`/`limitations`/`agents_consulted` support, so it can never outrank a badge — the verdict chip is **purple outline**, since amber/red/gray
+   are bound by rule 5 to risk, and a process signal must not borrow a risk colour.
 5. **Badge semantics:** amber = warning-band utilization, a clear red = hard breach, neutral gray =
    limitation (F1–F5). These must stay in sync with the agents' code-computed severity.
 6. A "cannot answer with grounded data" state must **never look like a successful factual answer**.

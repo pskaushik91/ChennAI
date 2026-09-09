@@ -197,3 +197,59 @@ async def test_whitelist_is_not_vacuous_on_real_data(scenario_id):
         f"{scenario_id}'s real corpus grounded figures nobody returned — the whitelist is "
         f"vacuous here. unmatched={unmatched}"
     )
+
+
+# ---------------------------------------------------------------------------
+# The grounding audit, over real orchestrator output (P58)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("scenario_id", sorted(SCENARIOS))
+async def test_every_claim_tool_appears_in_the_recorded_ledger(scenario_id):
+    """The audit's core invariant, executed against the REAL merge path.
+
+    `tests/contract/test_grounding_audit.py` states this over hand-built results, which cannot
+    catch a claim source that bypasses the ledger — the shape it checks is the shape it was given.
+    Here it runs over `_merge`'s actual output on real data, so a future tool that mints a claim
+    without recording its call fails at the point the audit would start under-reporting.
+    """
+    _trace, result = await _run(scenario_id)
+
+    assert result.tool_calls, f"{scenario_id} recorded no tool calls at all"
+    recorded = {tc.tool for tc in result.tool_calls}
+    missing = {c.tool for c in result.claims} - recorded
+    assert not missing, (
+        f"{scenario_id}: claims cite tools with no ledger entry: {sorted(missing)}. Every tool "
+        "that grounds a claim must be recorded, or the grounding audit under-reports what ran."
+    )
+
+
+@pytest.mark.parametrize("scenario_id", sorted(SCENARIOS))
+async def test_the_ledger_keeps_per_specialist_attribution_through_the_merge(scenario_id):
+    """`_merge` flattens claims and relabels the result `agent="orchestrator"`, so attribution
+    survives only on the ledger and `agents_consulted`."""
+    scenario = SCENARIOS[scenario_id]
+    _trace, result = await _run(scenario_id)
+
+    assert result.agent == "orchestrator"  # the relabel that loses it everywhere else
+    assert {a.agent for a in result.agents_consulted} == set(scenario.expected_agents)
+
+    attributed = {tc.agent for tc in result.tool_calls if tc.kind == "gateway"}
+    assert attributed <= set(scenario.expected_agents), (
+        f"gateway calls attributed to unexpected agents: {sorted(attributed)}"
+    )
+    assert attributed, "no gateway call carried a specialist name"
+
+
+@pytest.mark.parametrize("scenario_id", sorted(SCENARIOS))
+async def test_the_ledger_records_arguments_the_old_tools_used_never_showed(scenario_id):
+    """`tools_used` is claim-derived, so a call that grounds nothing is invisible in it."""
+    _trace, result = await _run(scenario_id)
+
+    for tc in result.tool_calls:
+        assert isinstance(tc.arguments, dict), f"{tc.tool} recorded no arguments mapping"
+    claim_tools = {c.tool for c in result.claims}
+    assert claim_tools, "no grounded claims to compare against"
+    # Nothing to assert about the size of the difference — only that the ledger is a superset,
+    # which is what makes it the honest record rather than a second copy of `tools_used`.
+    assert claim_tools <= {tc.tool for tc in result.tool_calls}

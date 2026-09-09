@@ -35,7 +35,14 @@ import os
 import re
 from typing import Any, Callable, Optional
 
-from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
+from chennai_platform.contracts import (
+    AgentConsulted,
+    AgentResult,
+    AgentStatus,
+    Claim,
+    DataQuality,
+    ToolCallRecord,
+)
 from chennai_platform.observability import get_logger
 from chennai_platform.shared import ANCHOR_AS_OF_DATE, model_call_kwargs
 
@@ -46,6 +53,7 @@ from agents._runtime import (
     material_findings_directive,
 )
 from agents._runtime.retrieval_client import RetrievalClient
+from agents.evaluator import evaluate_grounding, not_applicable_verdict
 from agents.load import load_agent_module
 from agents.orchestrator import knowledge_tools
 
@@ -272,7 +280,8 @@ def _failed_specialist(name: str, exc: BaseException, correlation_id: str) -> Ag
                        limitations=[msg], correlation_id=correlation_id, narrative=None)
 
 
-def _clarification(alias: str, candidates: list[dict], correlation_id: str) -> AgentResult:
+def _clarification(alias: str, candidates: list[dict], correlation_id: str,
+                   ledger: Optional[list[ToolCallRecord]] = None) -> AgentResult:
     lines = "\n".join(
         f"- **{c['display_name']}** (`{c['counterparty_id']}`)" for c in candidates
     )
@@ -282,7 +291,8 @@ def _clarification(alias: str, candidates: list[dict], correlation_id: str) -> A
         "Tell me which one (or use its ID) and I'll pull the figures."
     )
     return AgentResult(agent="orchestrator", status=AgentStatus.OK, claims=[], warnings=[],
-                       limitations=[], correlation_id=correlation_id, narrative=msg)
+                       limitations=[], correlation_id=correlation_id, narrative=msg,
+                       tool_calls=list(ledger or []))
 
 
 # ---- Lineage-context path (Phase 4 WS2/S17) — grounded via the Atlatica retrieval API ---------
@@ -303,7 +313,8 @@ def _is_lineage_context(question: str) -> bool:
 
 
 async def _lineage_context_reply(question: str, retrieval: Optional[RetrievalClient],
-                           correlation_id: str) -> Optional[AgentResult]:
+                           correlation_id: str,
+                           out_ledger: Optional[list[ToolCallRecord]] = None) -> Optional[AgentResult]:
     """Answer a lineage-grounded question from the retrieval API (chain + owning desk + document).
 
     Returns None if this isn't clearly a lineage question or retrieval can't ground it, so the
@@ -312,14 +323,31 @@ async def _lineage_context_reply(question: str, retrieval: Optional[RetrievalCli
     if retrieval is None:
         return None
     # Anchor on the concept the question is about; default to NSE (the reported metric).
+    ledger: list[ToolCallRecord] = []
+
+    def _rec(tool: str, args: dict, ok: bool) -> None:
+        # RETRIEVAL_NO_RESULT, not "empty" or "unavailable": `RetrievalClient._get` returns None
+        # for a transport failure AND for any non-200, so the two are indistinguishable here.
+        # Claiming either would put a guess in the user-facing audit.
+        ledger.append(ToolCallRecord(agent="orchestrator", tool=tool, kind="knowledge",
+                                     arguments=args, ok=ok,
+                                     error_code=None if ok else "RETRIEVAL_NO_RESULT"))
+
     search = await retrieval.search_concepts(question)
+    _rec("atlatica.search", {"query": question}, bool(search and search.get("items")))
     anchor = "ATTR-NSE"
     if search and search.get("items"):
         attr = next((m for m in search["items"] if m["kind"] == "Attribute"), None)
         if attr:
             anchor = attr["concept_id"]
     lin = await retrieval.lineage(anchor, "upstream")
+    _rec("atlatica.lineage", {"concept_id": anchor, "direction": "upstream"},
+         bool(lin and lin.get("edges")))
     if not lin or not lin.get("edges"):
+        # These calls really executed. Falling through to normal routing must not erase them, or
+        # the ledger under-reports on exactly the turns where a lookup came back with nothing.
+        if out_ledger is not None:
+            out_ledger.extend(ledger)
         return None
 
     as_of = lin.get("as_of_date", "")
@@ -342,6 +370,7 @@ async def _lineage_context_reply(question: str, retrieval: Optional[RetrievalCli
     # Best-effort: the desk and document Atlatica links to the FX/reporting context. The lexical
     # matcher keys on single terms, so search the anchor term "FX".
     ctx = await retrieval.search_concepts("FX") or {}
+    _rec("atlatica.search", {"query": "FX"}, bool(ctx.get("items")))
     items = ctx.get("items", [])
     desk = next((m for m in items if m["kind"] == "Desk"), None)
     doc = next((m for m in items if m["kind"] == "Document"
@@ -366,11 +395,14 @@ async def _lineage_context_reply(question: str, retrieval: Optional[RetrievalCli
         "for the NSE, FX rate, or RWA directly."
     )
     return AgentResult(agent="orchestrator", status=AgentStatus.OK, claims=claims, warnings=[],
-                       limitations=[], correlation_id=correlation_id, narrative=narrative)
+                       limitations=[], correlation_id=correlation_id, narrative=narrative,
+                       tool_calls=ledger)
 
 
 async def _detect_ambiguous(question: str, resolver: RegistryResolver,
-                      retrieval: Optional[RetrievalClient]) -> Optional[tuple[str, list[dict]]]:
+                      retrieval: Optional[RetrievalClient],
+                      out_ledger: Optional[list[ToolCallRecord]] = None,
+                      ) -> Optional[tuple[str, list[dict]]]:
     hits = resolver.find_ambiguous(question)
     if not hits:
         return None
@@ -378,6 +410,13 @@ async def _detect_ambiguous(question: str, resolver: RegistryResolver,
     # Prefer confirming through Atlatica retrieval (layering rule 2); fall back to the resolver.
     if retrieval is not None:
         res = await retrieval.resolve_entity(alias)
+        # A real call against a real service (P58). A clarification turn produces no claims, so
+        # without this the audit would show an empty ledger for a turn that genuinely looked.
+        if out_ledger is not None:
+            out_ledger.append(ToolCallRecord(
+                agent="orchestrator", tool="atlatica.resolve_entity", kind="knowledge",
+                arguments={"alias": alias}, ok=res is not None,
+                error_code=None if res is not None else "RETRIEVAL_NO_RESULT"))
         if res and res.get("status") == "AMBIGUOUS":
             candidates = [{"counterparty_id": c["counterparty_id"], "display_name": c["display_name"]}
                           for c in res.get("candidates", [])] or candidates
@@ -474,7 +513,7 @@ def _assistant_msg_to_dict(msg: Any) -> dict:
 
 async def _run_enrichment_loop(
     llm: Any, model: str, messages: list[dict], retrieval: Optional[RetrievalClient],
-    as_of_fallback: str,
+    as_of_fallback: str, ledger: Optional[list[ToolCallRecord]] = None,
 ) -> tuple[Optional[str], list[Claim]]:
     """Bounded tool-loop (mirrors the calculator sub-loop in _runtime/loop.py). Offers the Atlatica
     knowledge tools only when ``retrieval`` is present — so with retrieval absent this is exactly a
@@ -501,6 +540,23 @@ async def _run_enrichment_loop(
                 except json.JSONDecodeError:
                     args = {}
                 result = await knowledge_tools.dispatch(tc.function.name, args, retrieval)
+                if ledger is not None:
+                    # Atlatica context can end up quoted in the answer, so the call that produced
+                    # it belongs in the audit even though it never supplies a figure (P58).
+                    # A name outside KNOWLEDGE_TOOLS is recorded AS ITSELF: defaulting it to
+                    # "atlatica.search" would name a tool that was never called, which is the one
+                    # thing the ledger must never do.
+                    known = tc.function.name in knowledge_tools.PROVENANCE_TOOL
+                    ledger.append(ToolCallRecord(
+                        agent="orchestrator",
+                        tool=(knowledge_tools.PROVENANCE_TOOL[tc.function.name] if known
+                              else tc.function.name),
+                        kind="knowledge",
+                        arguments=dict(args),
+                        ok=bool(result.get("available")),
+                        error_code=(None if result.get("available")
+                                    else ("RETRIEVAL_NO_RESULT" if known else "UNKNOWN_TOOL")),
+                    ))
                 if result.get("available"):
                     claim = _atlatica_claim(tc.function.name, result, as_of_fallback)
                     if claim is not None:
@@ -523,6 +579,7 @@ async def _run_enrichment_loop(
 async def _synthesize(
     llm: Any, model: str, question: str, results: list[AgentResult],
     retrieval: Optional[RetrievalClient] = None,
+    ledger: Optional[list[ToolCallRecord]] = None,
 ) -> tuple[Optional[str], list[Claim]]:
     """Cross-domain: one flowing narrative restating the specialists' grounded claim texts, optionally
     enriched with Atlatica definitions/lineage/data-quality via LLM knowledge tools.
@@ -551,7 +608,7 @@ async def _synthesize(
         {"role": "system", "content": _SYNTHESIS_SYSTEM},
         {"role": "user", "content": f"User question: {question}\n\nGrounded facts:\n{fact_block}"},
     ]
-    return await _run_enrichment_loop(llm, model, messages, retrieval, as_of_fallback)
+    return await _run_enrichment_loop(llm, model, messages, retrieval, as_of_fallback, ledger)
 
 
 _ENRICH_SINGLE_SYSTEM = (
@@ -579,6 +636,7 @@ _ENRICH_SINGLE_SYSTEM = (
 
 async def _enrich_single(
     llm: Any, model: str, question: str, result: AgentResult, retrieval: RetrievalClient,
+    ledger: Optional[list[ToolCallRecord]] = None,
 ) -> tuple[Optional[str], list[Claim]]:
     """Single-domain: keep the specialist's own (richer) narrative and only weave in Atlatica
     context. Returns ``(narrative_or_None, provenance_claims)``; None narrative means keep the
@@ -594,7 +652,7 @@ async def _enrich_single(
             f"{result.narrative or ''}"
         )},
     ]
-    return await _run_enrichment_loop(llm, model, messages, retrieval, as_of_fallback)
+    return await _run_enrichment_loop(llm, model, messages, retrieval, as_of_fallback, ledger)
 
 
 def _atlatica_claim(tool_name: str, result: dict, as_of_fallback: str) -> Optional[Claim]:
@@ -641,6 +699,13 @@ async def _merge(results: list[AgentResult], question: str, correlation_id: str,
     claims = [c for r in results for c in r.claims]
     warnings = [w for r in results for w in r.warnings]
     limitations = [lim for r in results for lim in r.limitations]
+    # P58. Claims are flattened here and every result is relabelled "orchestrator", so agent
+    # attribution would be lost for good. The ledger keeps it: each record already carries the
+    # specialist that made the call, and `gather` preserved input order, so concatenating in
+    # `results` order is deterministic. `agents_consulted` is recorded SEPARATELY because a
+    # REFUSED or timed-out specialist makes no tool call and would vanish from a derived list.
+    ledger: list[ToolCallRecord] = [tc for r in results for tc in r.tool_calls]
+    consulted = [AgentConsulted(agent=n, status=r.status) for n, r in zip(agents, results, strict=True)]
 
     conflicts = _detect_conflicts(results)
     warnings.extend(conflicts)
@@ -651,7 +716,8 @@ async def _merge(results: list[AgentResult], question: str, correlation_id: str,
     narrative: Optional[str] = None
     atlatica_claims: list[Claim] = []
     if claims:
-        narrative, atlatica_claims = await _synthesize(llm, model, question, results, retrieval)
+        narrative, atlatica_claims = await _synthesize(llm, model, question, results, retrieval,
+                                                       ledger)
     if narrative is None:
         narrative = _sectioned_narrative(results, agents)
         atlatica_claims = []  # fell back to the deterministic narrative; no enrichment was used
@@ -673,10 +739,65 @@ async def _merge(results: list[AgentResult], question: str, correlation_id: str,
     # layer (they carry value=None — meaning/structure, never a live figure).
     return AgentResult(agent="orchestrator", status=status, claims=claims + atlatica_claims,
                        warnings=warnings, limitations=limitations, correlation_id=correlation_id,
-                       narrative=narrative)
+                       narrative=narrative, tool_calls=ledger, agents_consulted=consulted)
 
 
 async def run_orchestrator(
+    question: str,
+    history: Optional[list[dict]],
+    llm: Any,
+    model: str,
+    correlation_id: str,
+    gateway: Optional[GatewayToolClient] = None,
+    resolver: Optional[RegistryResolver] = None,
+    retrieval: Optional[RetrievalClient] = None,
+    memory_context: Optional[str] = None,
+    agent_models: Optional[dict[str, str]] = None,
+    progress: Optional[ProgressCallback] = None,
+    guard_factory: Optional[GuardFactory] = None,
+    evaluator_llm: Any = None,
+    evaluator_model: Optional[str] = None,
+    evaluator_roster: Optional[dict] = None,
+    evaluator_reasoning_effort: Optional[str] = None,
+) -> AgentResult:
+    """Run one turn, then attach the independent grounding verdict (P58).
+
+    A thin wrapper on purpose: ``_orchestrate`` has five distinct return points (conversational,
+    lineage, clarification, single-domain, cross-domain merge), and evaluating in one place after
+    it is the only way to be sure none is missed.
+    """
+    result = await _orchestrate(
+        question, history, llm, model, correlation_id, gateway, resolver, retrieval,
+        memory_context, agent_models, progress, guard_factory,
+    )
+
+    # Unconfigured -> `evaluation` stays null on EVERY turn, so switching the feature off is
+    # uniform rather than leaving conversational turns with a stray NOT_APPLICABLE.
+    if evaluator_llm is None or not evaluator_model:
+        return result
+
+    # Nothing to ground -> nothing to evaluate. Note this is `not claims and not tool_calls`, NOT
+    # "the route was conversational": a FAILED data turn has no claims but DOES have tool calls,
+    # and that is precisely the turn worth evaluating — did the system try, did the tool fail, is
+    # the limitation honest?
+    if not result.claims and not result.tool_calls:
+        result.evaluation = not_applicable_verdict(result)
+        return result
+
+    if progress is not None:
+        try:
+            progress("evaluating", None, None)
+        except Exception:
+            pass
+    result.evaluation = await evaluate_grounding(
+        question=question, result=result, llm=evaluator_llm, model=evaluator_model,
+        roster=evaluator_roster, history=history, memory_context=memory_context,
+        correlation_id=correlation_id, reasoning_effort=evaluator_reasoning_effort,
+    )
+    return result
+
+
+async def _orchestrate(
     question: str,
     history: Optional[list[dict]],
     llm: Any,
@@ -729,18 +850,19 @@ async def run_orchestrator(
 
     # 1b. Lineage-grounded question (S17) → answer from Atlatica's knowledge graph (chain + owning
     #     desk + document), never live figures. Falls through to normal routing if not grounded.
+    prelude_ledger: list[ToolCallRecord] = []
     if _is_lineage_context(question):
-        lc = await _lineage_context_reply(question, retrieval, correlation_id)
+        lc = await _lineage_context_reply(question, retrieval, correlation_id, prelude_ledger)
         if lc is not None:
             logger.info("route=lineage-context", extra={"correlation_id": correlation_id})
             return lc
 
     # 2. F2 — ambiguous entity → clarify, never auto-pick.
     _emit("resolving_entities")
-    amb = await _detect_ambiguous(question, resolver, retrieval)
+    amb = await _detect_ambiguous(question, resolver, retrieval, prelude_ledger)
     if amb is not None:
         logger.info("route=clarify ambiguous=%s", amb[0], extra={"correlation_id": correlation_id})
-        return _clarification(amb[0], amb[1], correlation_id)
+        return _clarification(amb[0], amb[1], correlation_id, prelude_ledger)
 
     logger.info("route agents=%s", ",".join(agents), extra={"correlation_id": correlation_id})
 
@@ -797,10 +919,15 @@ async def run_orchestrator(
     #    / claim-less turns always pass through.
     if len(results) == 1:
         r = results[0]
+        # Recorded before the relabel below erases which specialist actually ran (P58).
+        r.agents_consulted = [AgentConsulted(agent=agents[0], status=r.status)]
         r.agent = "orchestrator"
         if r.claims and retrieval is not None:
             _emit("synthesizing")
-            narrative, atlatica_claims = await _enrich_single(llm, orch_model, question, r, retrieval)
+            ledger = list(r.tool_calls)
+            narrative, atlatica_claims = await _enrich_single(llm, orch_model, question, r,
+                                                              retrieval, ledger)
+            r.tool_calls = ledger
             if narrative:
                 r.narrative = narrative
             if atlatica_claims:

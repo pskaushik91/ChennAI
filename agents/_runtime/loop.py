@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import math
 import statistics
+import time
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
@@ -21,6 +22,7 @@ from simpleeval import EvalWithCompoundTypes
 
 from .gateway import GatewayToolClient, ToolInvocation
 from .guard import ToolFirstGuard
+from .ledger import records_for
 from .resolver import RegistryResolver
 from .results import material_findings_directive
 
@@ -297,6 +299,12 @@ async def _execute_tool_call(
         payload = {"status": res.status, "counterparty_id": res.counterparty_id, "candidates": res.candidates}
         if res.counterparty_id:
             payload["display_name"] = resolver.display_name(res.counterparty_id)
+            # A SUCCESSFUL resolution is recorded too (P58). It grounds no claim, so it never
+            # reaches `tools_used`, but it is exactly the step a user wants to see: proof the
+            # name they typed was matched to a canonical entity before anything was fetched.
+            invocations.append(
+                ToolInvocation(tool="resolve_counterparty", ok=True, arguments=dict(arguments))
+            )
             # Remember alias -> canonical entity so narration knows the business name the user
             # typed and the demo display name in the rows are the SAME counterparty.
             resolutions[asked] = {
@@ -318,12 +326,17 @@ async def _execute_tool_call(
                     error_code=("ENTITY_AMBIGUOUS" if res.status == "ambiguous"
                                 else "ENTITY_NOT_FOUND"),
                     error_message=asked,
+                    arguments=dict(arguments),
                 )
             )
         return payload
 
     if name in spec.gateway_tool_names:
+        started = time.monotonic()
         inv = await gateway.invoke(name, arguments, spec.name, correlation_id)
+        # Stamped here, once, rather than in each transport client (P58).
+        inv.arguments = dict(arguments)
+        inv.duration_ms = round((time.monotonic() - started) * 1000, 1)
         invocations.append(inv)
         if inv.ok and inv.data is not None:
             guard.record_success(name, inv.data)
@@ -342,6 +355,7 @@ async def _narrate(
     memory_context: str | None = None,
     resolutions: dict[str, dict] | None = None,
     warnings: list[str] | None = None,
+    invocations: list[ToolInvocation] | None = None,
 ) -> str:
     """Analyze + present the answer from the COMPLETE grounded tool data (LLM-side analysis).
 
@@ -393,11 +407,21 @@ async def _narrate(
                 args = json.loads(tc.function.arguments or "{}")
             except json.JSONDecodeError:
                 args = {}
+            is_calc = tc.function.name == "calculate"
             result = (
                 _calculate(str(args.get("expression", "")), calc_names)
-                if tc.function.name == "calculate"
+                if is_calc
                 else {"ok": False, "error": "unknown tool"}
             )
+            if invocations is not None:
+                # The aggregate the answer quotes was computed HERE. Recording it (P58) is what
+                # lets the audit show the exact expression behind a total the user is reading.
+                invocations.append(ToolInvocation(
+                    tool="calculate" if is_calc else tc.function.name,
+                    ok=bool(result.get("ok", False)),
+                    arguments=dict(args),
+                    error_code=None if result.get("ok") else "CALC_ERROR",
+                ))
             messages.append(
                 {"role": "tool", "tool_call_id": tc.id, "name": tc.function.name,
                  "content": json.dumps(result, default=str)}
@@ -478,7 +502,7 @@ async def run_agent(
         try:
             narrative = await _narrate(
                 llm, model, spec, question, guard.all_successes(), memory_context, resolutions,
-                warnings,
+                warnings, invocations,
             )
         except Exception as e:  # narration is presentation; never fabricate on failure
             logger.info("narration failed: %s", type(e).__name__, extra={"correlation_id": correlation_id})
@@ -501,6 +525,8 @@ async def run_agent(
         limitations=limitations,
         correlation_id=correlation_id,
         narrative=narrative,
+        # P58: the ledger rides the result, so no specialist signature changes to carry it.
+        tool_calls=records_for(spec.name, invocations),
     )
 
 

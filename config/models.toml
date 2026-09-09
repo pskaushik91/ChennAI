@@ -1,0 +1,37 @@
+# ChennAI model configuration (P61).
+#
+# Model NAMES and selection policy live here, in version control, where they can be reviewed and
+# diffed. Secrets and provider ENDPOINTS live in `ChennAI/.env`, which is git-ignored — a key is a
+# credential and a base URL is deployment-shaped, but a model name is neither.
+#
+# This replaces two homes that were both wrong: `OPENAI_MODEL` in `.env` (a non-secret in a secrets
+# file) and `ALLOWED_MODELS` / `MODEL_CALL_KWARGS` hard-coded in Python source, which root §4
+# prohibits.
+#
+# Every value here can still be overridden by an environment variable, so a deployment can pin a
+# model without editing the repo. The override names are given beside each setting.
+
+[defaults]
+# The model every agent runs on unless the request selects otherwise.  Override: OPENAI_MODEL
+model = "gpt-5.4-nano"
+
+[selectable]
+# The fixed set the UI offers per agent (P29). The API rejects anything outside it at its boundary,
+# which is what keeps the chat contract transport-neutral.
+models = ["gpt-5.4-nano", "gpt-5.6-luna"]
+
+[selectable.call_kwargs]
+# Provider capability quirks, applied at every `chat.completions.create()` call site.
+# `gpt-5.6-luna` refuses function tools on /v1/chat/completions unless reasoning_effort is sent
+# explicitly, and rejects "low" as well as omission (P50) — this is a fact about the endpoint, not
+# a preference.
+"gpt-5.6-luna" = { reasoning_effort = "none" }
+
+[evaluator]
+# The independent grounding evaluator (P58-P60). It runs on a SECOND provider so that no model
+# audits its own answer; its key and base URL are in .env.
+# Overrides: EVALUATOR_MODEL, EVALUATOR_REASONING_EFFORT
+model = "z-ai/glm-5.3-flash"
+# Reasoning is mandatory on this endpoint and cannot be disabled; "low" is ~3x faster than the
+# default and keeps the check inside its timeout (P59).
+reasoning_effort = "low"

@@ -41,16 +41,52 @@ def test_redaction_masks_secrets():
 
 
 def test_load_config_missing_var_names_but_does_not_leak(monkeypatch):
-    # Fake env with a secret value present but MODEL missing.
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-should-not-leak-XYZ")
-    monkeypatch.delenv("OPENAI_MODEL", raising=False)
+    """A missing KEY still raises, naming the variable and never its value.
+
+    P61 changed which variables are required: the model now comes from `config/models.toml`, so
+    only the API key must be in the environment. The key is the thing that can leak, and it is the
+    thing this test guards.
+    """
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_MODEL", "model-name-should-not-leak")
     # Prevent .env fallback from supplying the missing var during this test.
     monkeypatch.setattr("chennai_platform.shared.config._ENV_PATH", Path("/nonexistent/.env"))
     with pytest.raises(RuntimeError) as exc:
         load_config()
     text = str(exc.value)
-    assert "OPENAI_MODEL" in text
+    assert "OPENAI_API_KEY" in text
+    assert "model-name-should-not-leak" not in text
+
+
+def test_load_config_raises_when_no_model_is_configured_anywhere(monkeypatch):
+    """With neither the env override nor the file supplying one, the error says where to put it."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-should-not-leak-XYZ")
+    monkeypatch.delenv("OPENAI_MODEL", raising=False)
+    monkeypatch.setattr("chennai_platform.shared.config._ENV_PATH", Path("/nonexistent/.env"))
+    monkeypatch.setattr("chennai_platform.shared.config._MODELS", {})
+    with pytest.raises(RuntimeError) as exc:
+        load_config()
+    text = str(exc.value)
+    assert "OPENAI_MODEL" in text and "models.toml" in text
     assert "sk-fake-should-not-leak-XYZ" not in text
+
+
+def test_model_roster_comes_from_the_committed_file_not_source(monkeypatch):
+    """P61: the names live in config/models.toml, so the file is what the code reflects."""
+    import tomllib
+
+    from chennai_platform.shared.config import (
+        _MODELS_PATH,
+        ALLOWED_MODELS,
+        MODEL_CALL_KWARGS,
+    )
+
+    with _MODELS_PATH.open("rb") as fh:
+        raw = tomllib.load(fh)
+    assert set(ALLOWED_MODELS) == set(raw["selectable"]["models"])
+    assert MODEL_CALL_KWARGS == raw["selectable"]["call_kwargs"]
+    # Every model carrying a capability quirk must actually be selectable, or the quirk is dead.
+    assert set(MODEL_CALL_KWARGS) <= set(ALLOWED_MODELS)
 
 
 def test_config_repr_hides_secrets(monkeypatch):

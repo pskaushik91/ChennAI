@@ -33,7 +33,9 @@ Duplicating a schema in a service, agent, or the UI is a defect; the final-accep
   DB check) outside it, `limit`/`offset` + `total` pagination, filtering by canonical IDs and dates.
 - **Agent-result schema:** `{agent, status: OK|PARTIAL|FAILED|REFUSED, claims: [{text, value?,
   source_system, tool, as_of_date, data_quality}], warnings, limitations, correlation_id}` —
-  per-claim provenance is mandatory. A free-text-only result is invalid.
+  per-claim provenance is mandatory. A free-text-only result is invalid. Additive (P58):
+  `tool_calls` (the code-recorded ledger — agent, tool, arguments, outcome), `agents_consulted`,
+  and an advisory `evaluation` verdict; all default-empty, so pre-P58 results still validate.
 - **Validation is a grounding mechanism.** A response that fails validation is malformed upstream
   data, surfaced as a limitation — never silently coerced.
 - **Additive changes preferred:** new fields optional, so existing consumers keep validating.
@@ -46,22 +48,30 @@ in a larger string. `.env` and `*.db` stay git-ignored; never force-add.
 
 ### LLM access
 `get_llm_client()` / `get_async_llm_client()` (its `AsyncOpenAI` twin, used on the async agent/API
-path — P45) are the **only** LLM entry points in the entire platform. Both build from config alone: no
-hard-coded provider endpoint, no hard-coded provider key, and no hard-coded model **default** anywhere
-— the default model comes from `OPENAI_MODEL` only. Both set a bounded per-request
+path — P45) — plus `get_evaluator_client()` (P58) — are the **only** LLM entry points in the entire
+platform. All build from config alone: no
+hard-coded provider endpoint, no hard-coded provider key, and no hard-coded model name anywhere in
+source. **Model names and selection policy live in `config/models.toml`** (committed, reviewable —
+P61); keys and provider endpoints live in `.env`. Every file value is overridable by its environment
+variable (`OPENAI_MODEL`, `EVALUATOR_MODEL`, `EVALUATOR_REASONING_EFFORT`), so env still wins. Both set a bounded per-request
 timeout (`LLM_TIMEOUT_SECONDS`, default 60) — the SDK default of 600 s lets one stalled provider call
-outlast a whole specialist budget (observed live, P45). `ALLOWED_MODELS = {gpt-5.4-nano,
-gpt-5.6-luna}` is the fixed set the UI may select per agent; the API enforces it at its boundary
-(P29, P50). Deterministic test doubles are injectable for non-live tests.
+outlast a whole specialist budget (observed live, P45). `ALLOWED_MODELS` is read from `[selectable].models` in that file — the fixed set the UI may
+select per agent, enforced by the API at its boundary (P29, P50, P61) and served to the UI by
+`GET /api/v1/models` so the pane cannot drift from the file. `get_evaluator_client()` builds the grounding evaluator's client from the optional
+`EVALUATOR_API_KEY` / `EVALUATOR_MODEL` / `EVALUATOR_BASE_URL` triple — a **second provider**, not a
+second model string — and returns `None` when unset, which simply leaves `evaluation` null on every
+response. Its model is deliberately **not** in `ALLOWED_MODELS` (that set is probed against the
+default client by `make model-check`) and all three names are in `SECRET_ENV_KEYS`, so no evaluator
+model or endpoint ever reaches a payload or a log (P58). Deterministic test doubles are injectable for non-live tests.
 
 `model_call_kwargs(model)` lives here too, beside the factories: provider **capability quirks** for
 allow-listed models, applied at every `chat.completions.create()` call site in the repo. It returns a
-fresh dict, and `{}` for any model not in its table — so unlisted models, including whatever
-`OPENAI_MODEL` is, behave exactly as before. It exists because `gpt-5.6-luna` rejects function tools
-on `/v1/chat/completions` unless `reasoning_effort="none"` is sent explicitly (P50). This is an
-allow-list-scoped capability fact, the same sanctioned category as `ALLOWED_MODELS` — **not** a model
-default, and it must never leak a model name into a config dump (`OPENAI_MODEL` is in
-`SECRET_ENV_KEYS`, so keep the table out of `redact_config()` payloads).
+fresh dict, and `{}` for any model not in its table — so unlisted models behave exactly as before.
+Its table is `[selectable.call_kwargs]` in `config/models.toml` (P61); it exists because
+`gpt-5.6-luna` rejects function tools on `/v1/chat/completions` unless `reasoning_effort="none"` is
+sent explicitly (P50). These are facts about an endpoint, not preferences. `OPENAI_MODEL` remains in
+`SECRET_ENV_KEYS`, so keep the table out of `redact_config()` payloads — the one model name that is
+deliberately public is the **evaluator's**, which the audit popup names (P59).
 
 ## Interfaces
 Owns the Pydantic v2 models (which double as the JSON-Schema source), `load_config()`,

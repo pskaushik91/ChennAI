@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
-import type { AgentModel, AgentModels } from "../types";
+import { useRef } from "react";
+import { useFocusTrap } from "../hooks/useFocusTrap";
+import type { AgentModel, AgentModels, ModelsInfo } from "../types";
 import { ALLOWED_MODELS, DEFAULT_MODEL, MODEL_AGENTS } from "../types";
 
 const AGENT_LABELS: Record<string, string> = {
@@ -12,56 +13,45 @@ const AGENT_LABELS: Record<string, string> = {
   "release-notes": "Release Notes",
 };
 
-const MODEL_LABELS: Record<AgentModel, string> = {
-  "gpt-5.4-nano": "GPT 5.4 nano",
-  "gpt-5.6-luna": "GPT 5.6 Luna",
-};
+/** Display name for a model id, derived rather than tabulated — a new model in
+ *  `config/models.toml` must not need a matching edit here (P61). */
+function modelLabel(id: string): string {
+  const bare = id.includes("/") ? id.slice(id.indexOf("/") + 1) : id;
+  return bare
+    .replace(/^gpt-/, "GPT ")
+    .replace(/-nano$/, " nano")
+    .replace(/-luna$/, " Luna")
+    .replace(/-mini$/, " mini");
+}
 
 /**
  * Per-agent model selection pane (P29): lists the orchestrator + 6 specialists with the
  * model each runs on. The selection is request-scoped (sent as `agent_models`), held only
  * for the session, and reset by New chat.
+ *
+ * The grounding evaluator (P58/P59) is listed too, but NOT selectable: it deliberately runs on a
+ * different provider so that no model audits itself, and letting it be set to one of the answering
+ * models would quietly defeat that. Its name comes from `GET /api/v1/models`, never from a
+ * constant here — the model is deployment configuration (root §4).
  */
 export function ModelPane({
   models,
   onChange,
   onClose,
+  modelsInfo,
 }: {
   models: AgentModels;
   onChange: (agent: string, model: AgentModel) => void;
   onClose: () => void;
+  modelsInfo?: ModelsInfo | null;
 }) {
   const paneRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  // Focus management (WS4): move focus into the pane on open; Esc closes; a simple focus trap
-  // keeps Tab within the dialog. Focus returns to the trigger via onClose in the parent.
-  useEffect(() => {
-    closeRef.current?.focus();
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-        return;
-      }
-      if (e.key !== "Tab" || !paneRef.current) return;
-      const focusable = paneRef.current.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      );
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-    document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
+  // Focus management (WS4): move focus into the pane on open; Esc closes; a focus trap keeps Tab
+  // within the dialog. Focus returns to the trigger via onClose in the parent. Shared with the
+  // grounding-audit dialog — one implementation, so the two cannot drift apart.
+  useFocusTrap(paneRef, onClose, closeRef);
 
   return (
     <aside
@@ -88,11 +78,15 @@ export function ModelPane({
       <ul className="model-list">
         {MODEL_AGENTS.map((agent) => {
           const current = models[agent] ?? DEFAULT_MODEL;
+          // Server-supplied when available, so the pane cannot drift from config/models.toml.
+          const choices = (modelsInfo?.selectable?.length
+            ? modelsInfo.selectable
+            : ALLOWED_MODELS) as readonly string[];
           return (
             <li key={agent} className="model-row">
               <span className="model-agent">{AGENT_LABELS[agent] ?? agent}</span>
               <div className="model-toggle" role="radiogroup" aria-label={`Model for ${agent}`}>
-                {ALLOWED_MODELS.map((m) => (
+                {choices.map((m) => (
                   <button
                     key={m}
                     role="radio"
@@ -100,16 +94,31 @@ export function ModelPane({
                     className={`model-choice ${current === m ? "selected" : ""}`}
                     data-agent={agent}
                     data-model={m}
-                    onClick={() => onChange(agent, m)}
+                    onClick={() => onChange(agent, m as AgentModel)}
                   >
-                    {MODEL_LABELS[m]}
+                    {modelLabel(m)}
                   </button>
                 ))}
               </div>
             </li>
           );
         })}
+        <li className="model-row model-row-fixed">
+          <span className="model-agent">
+            Grounding evaluator
+            <span className="model-agent-sub">independent check</span>
+          </span>
+          <span className="model-fixed-value" data-agent="evaluator">
+            {modelsInfo?.evaluator_enabled && modelsInfo.evaluator_model
+              ? modelLabel(modelsInfo.evaluator_model)
+              : "not configured"}
+          </span>
+        </li>
       </ul>
+      <p className="model-pane-note model-pane-foot">
+        The evaluator is not selectable: it runs on a separate provider so that no model checks its
+        own answer.
+      </p>
     </aside>
   );
 }

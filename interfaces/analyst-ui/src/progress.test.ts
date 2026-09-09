@@ -79,3 +79,15 @@ describe("progressLabel", () => {
     expect(progressLabel({ stage: "something-new" })).toBe("Working…");
   });
 });
+
+describe("evaluating stage (P58)", () => {
+  it("has its own label rather than the generic fallback", () => {
+    expect(progressLabel({ stage: "evaluating", agent: null, agents: {} })).toBe(
+      "Checking the answer is grounded…",
+    );
+  });
+
+  it("an unknown stage still degrades gracefully", () => {
+    expect(progressLabel({ stage: "who_knows", agent: null, agents: {} })).toBe("Working…");
+  });
+});

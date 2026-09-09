@@ -259,16 +259,51 @@ const AUDIT: ArchBlock = {
   ],
 };
 
+// The audit runs after the answer is assembled and before it is shown — so it sits in layer 4,
+// beside provenance and limitations, not as a stage of its own.
+const INDEPENDENT_CHECK: ArchBlock = {
+  id: "ground-evaluator",
+  label: "Checked before you see it",
+  chip: "grounding audit",
+  accent: "purple",
+  summary:
+    "Every turn is audited against the runtime's own record of what it called — most checks in code, one by a separate model.",
+  detail: [
+    "The runtime records every tool call as it happens: which agent, which tool, the exact arguments passed, and",
+    "whether it succeeded. That ledger is written by the code that makes the calls, never reported by the model —",
+    "a model that can invent an answer could equally invent the tool list that \"proves\" it.",
+    "Most checks are then computed in code, so they are facts rather than opinions: a tool really ran, every claim",
+    "carries provenance, every claim's tool appears in the ledger, and any failed lookup is admitted. A separate",
+    "model, on a different provider so nothing reviews its own work, judges the one thing code cannot — whether the",
+    "values passed to those tools reflect what you actually asked. Its verdict is advisory: it never edits the",
+    "answer, its data-quality state, or its badges. Click Provenance on any reply to open the audit.",
+  ],
+  lists: [
+    {
+      title: "How it's enforced",
+      items: [
+        "Tool-call ledger recorded by the runtime, with arguments",
+        "Checks computed in code — facts, not model judgement",
+        "A failed check caps the verdict, whatever the model says",
+        "Independent model on a second provider (name shown in the audit)",
+        "Advisory only — it cannot change the answer or its badges",
+        "If the check can't run, the code checks still stand",
+      ],
+    },
+  ],
+};
+
 export const GROUNDING_LAYERS: ArchLayer[] = [
   { id: "ground-layer-understand", title: "1 · Understand the question", blocks: [PRE_GROUNDING, SCOPED_TOOLS] },
   { id: "ground-layer-fetch", title: "2 · Get the data, tool-first", blocks: [TOOL_FIRST, COMPLETE_DATA, SCHEMA_VALIDATION] },
   { id: "ground-layer-reason", title: "3 · Reason over it exactly", blocks: [EXACT_MATH, CODE_SEVERITY] },
-  { id: "ground-layer-answer", title: "4 · Answer with evidence", blocks: [PROVENANCE, LIMITATIONS, AUDIT] },
+  { id: "ground-layer-answer", title: "4 · Answer with evidence", blocks: [PROVENANCE, LIMITATIONS, INDEPENDENT_CHECK, AUDIT] },
 ];
 
 // One-line north-star + honesty caveat, rendered under the flow.
 export const GROUNDING_NOTE =
   "The north star: every live-data claim comes from a tool result, or the system says it cannot answer — it " +
   "never fills a gap with model knowledge. No hallucination prevention is absolute; ChennAI relies on explicit " +
-  "controls, evidence, provenance, and honest failure reporting. All figures are fictional demo data for " +
+  "controls, evidence, provenance, honest failure reporting, and an audit of every turn you can open and read. " +
+  "All figures are fictional demo data for " +
   "\"Bank of Madras\".";

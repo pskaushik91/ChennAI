@@ -32,13 +32,19 @@ GATEWAY_TRANSPORT_ENV = "GATEWAY_TRANSPORT"
 
 @dataclass
 class ToolInvocation:
-    """Outcome of one gateway tool call."""
+    """Outcome of one gateway tool call.
+
+    ``arguments`` and ``duration_ms`` (P58) are stamped by the caller in ``loop.py`` once, after
+    the call returns — not inside the two transport clients, which would duplicate the logic.
+    """
 
     tool: str
     ok: bool
     data: dict[str, Any] | None = None
     error_code: str | None = None
     error_message: str | None = None
+    arguments: dict[str, Any] | None = None
+    duration_ms: float | None = None
 
 
 class GatewayToolClient:

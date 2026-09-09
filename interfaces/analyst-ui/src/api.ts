@@ -1,4 +1,4 @@
-import type { AgentModels, ChatResponse, ChatTurn, ProgressEventData } from "./types";
+import type { AgentModels, ChatResponse, ChatTurn, ModelsInfo, ProgressEventData } from "./types";
 
 const API_BASE =
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://127.0.0.1:8400";
@@ -126,6 +126,17 @@ export async function sendChatStream(
  * rejection here would print to the console and break the "zero console errors" assertion that
  * five Playwright specs enforce. Deliberately does NOT use `raiseTransportError`.
  */
+/** Which models this deployment runs (P59). Best-effort: the pane degrades to "not configured". */
+export async function fetchModelsInfo(): Promise<ModelsInfo | null> {
+  try {
+    const r = await fetch(`${API_BASE}/api/v1/models`);
+    if (!r.ok) return null;
+    return (await r.json()) as ModelsInfo;
+  } catch {
+    return null;
+  }
+}
+
 export async function deleteConversation(conversationId: string): Promise<void> {
   try {
     await fetch(`${API_BASE}/api/v1/conversations/${encodeURIComponent(conversationId)}`, {
