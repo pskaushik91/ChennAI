@@ -164,8 +164,10 @@ describe("GroundingAudit", () => {
 });
 
 describe("ProvenanceBlock with the audit", () => {
-  test("keeps its inline provenance content", () => {
+  test("keeps its inline provenance content once expanded", async () => {
     render(<ProvenanceBlock response={response()} />);
+    // Collapsed by default now, so the detail is one click away rather than absent.
+    await userEvent.click(screen.getByText("Provenance"));
     const block = document.querySelector(".provenance")!;
     expect(block.textContent).toContain("madrisk-credit");
     expect(block.textContent).toContain("credit_risk.get_nse");
@@ -175,6 +177,8 @@ describe("ProvenanceBlock with the audit", () => {
 
   test("the collapse toggle still works alongside the audit button", async () => {
     render(<ProvenanceBlock response={response()} />);
+    expect(screen.queryByText("Source systems")).toBeNull();
+    await userEvent.click(screen.getByText("Provenance"));
     expect(screen.getByText("Source systems")).toBeTruthy();
     await userEvent.click(screen.getByText("Provenance"));
     expect(screen.queryByText("Source systems")).toBeNull();

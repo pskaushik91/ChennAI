@@ -4,7 +4,11 @@ import { VERDICT_CHIP_LABEL, displayedVerdict } from "../verdict";
 import type { ChatResponse } from "../types";
 
 export function ProvenanceBlock({ response }: { response: ChatResponse }) {
-  const [open, setOpen] = useState(true);
+  // Collapsed by default: across a few turns the expanded grid plus one card per claim made the
+  // provenance taller than the answer it grounds. UI requirement 4 still binds — collapsible is
+  // fine, fully hidden is not — so the collapsed header carries a grounding digest rather than
+  // just a title, and the verdict chip and audit button stay visible in both states.
+  const [open, setOpen] = useState(false);
   // P58: the audit opens from its own button, not the header. The header is already the collapse
   // toggle, and overloading it would break both the collapse and its a11y contract.
   const [auditOpen, setAuditOpen] = useState(false);
@@ -26,6 +30,14 @@ export function ProvenanceBlock({ response }: { response: ChatResponse }) {
 
   if (!hasProvenance) return null;
 
+  // The three facts a reader needs to trust a figure at a glance — the same values the grid
+  // repeats when open, so the digest is shown only while collapsed. The fallback keeps a FAILED
+  // turn honest: it says there was no source data rather than showing an empty line.
+  const digest =
+    [response.source_systems.join(", "), response.as_of_date, response.data_quality]
+      .filter(Boolean)
+      .join(" · ") || "No source data";
+
   return (
     <div className="provenance">
       <div className="provenance-head">
@@ -35,7 +47,8 @@ export function ProvenanceBlock({ response }: { response: ChatResponse }) {
           aria-expanded={open}
         >
           <span className="provenance-title">Provenance</span>
-          <span className="provenance-chevron">{open ? "▾" : "▸"}</span>
+          {!open && <span className="provenance-digest">{digest}</span>}
+          <span className="provenance-expand">{open ? "Hide details ▾" : "Show details ▸"}</span>
         </button>
         {verdict && (
           <span
@@ -48,6 +61,7 @@ export function ProvenanceBlock({ response }: { response: ChatResponse }) {
         <button
           className="provenance-audit-btn"
           onClick={() => setAuditOpen(true)}
+          aria-haspopup="dialog"
           ref={auditBtnRef}
         >
           View grounding audit

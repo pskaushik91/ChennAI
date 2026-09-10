@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, expandProvenance } from "./fixtures";
 
 const UI = process.env.UI_URL ?? "http://localhost:5173";
 
@@ -35,7 +35,10 @@ test("S1 — NSE utilization returns a grounded WARNING answer with provenance",
   await expect(assistant.locator(".badge-warning")).toHaveText("WARNING");
 
   const prov = assistant.locator(".provenance");
+  // Source system, as-of and data quality are stated in the collapsed header's digest; the tool
+  // name lives in the detail, so open the panel before reading it.
   await expect(prov).toContainText("madrisk-credit");
+  await expandProvenance(assistant);
   await expect(prov).toContainText("credit_risk.get_nse");
   await expect(prov).toContainText("2026-07-01");
   await expect(prov).toContainText("COMPLETE");
@@ -98,6 +101,7 @@ test("a 'table of all counterparties' request renders a grounded table", async (
   );
   await expect(assistant.locator(".markdown table")).toBeVisible({ timeout: 90000 });
   await expect(assistant.locator(".markdown table")).toContainText("Golden State Securities");
+  await expandProvenance(assistant);
   await expect(assistant.locator(".provenance")).toContainText(
     "credit_risk.get_utilization_overview",
   );

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { ClearAllDialog } from "./ClearAllDialog";
 import type { Conversation } from "../types";
 
 /**
@@ -8,6 +9,12 @@ import type { Conversation } from "../types";
  * Delete uses a two-step confirm inside the row (P49) rather than `window.confirm`: a native
  * dialog looks unpolished, sits awkwardly with the axe and Playwright suites, and cannot be
  * styled. Focus goes to Cancel, never to the destructive button.
+ *
+ * "Clear all chats" is the one exception to the in-row pattern — it is not scoped to a row, and its
+ * warning does not fit in one — so it confirms in a modal instead (`ClearAllDialog`). The
+ * `window.confirm` ban and the focus rule apply there unchanged. Focus ownership is split so the
+ * two handlers cannot race: on cancel/Escape the sidebar restores its own button; on confirm the
+ * parent owns focus and sends it to the composer, exactly as "New chat" does.
  */
 export function Sidebar({
   conversations,
@@ -16,6 +23,7 @@ export function Sidebar({
   onNew,
   onRename,
   onDelete,
+  onClearAll,
   busy,
 }: {
   conversations: Conversation[];
@@ -24,6 +32,7 @@ export function Sidebar({
   onNew: () => void;
   onRename: (id: string, title: string) => void;
   onDelete: (id: string) => void;
+  onClearAll: () => void;
   busy: boolean;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -31,6 +40,8 @@ export function Sidebar({
   // Independent of editingId, but mutually exclusive: opening one closes the other, so a row is
   // never simultaneously being renamed and confirmed.
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [clearingAll, setClearingAll] = useState(false);
+  const clearAllRef = useRef<HTMLButtonElement>(null);
 
   function commitRename(id: string) {
     const title = draft.trim();
@@ -47,6 +58,19 @@ export function Sidebar({
   function startConfirm(id: string) {
     setEditingId(null);
     setConfirmingId(id);
+  }
+
+  function startClearAll() {
+    // Only one destructive/edit affordance is open at a time, whatever its scope.
+    setEditingId(null);
+    setConfirmingId(null);
+    setClearingAll(true);
+  }
+
+  function cancelClearAll() {
+    setClearingAll(false);
+    // The dialog unmounts the focused Cancel button; without this focus falls to <body>.
+    clearAllRef.current?.focus();
   }
 
   return (
@@ -136,6 +160,27 @@ export function Sidebar({
           </li>
         ))}
       </ul>
+      <button
+        className="clear-all"
+        onClick={startClearAll}
+        disabled={busy}
+        aria-haspopup="dialog"
+        ref={clearAllRef}
+      >
+        Clear all chats
+      </button>
+      {clearingAll && (
+        <ClearAllDialog
+          count={conversations.length}
+          onCancel={cancelClearAll}
+          onConfirm={() => {
+            // Deliberately does NOT restore focus here: the parent starts a fresh conversation and
+            // moves focus to the composer, and two owners would race on render order.
+            setClearingAll(false);
+            onClearAll();
+          }}
+        />
+      )}
     </nav>
   );
 }

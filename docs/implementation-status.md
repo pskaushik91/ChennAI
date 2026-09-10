@@ -8,7 +8,7 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P61 — model names in a committed config/models.toml; .env holds only secrets and endpoints.
+- **Latest recorded decision:** P62 — chat UI: provenance collapsed behind a grounding digest, the audit control restyled as a button, and a Clear all chats sidebar action.
 - **Open external blockers:** none.
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
   a forward-looking record, never guidance for a current change.
@@ -46,6 +46,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — evaluator wired live: GLM-5.3 Flash via OpenRouter, model name shown | — | `P59` |
 | Post-Phase-4 — grounding checks moved into code; evaluator latency 25s → ~3-5s | — | `P60` |
 | Post-Phase-4 — model names moved to a committed `config/models.toml` | — | `P61` |
+| Post-Phase-4 — provenance collapses by default; clear all chats | — | `P62` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1073,3 +1074,22 @@ keyboard-reachable.
 ### Known follow-ups
 - `agents/CLAUDE.md` is 205 lines against the ~150 guidance (root §9.7).
 - `config/models.toml` has no schema validation — a typo'd key is ignored, not rejected.
+
+## Post-Phase-4 — provenance collapses by default; clear all chats (P62)
+
+The chat UI's provenance panel now opens **collapsed**, with a one-line grounding digest
+(`source systems · as-of · data quality`, or `No source data`) and a labelled `Show details`
+affordance in its header — expanded it ran taller than the answer it grounded, and repeated per
+turn. The "View grounding audit" control took the app's solid button chrome (`.topbar-btn` one size
+down, neutral fill, blue hover, `aria-haspopup="dialog"`) instead of reading as a text link. The
+sidebar gained a pinned **Clear all chats** footer action confirming in a modal (`ClearAllDialog`,
+reusing `.arch-overlay` + `useFocusTrap`; `window.confirm` stays banned, Cancel keeps initial focus)
+that purges every conversation through the existing idempotent per-conversation `DELETE` — no bulk
+route — and leaves exactly one fresh conversation, never zero. Because collapsing unmounts the panel
+body, every spec reading a tool name or claim card out of `.provenance` now goes through a new
+`expandProvenance()` fixture helper. Verified: `make lint` clean, `make typecheck-ui` clean,
+`make ui-test` 120 passed (102 before), Playwright 49/49 in 2.7 min against the live stack (46
+before). Details in **P62**.
+
+### External blockers
+- None.

@@ -18,7 +18,7 @@
  *      `context.newPage()` is deliberately NOT seeded (login.spec.ts relies on that to prove the
  *      per-tab session semantics).
  */
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type Locator } from "@playwright/test";
 
 import { SESSION_KEY } from "../src/session";
 
@@ -39,3 +39,20 @@ export const test = base.extend({
 });
 
 export { expect };
+
+/**
+ * Expand an assistant bubble's provenance panel.
+ *
+ * The panel is collapsed by default, and collapsing UNMOUNTS its body — so any assertion that
+ * reads a tool name, a correlation ID or a claim card out of `.provenance` has to open it first.
+ * Assertions that only need the source systems, as-of date or data quality can stay as they are:
+ * the collapsed header states those three in its digest.
+ *
+ * Idempotent, so a spec can call it without tracking whether the panel is already open.
+ */
+export async function expandProvenance(assistant: Locator) {
+  const toggle = assistant.locator(".provenance-toggle");
+  await expect(toggle).toBeVisible({ timeout: 90000 });
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+}

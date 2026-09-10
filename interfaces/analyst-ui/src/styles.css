@@ -399,6 +399,7 @@ body,
   align-items: center;
   gap: 8px;
   width: 100%;
+  min-width: 0;
   background: transparent;
   border: none;
   color: var(--muted);
@@ -421,9 +422,33 @@ body,
   margin-right: 8px;
   vertical-align: middle;
 }
-.provenance-chevron {
-  margin-left: auto;
+/* Shown only while collapsed: source systems - as-of - data quality, so the panel can be closed
+   by default without provenance ever being fully hidden (UI requirement 4). The toggle is
+   uppercase/600/wide-tracked for its title, all of which has to be reset here. */
+.provenance-digest {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+  font-size: 11.5px;
   color: var(--faint);
+}
+/* A word, not a bare caret: "Show details" tells the reader the header is a control. */
+.provenance-expand {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.provenance-toggle:hover .provenance-expand {
+  color: var(--blue-text);
 }
 .provenance-body {
   padding: 0 14px 14px;
@@ -624,15 +649,42 @@ body,
   padding: 14px 12px;
   background: var(--surface);
   border-right: 1px solid var(--border);
-  overflow-y: auto;
+  overflow: hidden;
 }
+/* The list, not the nav, is what scrolls — otherwise the clear-all footer scrolls away with it. */
 .conversation-list {
   list-style: none;
   margin: 0;
   padding: 0;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+/* Quiet by default and destructive only on approach: a global delete should never compete with
+   "+ New chat" for attention. margin-top:auto pins it to the bottom when the list is short. */
+.clear-all {
+  margin-top: auto;
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: 10px 4px 2px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.clear-all:hover:not(:disabled) {
+  color: var(--red-text);
+}
+.clear-all:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .conversation-item {
   display: flex;
@@ -1749,23 +1801,89 @@ input:focus-visible,
   border-color: var(--border-strong);
   color: var(--muted);
 }
+/* Same chrome as .topbar-btn, one size down: filled, bordered and weighted so it reads as a
+   pressable control rather than the flat text link it was. Neutral fill with a blue hover, not
+   purple - purple outline belongs to the verdict chip beside it, and amber/red/gray are bound to
+   risk by the badge semantics. */
 .provenance-audit-btn {
-  background: none;
+  background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   color: var(--text);
+  font: inherit;
   font-size: 12px;
-  padding: 4px 10px;
+  font-weight: 600;
+  padding: 5px 12px;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s;
 }
 .provenance-audit-btn:hover {
-  border-color: var(--purple);
-  color: var(--purple-text);
+  background: var(--surface-3);
+  border-color: var(--blue);
+}
+.provenance-audit-btn:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
 }
 
 .arch-modal.audit-modal {
   width: min(880px, 96vw);
+}
+
+/* ---- Clear-all confirmation: the app's modal chrome at its smallest, no header row ---- */
+.arch-modal.confirm-modal {
+  width: min(440px, 92vw);
+}
+.confirm-body {
+  padding: 22px 24px 4px;
+}
+.confirm-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+.confirm-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 18px 24px 22px;
+}
+.confirm-cancel,
+.confirm-danger {
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.confirm-cancel {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+}
+.confirm-cancel:hover {
+  background: var(--surface-3);
+  border-color: var(--blue);
+}
+/* Same red tokens as the in-row confirm, so the two destructive controls read as one idea. */
+.confirm-danger {
+  background: var(--red-soft);
+  border: 1px solid var(--red);
+  color: var(--red-text);
+}
+.confirm-danger:hover {
+  background: var(--red);
+  color: #fff;
 }
 .audit-body {
   padding: 18px 22px 22px;

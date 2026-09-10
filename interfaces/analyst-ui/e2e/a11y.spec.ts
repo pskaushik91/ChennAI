@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, expandProvenance } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 
 const UI = process.env.UI_URL ?? "http://localhost:5173";
@@ -41,6 +41,12 @@ test("a11y — grounded answer with provenance + severity badges", async ({ page
   await page.goto(UI);
   const assistant = await ask(page, "What is our Goldman Sachs NSE utilization?");
   await expect(assistant.locator(".badge-warning")).toHaveText("WARNING", { timeout: 90000 });
+  // Collapsed: the header digest and the audit button carry the panel on their own.
+  const collapsed = await seriousOrCritical(page);
+  expect(collapsed, fmt(collapsed)).toHaveLength(0);
+
+  // Expanded: the grid and the claim cards are a different set of nodes, so axe has to see both.
+  await expandProvenance(assistant);
   const v = await seriousOrCritical(page);
   expect(v, fmt(v)).toHaveLength(0);
 });
@@ -83,6 +89,16 @@ test("a11y — sidebar with the delete confirm open", async ({ page }) => {
   await item.hover();
   await item.locator(".conversation-delete").click();
   await expect(item.locator(".conversation-confirm-row")).toBeVisible();
+  const v = await seriousOrCritical(page);
+  expect(v, fmt(v)).toHaveLength(0);
+});
+
+test("a11y — sidebar with the clear-all confirmation open", async ({ page }) => {
+  // The only global destructive control, and the only modal that is a confirmation — red on a
+  // tinted fill inside a dialog, which is where both contrast and dialog labelling tend to slip.
+  await page.goto(UI);
+  await page.getByRole("button", { name: "Clear all chats" }).click();
+  await expect(page.getByRole("dialog", { name: "Clear all chats" })).toBeVisible();
   const v = await seriousOrCritical(page);
   expect(v, fmt(v)).toHaveLength(0);
 });

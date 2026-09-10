@@ -66,11 +66,14 @@ gradient buttons, no panels/cards with a single accent border down one side.**
 3. Assistant responses rendered as readable business content — markdown headings, lists, tables
    (`remark-gfm`), structured risk summaries.
 4. **A provenance section on every factual response** — source systems, tools used, as-of date,
-   data-quality state, correlation ID. Collapsible is fine; **fully hidden is not.** It also carries
+   data-quality state, correlation ID. It is **collapsed by default** (P62): expanded it ran taller
+   than the answer it grounded. Collapsible is fine; **fully hidden is not** — so the collapsed
+   header states a grounding **digest** (`source systems · as-of · data quality`, or `No source
+   data`) beside a labelled `Show details` affordance, never a bare caret. It also carries
    the P58 grounding audit: an optional verdict chip and a **"View grounding audit"** button (its own
-   control — the header is the collapse toggle) opening a modal with the agents consulted and every
-   tool call with its arguments, each check labelled **verified in code** or **independent model**
-   (P60). The audit **never** renders a tool *result*, the evaluator's
+   control — the header is the collapse toggle — styled as a solid neutral button, P62) opening a
+   modal with the agents consulted and every tool call with its arguments, each check labelled
+   **verified in code** or **independent model** (P60). The audit **never** renders a tool *result*, the evaluator's
    unparsed response body, or any model/provider name. Its three free-prose fields (`reason`,
    `checks[].detail`, `clarification_suggested`) are the only second-provider text in the
    product and are **length-bounded at render**. The verdict chip is clamped in code to what
@@ -82,9 +85,13 @@ gradient buttons, no panels/cards with a single accent border down one side.**
 7. **Never render** raw database records, raw MCP payloads, stack traces, API keys, or internal
    secrets — in the DOM or the console.
 8. Streaming render of the SSE progress events, then the answer; multi-conversation sidebar with
-   session-scoped history that can **select, rename, and delete** a conversation (delete uses an
-   in-row two-step confirm, never `window.confirm`, and also purges the server-side memory graph —
-   P49); a model pane listing the orchestrator + 6 specialists letting the user pick
+   session-scoped history that can **select, rename, delete, and clear all** conversations (delete
+   uses an in-row two-step confirm, never `window.confirm`, and also purges the server-side memory
+   graph — P49). **Clear all chats** is a pinned sidebar footer control confirming in a modal
+   — the `window.confirm` ban and the focus-lands-on-Cancel rule hold there too — that purges every
+   conversation through the same idempotent per-conversation `DELETE` (there is no bulk route) and
+   leaves **exactly one** fresh conversation, never zero (P62); a model pane listing the
+   orchestrator + 6 specialists letting the user pick
    `gpt-5.4-nano` or `gpt-5.6-luna` per agent, sent per request as `agent_models` (P29, P50).
 9. **Accessibility (P34/WS4):** zero serious/critical axe violations, full keyboard operability,
    `aria-live` streaming updates, managed focus — while preserving the brand look. This covers every
@@ -128,7 +135,9 @@ anywhere. Plus the two flows added after Phase 4: the **sign-in gate** (blocks t
 credentials with a `role="alert"`, keyboard-only sign-in, per-tab session semantics, Sign out, axe
 clean in both themes) and **conversation delete** (in-row confirm, Cancel and Escape are non-
 destructive, deleting the last one leaves exactly one fresh conversation and never zero, and the
-browser `DELETE` — which always preflights — returns 200).
+browser `DELETE` — which always preflights — returns 200), and **clear all conversations**
+(Cancel and Escape are non-destructive, confirming leaves exactly one fresh conversation, the clear
+survives a reload, and every `DELETE` returns 200).
 
 The gate must not break the existing specs: `e2e/fixtures.ts` overrides Playwright's built-in `page`
 fixture with an `addInitScript` that seeds the session flag, so every pre-gate spec keeps working

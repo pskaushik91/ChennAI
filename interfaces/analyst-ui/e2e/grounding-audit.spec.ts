@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, expandProvenance } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 
 const UI = process.env.UI_URL ?? "http://localhost:5173";
@@ -23,7 +23,10 @@ test("the audit lists the agents and tool calls behind a grounded answer", async
   const assistant = await ask(page, "What is our Goldman Sachs NSE utilization?");
   await expect(assistant.locator(".markdown")).toContainText(/utilization/i, { timeout: 90000 });
 
-  // The inline provenance block is unchanged and still visible (UI requirement 4).
+  // The inline provenance block is still there and still names its grounding (UI requirement 4):
+  // collapsed it shows the digest, and one click brings back the full detail.
+  await expect(assistant.locator(".provenance-digest")).toContainText("madrisk-credit");
+  await expandProvenance(assistant);
   await expect(assistant.locator(".provenance")).toContainText("credit_risk.get_nse");
 
   await assistant.getByRole("button", { name: /View grounding audit/i }).click();
@@ -105,4 +108,27 @@ test("the verdict chip never outranks the code-computed badges", async ({ page }
   if (limited > 0) {
     await expect(chip).toHaveText(/Partially grounded|Grounding unconfirmed|Check unavailable/);
   }
+});
+
+test("the audit opens from the collapsed provenance panel and returns focus to its button", async ({
+  page,
+}) => {
+  // The audit is its own control, not the collapse toggle (P58). Collapsing the panel by default
+  // must not make it harder to reach — it is the one thing a reader needs on a turn they distrust.
+  await page.goto(UI);
+  const assistant = await ask(page, "What is our Goldman Sachs NSE utilization?");
+  await expect(assistant.locator(".markdown")).toContainText(/utilization/i, { timeout: 90000 });
+
+  const toggle = assistant.locator(".provenance-toggle");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+  const auditBtn = assistant.getByRole("button", { name: /View grounding audit/i });
+  await auditBtn.click();
+  await expect(page.getByRole("dialog", { name: /Grounding audit/i })).toBeVisible();
+  // Opening the audit is not a collapse toggle: the inline panel stays closed underneath it.
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: /Grounding audit/i })).toHaveCount(0);
+  await expect(auditBtn).toBeFocused();
 });

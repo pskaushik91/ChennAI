@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, expandProvenance } from "./fixtures";
 
 const UI = process.env.UI_URL ?? "http://localhost:5173";
 
@@ -68,6 +68,7 @@ test("streaming renders progress stages before the final grounded answer", async
   // Then the final grounded answer replaces it.
   const assistant = page.locator(".bubble.assistant").last();
   await expect(assistant.locator(".markdown")).toContainText(/utilization/i, { timeout: 120000 });
+  await expandProvenance(assistant);
   await expect(assistant.locator(".provenance")).toContainText("credit_risk.get_nse");
 });
 
@@ -228,5 +229,65 @@ test("System Architecture overlay shows the flowchart and block details on hover
   // Closes cleanly via the × button.
   await modal.getByRole("button", { name: /Close about ChennAI/i }).click();
   await expect(page.locator(".arch-modal")).toHaveCount(0);
+  expect(consoleErrors, `console errors: ${consoleErrors.join("; ")}`).toHaveLength(0);
+});
+
+test("clear all chats wipes the sidebar in one action, with confirmation", async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+  page.on("pageerror", (e) => consoleErrors.push(String(e)));
+
+  await page.goto(UI);
+  await page.evaluate(() => localStorage.removeItem("chennai.conversations.v2"));
+  await page.reload();
+  for (const title of ["Gamma thread", "Delta thread"]) {
+    await page.getByRole("button", { name: /New chat/i }).click();
+    const item = page.locator(".conversation-item.active");
+    await item.hover();
+    await item.locator(".conversation-edit").click();
+    const input = page.getByRole("textbox", { name: "Conversation title" });
+    await input.fill(title);
+    await input.press("Enter");
+  }
+  const before = await page.locator(".conversation-item").count();
+  expect(before).toBeGreaterThanOrEqual(3);
+
+  // Cancel is non-destructive, and so is Escape.
+  await page.getByRole("button", { name: "Clear all chats" }).click();
+  const dialog = page.getByRole("dialog", { name: "Clear all chats" });
+  await expect(dialog).toContainText("This will delete all chats.");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".conversation-item")).toHaveCount(before);
+
+  await page.getByRole("button", { name: "Clear all chats" }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".conversation-item")).toHaveCount(before);
+
+  // Confirming purges every conversation server-side — one real browser DELETE per conversation,
+  // each preflighted — and leaves exactly one fresh conversation, never zero. The statuses are
+  // collected before the reload below, which would otherwise cut short any still in flight.
+  const deleted: number[] = [];
+  page.on("response", (r) => {
+    if (r.request().method() === "DELETE") deleted.push(r.status());
+  });
+  await page.getByRole("button", { name: "Clear all chats" }).click();
+  await dialog.getByRole("button", { name: "Delete all chats" }).click();
+
+  await expect.poll(() => deleted.length, { timeout: 15000 }).toBeGreaterThanOrEqual(before);
+  expect(deleted.every((s) => s === 200), `DELETE statuses: ${deleted.join(",")}`).toBe(true);
+
+  await expect(page.locator(".conversation-item")).toHaveCount(1);
+  await expect(page.locator(".conversation-select", { hasText: "Gamma thread" })).toHaveCount(0);
+  await expect(page.locator(".bubble")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: /Ask a counterparty credit risk question/i }),
+  ).toBeVisible();
+
+  // The clear survives a reload: localStorage was rewritten, not just the in-memory list.
+  await page.reload();
+  await expect(page.locator(".conversation-item")).toHaveCount(1);
+  await expect(page.locator(".conversation-select", { hasText: "Delta thread" })).toHaveCount(0);
+
   expect(consoleErrors, `console errors: ${consoleErrors.join("; ")}`).toHaveLength(0);
 });

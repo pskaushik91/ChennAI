@@ -22,6 +22,7 @@ function setup(overrides: Partial<React.ComponentProps<typeof Sidebar>> = {}) {
     onNew: () => {},
     onRename: () => {},
     onDelete: () => {},
+    onClearAll: () => {},
     busy: false,
     ...overrides,
   };
@@ -125,4 +126,78 @@ test("only one row-level action is open at a time", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Rename RWA movement" }));
   expect(screen.queryByRole("group")).toBe(null);
   expect(screen.getByRole("textbox", { name: "Conversation title" })).toBeTruthy();
+});
+
+// ---- Clear all chats -------------------------------------------------------------------------
+// The one destructive action that is global rather than per-row, so it confirms in a modal instead
+// of in a row. Everything else about the confirm contract is the same: `window.confirm` is still
+// banned, Cancel is still focused, and Escape is still non-destructive.
+
+/** Opens the clear-all dialog and returns it. */
+async function openClearAll() {
+  await userEvent.click(screen.getByRole("button", { name: "Clear all chats" }));
+  return screen.getByRole("dialog", { name: "Clear all chats" });
+}
+
+test("the sidebar offers a clear-all control that announces its dialog", () => {
+  setup();
+  const btn = screen.getByRole("button", { name: "Clear all chats" });
+  expect(btn.getAttribute("aria-haspopup")).toBe("dialog");
+});
+
+test("clicking clear all asks for confirmation instead of clearing", async () => {
+  const onClearAll = vi.fn();
+  setup({ onClearAll });
+  const dialog = await openClearAll();
+  expect(dialog.textContent).toContain("This will delete all chats.");
+  expect(onClearAll).not.toHaveBeenCalled();
+});
+
+test("confirming fires onClearAll exactly once", async () => {
+  const onClearAll = vi.fn();
+  setup({ onClearAll });
+  await openClearAll();
+  await userEvent.click(screen.getByRole("button", { name: "Delete all chats" }));
+  expect(onClearAll).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("cancelling dismisses the dialog without clearing", async () => {
+  const onClearAll = vi.fn();
+  setup({ onClearAll });
+  await openClearAll();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(onClearAll).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("Escape cancels the clear-all dialog", async () => {
+  const onClearAll = vi.fn();
+  setup({ onClearAll });
+  await openClearAll();
+  await userEvent.keyboard("{Escape}");
+  expect(onClearAll).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("focus starts on Cancel and returns to the trigger when dismissed", async () => {
+  setup();
+  const trigger = screen.getByRole("button", { name: "Clear all chats" });
+  await openClearAll();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }));
+  await userEvent.keyboard("{Escape}");
+  expect(document.activeElement).toBe(trigger);
+});
+
+test("clear all is disabled while a stream is in flight", () => {
+  setup({ busy: true });
+  expect(screen.getByRole("button", { name: "Clear all chats" }).hasAttribute("disabled")).toBe(true);
+});
+
+test("opening clear all closes an open row-level confirm", async () => {
+  setup();
+  await userEvent.click(screen.getByLabelText("Delete Goldman NSE check"));
+  expect(screen.getByText("Delete?")).toBeTruthy();
+  await openClearAll();
+  expect(screen.queryByText("Delete?")).toBeNull();
 });

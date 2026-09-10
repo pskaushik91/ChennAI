@@ -264,6 +264,27 @@ export function App({
     if (id === activeId) setActiveId(next[0].id);
   }
 
+  function clearAllConversations() {
+    // Same load-bearing guard as deleteConversation: an in-flight stream's `updateActive` closure
+    // captures the active id, so clearing mid-answer would silently discard the response.
+    if (busy) return;
+
+    // One idempotent purge per conversation (P49). Deliberately not awaited and unable to throw,
+    // exactly as the single delete does — the local clear must feel instant, and an unhandled
+    // rejection would break the "zero console errors" assertion five Playwright specs enforce.
+    // There is no bulk endpoint by design: the per-conversation DELETE already is the contract.
+    conversations.forEach((c) => void purgeConversationMemory(c.id));
+
+    // Computed and applied with plain setters, never inside a setConversations updater —
+    // StrictMode double-invokes updaters, so a side effect there would fire twice.
+    const fresh = newConversation();
+    setConversations([fresh]); // never leave the sidebar empty
+    setActiveId(fresh.id);
+    setInput("");
+    setAgentModels({}); // per-session model selection resets, as on New chat (P29)
+    composerRef.current?.focus();
+  }
+
   function setAgentModel(agent: string, model: AgentModel) {
     setAgentModels((m) => ({ ...m, [agent]: model }));
   }
@@ -277,6 +298,7 @@ export function App({
         onNew={newChat}
         onRename={renameConversation}
         onDelete={deleteConversation}
+        onClearAll={clearAllConversations}
         busy={busy}
       />
       <div className="app">

@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, expandProvenance } from "./fixtures";
 
 const UI = process.env.UI_URL ?? "http://localhost:5173";
 
@@ -23,7 +23,9 @@ test("WS1 — a cross-currency answer renders native currency + USD + FX provena
   const assistant = await ask(page, "What is Deutsche Bank's NSE and utilization? Show the currency.");
   await expect(assistant.locator(".provenance")).toContainText("madrisk-credit", { timeout: 90000 });
   // The native (EUR) figure alongside USD — the FX-aware money display — appears in the grounded
-  // answer (narration + provenance claims), regardless of nano narration phrasing.
+  // answer (narration + provenance claims), regardless of nano narration phrasing. The claims are
+  // only in the DOM once the panel is open, so expand it before allowing that second source.
+  await expandProvenance(assistant);
   await expect(assistant).toContainText(/€|EUR/);
   await expect(assistant).toContainText(/\$/);
 
@@ -46,6 +48,7 @@ test("WS2 — a lineage-grounded S17 answer renders the chain + owning desk + do
   });
   await expect(assistant.locator(".markdown")).toContainText(/DSK-FX-FLOW|FX & Rates/);
   await expect(assistant.locator(".markdown")).toContainText(/DOC-002|Runbook/);
-  // Grounded in the Atlatica knowledge layer.
+  // Grounded in the Atlatica knowledge layer — named on the claim cards, so open the panel.
+  await expandProvenance(assistant);
   await expect(assistant.locator(".provenance")).toContainText(/atlatica/i);
 });
