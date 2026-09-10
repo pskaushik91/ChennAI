@@ -226,7 +226,11 @@ body,
 .bubble {
   border-radius: var(--radius);
   padding: 15px 17px;
-  animation: rise 0.28s ease both;
+  /* `backwards`, never `both`: a forwards-filling animation stays applied after it ends, leaving
+     `transform` resolved to the identity matrix rather than `none` — which makes every message a
+     stacking context and a composited layer. The dialogs are portaled out of the conversation for
+     that reason, and this keeps the entrance animation from creating the trap in the first place. */
+  animation: rise 0.28s ease backwards;
 }
 @keyframes rise {
   from {
@@ -941,6 +945,7 @@ body,
   position: fixed;
   inset: 0;
   z-index: 40;
+  overscroll-behavior: contain;
   background: rgba(6, 8, 10, 0.72);
   display: flex;
   align-items: center;
@@ -1888,6 +1893,8 @@ input:focus-visible,
 .audit-body {
   padding: 18px 22px 22px;
   overflow-y: auto;
+  /* Stop the scroll from chaining into the conversation behind the dialog. */
+  overscroll-behavior: contain;
 }
 /* The audit scrolls, so it must be reachable by keyboard (WCAG 2.1.1) — axe flags a scrollable
    region with no focusable content as a serious violation. The outline is drawn only for keyboard

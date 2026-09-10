@@ -8,7 +8,7 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P62 — chat UI: provenance collapsed behind a grounding digest, the audit control restyled as a button, and a Clear all chats sidebar action.
+- **Latest recorded decision:** P63 — modal dialogs render through a portal, never inside the content they cover.
 - **Open external blockers:** none.
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
   a forward-looking record, never guidance for a current change.
@@ -47,6 +47,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — grounding checks moved into code; evaluator latency 25s → ~3-5s | — | `P60` |
 | Post-Phase-4 — model names moved to a committed `config/models.toml` | — | `P61` |
 | Post-Phase-4 — provenance collapses by default; clear all chats | — | `P62` |
+| Post-Phase-4 — the grounding audit dialog paints above the app | — | `P63` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1090,6 +1091,22 @@ body, every spec reading a tool name or claim card out of `.provenance` now goes
 `expandProvenance()` fixture helper. Verified: `make lint` clean, `make typecheck-ui` clean,
 `make ui-test` 120 passed (102 before), Playwright 49/49 in 2.7 min against the live stack (46
 before). Details in **P62**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — the grounding audit dialog paints above the app (P63)
+
+Reported from the running app: the audit dialog was painted *under* the topbar, the composer and
+every later message, and scrolling it to the end dragged the conversation behind it. Cause: `.bubble`
+used `animation-fill-mode: both`, which leaves `transform` resolved to the identity matrix after the
+animation ends and so makes every message a stacking context — and `GroundingAudit` rendered inside
+one of those bubbles, so its `z-index: 40` never competed outside it. Both dialogs now render through
+`createPortal(…, document.body)`, `.bubble` animates with `backwards`, and `.arch-overlay` /
+`.audit-body` carry `overscroll-behavior: contain`. A new browser spec asserts with
+`elementFromPoint` that the dialog owns its own rectangle after two turns. Verified: `make lint`
+clean, `make typecheck-ui` clean, `make ui-test` 120 passed, Playwright 50/50 in 2.2 min against the
+live stack. Details in **P63**.
 
 ### External blockers
 - None.

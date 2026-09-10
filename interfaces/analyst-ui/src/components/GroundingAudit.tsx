@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { createPortal } from "react-dom";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import type { ChatResponse, EvaluationStatus, ToolCallRecord } from "../types";
 import { displayedVerdict } from "../verdict";
@@ -66,7 +67,11 @@ export function GroundingAudit({
   const consulted = response.agents_consulted ?? [];
   const failed = calls.filter((c) => !c.ok).length;
 
-  return (
+  // Rendered into document.body rather than in place. `ProvenanceBlock` sits inside a `.bubble`,
+  // and `.bubble`'s entrance animation leaves a resolved identity transform behind, which makes
+  // every message its own stacking context — so an in-place overlay's z-index only ever competed
+  // WITHIN one bubble and was painted under the topbar, the composer and every later message.
+  return createPortal(
     <div
       className="arch-overlay"
       role="dialog"
@@ -212,6 +217,7 @@ export function GroundingAudit({
           </p>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

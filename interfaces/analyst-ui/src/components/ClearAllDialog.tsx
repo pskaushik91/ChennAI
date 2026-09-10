@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { createPortal } from "react-dom";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 
 /**
@@ -27,7 +28,9 @@ export function ClearAllDialog({
   const cancelRef = useRef<HTMLButtonElement>(null);
   useFocusTrap(modalRef, onCancel, cancelRef);
 
-  return (
+  // Portaled for the same reason as the grounding audit: a modal never renders inside the layout
+  // it covers, so no ancestor's stacking context can trap it.
+  return createPortal(
     <div
       className="arch-overlay"
       role="dialog"
@@ -59,6 +62,7 @@ export function ClearAllDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

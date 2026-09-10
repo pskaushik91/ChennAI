@@ -132,3 +132,48 @@ test("the audit opens from the collapsed provenance panel and returns focus to i
   await expect(page.getByRole("dialog", { name: /Grounding audit/i })).toHaveCount(0);
   await expect(auditBtn).toBeFocused();
 });
+
+test("the audit paints above the whole app, including later messages", async ({ page }) => {
+  // Regression: the dialog used to render INSIDE the assistant bubble, and `.bubble`'s entrance
+  // animation left a resolved identity transform behind — making every message a stacking context
+  // and trapping the overlay's z-index under the topbar, the composer and every later message. The
+  // dialogs are portaled to document.body now; this pins that they cover what they overlap.
+  test.setTimeout(240000);
+  await page.goto(UI);
+  const input = page.getByRole("textbox", { name: /Message ChennAI/i });
+  await input.fill("What is our Goldman Sachs NSE utilization?");
+  await input.press("Enter");
+  const first = page.locator(".bubble.assistant").first();
+  await expect(first.locator(".provenance")).toBeVisible({ timeout: 120000 });
+
+  // A SECOND turn, so there is a later sibling bubble to be painted over by.
+  await input.fill("And what about Deutsche Bank?");
+  await input.press("Enter");
+  await expect(page.locator(".bubble.assistant").nth(1).locator(".provenance")).toBeVisible({
+    timeout: 120000,
+  });
+
+  // Open the audit on the FIRST answer, the one now buried under later content.
+  await first.getByRole("button", { name: /View grounding audit/i }).click();
+  await expect(page.getByRole("dialog", { name: /Grounding audit/i })).toBeVisible();
+
+  // Whatever sits at each corner of the dialog must belong to the dialog, not to the page behind.
+  const owners = await page.evaluate(() => {
+    const modal = document.querySelector(".arch-modal.audit-modal") as HTMLElement;
+    const r = modal.getBoundingClientRect();
+    const points: [number, number][] = [
+      [r.left + r.width / 2, r.top + r.height / 2],
+      [r.left + 40, r.top + 30],
+      [r.right - 40, r.bottom - 30],
+    ];
+    return points.map(([x, y]) => {
+      const el = document.elementFromPoint(x, y);
+      return el ? (modal.contains(el) ? "modal" : `${el.tagName}.${el.className}`) : "none";
+    });
+  });
+  expect(owners, `elements painted over the dialog: ${owners.join(" | ")}`).toEqual([
+    "modal",
+    "modal",
+    "modal",
+  ]);
+});
