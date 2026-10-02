@@ -106,7 +106,7 @@ component**, and only then (§9).
   configured only from `.env` + `config/models.toml`. Never hard-code a provider endpoint, key,
   or model name **in source**.
 - **The model is a configuration choice, not a hard requirement.** If the configured model cannot
-  drive the tool-first loop reliably, changing `OPENAI_MODEL` is a legitimate fix — record the change
+  drive the tool-first loop reliably, changing it in `config/models.toml` is a legitimate fix — record the change
   and the evidence in `docs/architecture/decisions.md`. What remains prohibited: silently switching
   models mid-run, hard-coding a model name in source, or claiming live acceptance passed with a mock.
 - If the configured live endpoint is unavailable: retry and diagnose reasonably, complete all non-live

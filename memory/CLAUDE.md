@@ -50,8 +50,7 @@ Turns, entities, and facts persist per conversation; `context()` recalls the use
 and recently discussed counterparties; different `conversation_id`s are fully isolated; a new id
 yields empty context; `delete_conversation` empties that id's context, leaves a sibling conversation
 intact, returns 0 for an unknown id, and is safe to repeat; and an induced memory error still returns
-a grounded answer. These live in `tests/integration/test_chat_memory.py` — added with P49, which is
-this component's first test file; before that the section above described untested behaviour.
+a grounded answer. These live in `tests/integration/test_chat_memory.py` (P49).
 
 **Before changing:** schema or interface changes touch only [interfaces/api](../interfaces/CLAUDE.md)
 — keep it that way.

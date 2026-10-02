@@ -9,8 +9,11 @@ two components may both depend on. Four subpackages:
   boundary. **The highest-blast-radius component in the repo.**
 - **`shared/`** — config loading, the single OpenAI-compatible LLM client, correlation IDs, money/date
   formatting, the reporting `calendar`, typed errors.
-- **`observability/`** — structured JSON logging, correlation-ID middleware, tool-call audit records.
-- **`security/`** — secret redaction, env validation, `assert_no_secrets` for leak tests.
+- **`observability/`** — `get_logger()`, whose formatter redacts every record. Correlation-ID
+  middleware is `shared/service.py::install_common` or an app's own; tool-call audit records are
+  written by the gateway's `invoke.py`.
+- **`security/`** — secret redaction: `redact_text()`, `redact_config()`, `SECRET_ENV_KEYS`. Env
+  validation is `load_config()`, which fails naming the missing variable.
 
 No FastAPI apps, routes, agents, MCP servers, business logic, or DB access live here, and platform
 code never re-exports component code.
@@ -19,7 +22,7 @@ code never re-exports component code.
 
 ### Contracts are the single source of truth
 If a shape crosses a component boundary it is defined **here and only here** — nowhere else.
-Duplicating a schema in a service, agent, or the UI is a defect; the final-acceptance grep checks it.
+Duplicating a schema in a service, agent, or the UI is a defect.
 
 - **Envelope**, on every data-bearing response: `source_system`, `as_of_date` (ISO date),
   `data_quality` (`COMPLETE|PARTIAL|STALE`), `correlation_id`. Money is **numeric USD** — never a
@@ -43,8 +46,8 @@ Duplicating a schema in a service, agent, or the UI is a defect; the final-accep
 ### Secrets
 `ChennAI/.env` is opaque (root's LLM configuration & secrets rules). Values from env are never logged, printed, serialized, or
 included in an exception — error messages name the missing *variable*, never its value. Redaction is
-applied to every log record, not assumed. `redact()` must catch the configured key even when embedded
-in a larger string. `.env` and `*.db` stay git-ignored; never force-add.
+applied to every log record, not assumed. `redact_text()` must catch the configured key even when
+embedded in a larger string. `.env` and `*.db` stay git-ignored; never force-add.
 
 ### LLM access
 `get_llm_client()` / `get_async_llm_client()` (its `AsyncOpenAI` twin, used on the async agent/API
@@ -76,14 +79,14 @@ deliberately public is the **evaluator's**, which the audit popup names (P59).
 ## Interfaces
 Owns the Pydantic v2 models (which double as the JSON-Schema source), `load_config()`,
 `get_llm_client()` / `get_async_llm_client()`, `new_correlation_id()`, formatting helpers,
-`get_logger()`, correlation middleware, audit logging, `redact()`, `validate_env()`,
-`assert_no_secrets()`. Consumed by import only — by every service, the gateway, all agents,
+`get_logger()`, `install_common()` (correlation middleware), `redact_text()`,
+`redact_config()`. Consumed by import only — by every service, the gateway, all agents,
 retrieval, the public API, seeds, and the test suites.
 
 Correlation-ID header: `X-Correlation-ID`, accepted or generated, returned on every response.
 
 ## Verification
-Type check + unit tests (config with fake env, redaction, envelope validation, leak tests asserting
+Unit tests (config with fake env, redaction, envelope validation, leak tests asserting
 no secret substrings in logs or exception text), then the full [contract suite](../tests/CLAUDE.md) —
 which is effectively this component's acceptance test. One correlation ID must trace a chat question
 end-to-end (UI → API → orchestrator → agent → MCP tool → service), and every MCP tool call must

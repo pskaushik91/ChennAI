@@ -13,8 +13,7 @@ components; this tree tests the seams and the whole.
   ingestion round-trip, each specialist against seeded systems, orchestrator multi-agent flows, API
   flows, the chat-memory store, and per-agent model selection.
 
-The two "real" tiers live **outside this tree** (this file previously said they were in
-`integration/`, which was wrong): the bounded **live-LLM smoke** is `scripts/live_smoke.py`
+The two "real" tiers live **outside this tree**: the bounded **live-LLM smoke** is `scripts/live_smoke.py`
 (`make gate`), the opt-in **per-model capability probe** is `scripts/live_model_check.py`
 (`make model-check`, deliberately *not* part of `make gate` — see P51), and the **Playwright browser
 acceptance** suite is `interfaces/analyst-ui/e2e/`. UI component tests are vitest files co-located in
@@ -34,7 +33,7 @@ acceptance** suite is `interfaces/analyst-ui/e2e/`. UI component tests are vites
 | **Eval — fast** (`make eval-fast`) — routing, tool scope, graders + negative controls. No seeds, no stack, **no skips** | double | every change; the Stop hook runs it |
 | **Eval — full** (`make eval`) — adds S7–S9 cross-domain on real tool output | double | after agent/gateway/contract changes |
 | **Eval — live** (`make eval-live`) — S7–S9, 3 turns; the only tier where a real model routes, picks tools and writes prose | **real** | with the live smoke |
-| **Live-LLM smoke** — bounded, via the configured `OPENAI_API_KEY` + `OPENAI_MODEL` | **real** | only after all deterministic tests pass |
+| **Live-LLM smoke** — bounded, via `OPENAI_API_KEY` and the configured model (`config/models.toml`; `OPENAI_MODEL` overrides) | **real** | only after all deterministic tests pass |
 | **Browser acceptance** — Playwright against the real chat page | real (final run) | final acceptance |
 
 ## Binding rules
@@ -51,12 +50,12 @@ acceptance** suite is `interfaces/analyst-ui/e2e/`. UI component tests are vites
   tool without an F1-style failure test for it fails the coverage check.
 - **Live-LLM rules (root's LLM configuration & secrets rules):** bounded (≈3–7 calls) — S1 single-domain, one cross-domain, one
   limitation scenario, and one turn exercising a non-default allow-listed model end-to-end (P51).
-  Fictional data only. The model comes from env, is never silently switched
+  Fictional data only. The model comes from `config/models.toml` (or an `OPENAI_MODEL` override), is never silently switched
   mid-run, and the acceptance report **names the model actually used**. If the endpoint is
   unavailable: retry and diagnose reasonably, complete all non-live checks, record a precise external
   blocker — never claim live acceptance passed. Mock LLMs are never sufficient for final acceptance.
   The real API key is used **only** by the live suite via env — never in a fixture or an assertion.
-- **Leak assertions** (`assert_no_secrets`) run across API responses, logs, and the browser console.
+- **Leak assertions** run across API responses, logs, and the browser console.
 
 ## The failure modes (evaluation)
 - **F1 unavailable tool/service** → agent result `FAILED`/`PARTIAL` naming the tool and system; the

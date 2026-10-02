@@ -42,7 +42,7 @@ orchestrator. Neither touches services, datastores, MCP tools, or LLM providers.
 - **Never leak.** An orchestrator failure maps to a structured `error_state`/`INTERNAL_ERROR` with the
   correlation ID — **never a stack trace or raw payload** in the response. A malformed request is
   `VALIDATION_ERROR`. A disallowed model in `agent_models` is `VALIDATION_ERROR`: the API enforces the
-  `{gpt-5.4-nano, gpt-5.6-luna}` allowlist at its boundary (P29, P50), keeping the contract
+  `ALLOWED_MODELS` allowlist (`[selectable].models` in `config/models.toml`) at its boundary (P29, P50, P61), keeping the contract
   transport-neutral.
 - A `PARTIAL` result keeps its grounded narrative and reports `data_quality=PARTIAL` with the failed
   domains in `limitations`.
@@ -92,7 +92,7 @@ gradient buttons, no panels/cards with a single accent border down one side.**
    conversation through the same idempotent per-conversation `DELETE` (there is no bulk route) and
    leaves **exactly one** fresh conversation, never zero (P62); a model pane listing the
    orchestrator + 6 specialists letting the user pick
-   `gpt-5.4-nano` or `gpt-5.6-luna` per agent, sent per request as `agent_models` (P29, P50).
+   any model `GET /api/v1/models` lists, per agent, sent per request as `agent_models` (P29, P50, P61).
 9. **Accessibility (P34/WS4):** zero serious/critical axe violations, full keyboard operability,
    `aria-live` streaming updates, managed focus — while preserving the brand look. This covers every
    interactive state, including the sign-in gate and the open delete-confirm row.
@@ -127,13 +127,13 @@ run with the orchestrator doubled for validation/error mapping, then with the re
 doubled LLM.
 
 UI: `npm run dev` against the stack, vitest component tests (message rendering, provenance block,
-badges, limitation states, model pane, sidebar, sign-in gate), then the Playwright suite covering root
-§7 items 6–16 — polished initial page, grounded S1 answer with provenance in-conversation, breach
+badges, limitation states, model pane, sidebar, sign-in gate), then the Playwright suite covering the
+[acceptance checklist](../tests/CLAUDE.md) items 6–16 — polished initial page, grounded S1 answer with provenance in-conversation, breach
 severity clearly presented, cross-domain answer traceable by source, honest limitation, New chat
 resets, axe clean, keyboard-only operable, **zero console errors**, no secrets or raw payloads
-anywhere. Plus the two flows added after Phase 4: the **sign-in gate** (blocks the chat, rejects bad
+anywhere. Plus three dedicated flows: the **sign-in gate** (blocks the chat, rejects bad
 credentials with a `role="alert"`, keyboard-only sign-in, per-tab session semantics, Sign out, axe
-clean in both themes) and **conversation delete** (in-row confirm, Cancel and Escape are non-
+clean in both themes), **conversation delete** (in-row confirm, Cancel and Escape are non-
 destructive, deleting the last one leaves exactly one fresh conversation and never zero, and the
 browser `DELETE` — which always preflights — returns 200), and **clear all conversations**
 (Cancel and Escape are non-destructive, confirming leaves exactly one fresh conversation, the clear

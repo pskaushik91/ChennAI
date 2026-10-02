@@ -17,8 +17,8 @@ directly, and never to each other (only the orchestrator composes).
    `FAILED`/`PARTIAL` with an explicit limitation. Never fall back to LLM training knowledge for live
    data. The guard is an **injectable dependency** so the evaluation suite's self-falsification check
    can replace it in-process — `run_orchestrator(guard_factory=...)` (P52) extends that to a fan-out
-   turn, where the orchestrator previously built each specialist's guard internally and the recorded
-   results died with the specialist. Default `None` keeps the original behaviour exactly.
+   turn, so the suite can read each specialist's recorded results; with the default `None` the
+   orchestrator builds each specialist's guard internally.
 2. **Scoped tools only** — exactly the gateway scope in [mcp/](../mcp/CLAUDE.md), plus
    `lineage.get_metadata` and the retrieval API.
 3. **Structured results.** Every agent returns the agent-result schema with per-claim provenance
@@ -195,8 +195,7 @@ severity-presentation changes must sync with the UI badge semantics
 
 **Phase 5+ (recorded, not scheduled):** BYOA-style agent registry; splitting a dedicated RWA-movement
 specialist back out (D12) only if routing quality demands it; pooled HTTP clients (deferred in P45
-with reasons); multi-MCP client for the per-domain server split. Persistent stdio MCP sessions are
-**done** — P47.
+with reasons); multi-MCP client for the per-domain server split.
 
 **Considered and rejected:** migrating the agent layer onto the OpenAI Agents SDK. Handoffs cannot
 carry per-claim provenance (rule 3) and would replace the code-side merge (P14/P23) and the P45

@@ -66,8 +66,9 @@ Components talk through public interfaces only: REST, MCP tools, the retrieval A
 
 Flag any new dependency outside Python/FastAPI/Pydantic/httpx/libSQL on the backend and
 React/TypeScript/Vite on the front end — specifically Kafka, Redis, Kubernetes, an auth provider, a
-cloud SDK, or a graph database. All of those are named in the root file as Phase 5+ and out of scope
-now. Check `platform/pyproject.toml` and `interfaces/analyst-ui/package.json` diffs directly.
+cloud SDK, or a graph database. Root rule 9 rules all of them out (it keeps the knowledge graph on
+libSQL; `knowledge/CLAUDE.md` defers a graph DB to Phase 5+). Check `platform/pyproject.toml` and
+`interfaces/analyst-ui/package.json` diffs directly.
 
 ## Judgement
 
