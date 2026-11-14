@@ -8,15 +8,12 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError as PydanticValidationError
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "services" / "madrisk-credit"))
-sys.path.insert(0, str(ROOT / "services" / "marina"))
 
 import madrisk_app.main as madrisk_main  # noqa: E402
 import marina_app.main as marina_main  # noqa: E402

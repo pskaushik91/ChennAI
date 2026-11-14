@@ -19,9 +19,10 @@ from __future__ import annotations
 from chennai_platform.contracts import AgentResult, EvaluationCheck
 
 from agents._runtime.ledger import classify_kind
+from agents.domain.tool_names import KnowledgeTool, RuntimeTool
 
 #: Tools whose job is to turn a name the user typed into a canonical entity.
-RESOLUTION_TOOLS = frozenset({"resolve_counterparty", "atlatica.resolve_entity"})
+RESOLUTION_TOOLS = frozenset({RuntimeTool.RESOLVE, KnowledgeTool.RESOLVE_ENTITY})
 
 
 def _fmt(names: list[str], limit: int = 4) -> str:

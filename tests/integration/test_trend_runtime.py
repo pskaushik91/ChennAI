@@ -11,18 +11,11 @@ regression tests for both:
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
+from api_app.main import _severity_from_claims
+from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "interfaces" / "api"))
-
-from api_app.main import _severity_from_claims  # noqa: E402
-from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality  # noqa: E402
-
-from agents._runtime.guard import ToolFirstGuard  # noqa: E402
-from agents._runtime.loop import _extract_rows  # noqa: E402
+from agents._runtime.guard import ToolFirstGuard
+from agents._runtime.loop import _extract_rows
 
 TOOL = "credit_risk.get_nse"
 

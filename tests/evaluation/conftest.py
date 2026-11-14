@@ -1,22 +1,13 @@
-"""Path setup for the evaluation suite.
+"""Shared configuration for the evaluation suite.
 
 The gateway registry is the authority on tool descriptors and agent scopes, and the suite asserts
 against it directly rather than against a fixture copy — so a scope change cannot pass unnoticed.
-It lives outside the installed ``chennai_platform`` package, so its directory goes on ``sys.path``
-the same way ``tests/evaluation/test_failure_modes.py`` already does for the service apps.
+Its directory (``mcp/shared-gateway``) is an import root declared in the repo-root ``pytest.ini``.
 """
 
 from __future__ import annotations
 
 import os
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[2]
-_GATEWAY = str(ROOT / "mcp" / "shared-gateway")
-if _GATEWAY not in sys.path:
-    sys.path.insert(0, _GATEWAY)
-
 
 # --- `make eval-fast` must never skip -------------------------------------
 # The Stop hook runs the fast scope, and pytest exits 0 when everything skips. A hook that reports

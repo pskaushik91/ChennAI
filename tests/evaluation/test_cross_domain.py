@@ -15,34 +15,27 @@ guarding a commit.
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
 import httpx
 import pytest
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "evaluation"))
-
-from doubles import EvalLLM  # noqa: E402
-from grading import (  # noqa: E402
+from doubles import EvalLLM
+from grading import (
     NumericWhitelist,
     assert_routing,
     assert_source_systems,
     assert_tools_in_scope,
     assert_tools_used,
 )
-from recording import EvalTrace  # noqa: E402
-from scenarios import (  # noqa: E402
+from recording import EvalTrace
+from scenarios import (
     SCENARIOS,
     manifest_available,
     manifest_entry,
     manifest_source_systems,
 )
 
-from agents._runtime import RegistryResolver  # noqa: E402
-from agents._runtime.gateway import GatewayToolClient  # noqa: E402
-from agents.orchestrator.orchestrator import run_orchestrator  # noqa: E402
+from agents._runtime import RegistryResolver
+from agents._runtime.gateway import GatewayToolClient
+from agents.orchestrator.orchestrator import run_orchestrator
 
 
 def _stack_up() -> bool:

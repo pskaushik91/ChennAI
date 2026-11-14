@@ -7,24 +7,27 @@ name = "chennai_platform"
 version = "0.1.0"
 description = "ChennAI cross-cutting platform: contracts, shared utils, observability, security"
 requires-python = ">=3.11"
+# Floors are the major versions the code is written against (P64) — raised from the original
+# floors so nothing is written against an older API; constraints.txt pins what was actually tested.
 dependencies = [
-    "fastapi>=0.110",
+    "fastapi>=0.140",
     "uvicorn[standard]>=0.27",
     "pydantic>=2",
     "httpx>=0.27",
     "python-dotenv>=1",
-    "openai>=1.30",
+    "openai>=2",
     "simpleeval>=0.9",
     "libsql-client>=0.3",
-    "mcp>=1.2",
+    "mcp>=1.28",
 ]
 
-# Installed by `make setup`. Lint/format tooling only — nothing here is imported at runtime.
+# Installed by `make setup`. Lint/format and test tooling only — nothing here is imported at runtime.
 # Configuration lives in the repo-root ruff.toml, not here: ruff resolves config by walking up
 # from each file, and platform/ is not an ancestor of the rest of the tree (P56).
 [project.optional-dependencies]
 dev = [
     "ruff>=0.6",
+    "pytest>=9",
 ]
 
 [tool.setuptools.packages.find]

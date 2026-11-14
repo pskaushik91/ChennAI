@@ -17,20 +17,13 @@ so ``build_standard_result`` could not distinguish "tried and could not identify
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
 import pytest
+from doubles import EvalLLM, FakeGateway, envelope
+from recording import EvalTrace
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "evaluation"))
-
-from doubles import EvalLLM, FakeGateway, envelope  # noqa: E402
-from recording import EvalTrace  # noqa: E402
-
-from agents._runtime import RegistryResolver  # noqa: E402
-from agents.load import load_agent_module  # noqa: E402
-from agents.orchestrator.orchestrator import run_orchestrator  # noqa: E402
+from agents._runtime import RegistryResolver
+from agents.load import load_agent_module
+from agents.orchestrator.orchestrator import run_orchestrator
 
 pytestmark = pytest.mark.anyio
 

@@ -8,7 +8,10 @@ two components may both depend on. Four subpackages:
 - **`contracts/`** — the machine-authoritative definition of every shape that crosses a component
   boundary. **The highest-blast-radius component in the repo.**
 - **`shared/`** — config loading, the single OpenAI-compatible LLM client, correlation IDs, money/date
-  formatting, the reporting `calendar`, typed errors.
+  formatting, the reporting `calendar`, typed errors, and **`settings`** — the one reader of non-LLM
+  runtime settings (endpoints, timeouts, local paths) from `config/services.toml` + env overrides,
+  read on every `load_settings()` call and never cached at import (P66). `settings_cli` prints the
+  process table for the shell scripts.
 - **`observability/`** — `get_logger()`, whose formatter redacts every record. Correlation-ID
   middleware is `shared/service.py::install_common` or an app's own; tool-call audit records are
   written by the gateway's `invoke.py`.
@@ -57,13 +60,13 @@ hard-coded provider endpoint, no hard-coded provider key, and no hard-coded mode
 source. **Model names and selection policy live in `config/models.toml`** (committed, reviewable —
 P61); keys and provider endpoints live in `.env`. Every file value is overridable by its environment
 variable (`OPENAI_MODEL`, `EVALUATOR_MODEL`, `EVALUATOR_REASONING_EFFORT`), so env still wins. Both set a bounded per-request
-timeout (`LLM_TIMEOUT_SECONDS`, default 60) — the SDK default of 600 s lets one stalled provider call
-outlast a whole specialist budget (observed live, P45). `ALLOWED_MODELS` is read from `[selectable].models` in that file — the fixed set the UI may
+timeout (`Config.timeout_seconds` — `LLM_TIMEOUT_SECONDS`, default 60 in `config/services.toml`) — the SDK default of 600 s lets one stalled provider call
+outlast a whole specialist budget (observed live, P45). `allowed_models()` reads `[selectable].models` from that file on every call (P66) — an empty list is a startup error, never a silent default (BUG-9) — the fixed set the UI may
 select per agent, enforced by the API at its boundary (P29, P50, P61) and served to the UI by
 `GET /api/v1/models` so the pane cannot drift from the file. `get_evaluator_client()` builds the grounding evaluator's client from the optional
 `EVALUATOR_API_KEY` / `EVALUATOR_MODEL` / `EVALUATOR_BASE_URL` triple — a **second provider**, not a
 second model string — and returns `None` when unset, which simply leaves `evaluation` null on every
-response. Its model is deliberately **not** in `ALLOWED_MODELS` (that set is probed against the
+response. Its model is deliberately **not** in `allowed_models()` (that set is probed against the
 default client by `make model-check`) and all three names are in `SECRET_ENV_KEYS`, so no evaluator
 model or endpoint ever reaches a payload or a log (P58). Deterministic test doubles are injectable for non-live tests.
 

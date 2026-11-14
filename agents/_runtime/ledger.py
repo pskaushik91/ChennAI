@@ -16,9 +16,10 @@ from __future__ import annotations
 from chennai_platform.contracts import ToolCallRecord
 
 from .gateway import ToolInvocation
+from .tools import RuntimeTool
 
 #: Tools the runtime synthesizes rather than fetching through the gateway (loop.py).
-RUNTIME_TOOLS = frozenset({"resolve_counterparty", "calculate"})
+RUNTIME_TOOLS = frozenset(RuntimeTool)
 
 
 def classify_kind(tool: str) -> str:

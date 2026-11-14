@@ -1,0 +1,6 @@
+
+
+MATERIAL FINDINGS (computed in code from the values fetched this turn — binding, not optional):
+- HARD BREACH at PRODUCT level: Derivatives 104.0%
+- SOFT limit expires in 7 days
+You MUST surface every finding above and MUST NOT contradict one. Specifically: never report a single overall breach/limit status when a finding reports a breach — name the level that is in breach and its hard/soft type. A clean status at one level of a hierarchy NEVER cancels a breach at another level, so 'no breach' is wrong whenever any finding above reports one.

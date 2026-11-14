@@ -7,20 +7,18 @@ A deterministic test double can be injected wherever an LLM client is consumed
 
 from __future__ import annotations
 
-import os
 from typing import Optional
 
 from openai import AsyncOpenAI, OpenAI
 
-from .config import MODEL_CALL_KWARGS as _CONFIG_MODEL_CALL_KWARGS
-from .config import Config, load_config
+from .config import Config, load_config, model_call_kwargs_table
 
-# Per-request bound on a single LLM call. The SDK's own default is 600s, which is far longer
-# than any legitimate call here (a whole specialist turn is ~20s) and lets one stalled provider
-# request consume an entire specialist timeout — observed once as a 15-minute hang before this
-# bound existed. Retries stay at the SDK default, so the worst case is bounded and honest:
-# a genuinely stuck call now surfaces as a limitation instead of a hang (P45).
-LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "60"))
+# Per-request bound on a single LLM call: `Config.timeout_seconds` (`LLM_TIMEOUT_SECONDS`, default
+# 60 in config/services.toml). The SDK's own default is 600s, which is far longer than any
+# legitimate call here (a whole specialist turn is ~20s) and lets one stalled provider request
+# consume an entire specialist timeout — observed once as a 15-minute hang before this bound
+# existed. Retries stay at the SDK default, so the worst case is bounded and honest: a genuinely
+# stuck call now surfaces as a limitation instead of a hang (P45).
 
 
 # Per-model provider quirks, applied at every ``chat.completions.create()`` call site (P50).
@@ -44,11 +42,9 @@ LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "60"))
 # and one call site (``orchestrator._enrich``) passes tools only sometimes, so a tools-conditional
 # rule would make a single function behave two different ways.
 #
-# This is an allow-list-scoped capability fact, the same sanctioned category as ALLOWED_MODELS —
+# This is an allow-list-scoped capability fact, the same sanctioned category as allowed_models() —
 # NOT a model default, which still comes only from OPENAI_MODEL. Keep it out of any config dump.
-#: Re-exported from .config, which reads it from `config/models.toml` (P61). Kept importable from
-#: here because every call site already imports it beside the client factories.
-MODEL_CALL_KWARGS = _CONFIG_MODEL_CALL_KWARGS
+#: The table is `[selectable.call_kwargs]` in `config/models.toml` (P61), read per call (T1.2).
 
 
 def model_call_kwargs(model: str) -> dict[str, object]:
@@ -58,14 +54,17 @@ def model_call_kwargs(model: str) -> dict[str, object]:
     ``OPENAI_MODEL`` is set to — get ``{}``, so adding this to a call site is behaviour-preserving
     for every model but the ones listed above.
     """
-    return dict(MODEL_CALL_KWARGS.get(model, {}))
+    return dict(model_call_kwargs_table().get(model, {}))
 
 
-def _client_kwargs(config: Optional[Config]) -> dict[str, object]:
+def _client_kwargs(config: Optional[Config], *, evaluator: bool = False) -> dict[str, object]:
+    """Constructor kwargs for the default client, or (``evaluator=True``) the evaluator's."""
     cfg = config or load_config()
-    kwargs: dict[str, object] = {"api_key": cfg.openai_api_key, "timeout": LLM_TIMEOUT_SECONDS}
-    if cfg.openai_base_url:
-        kwargs["base_url"] = cfg.openai_base_url
+    key, base_url = ((cfg.evaluator_api_key, cfg.evaluator_base_url) if evaluator
+                     else (cfg.openai_api_key, cfg.openai_base_url))
+    kwargs: dict[str, object] = {"api_key": key, "timeout": cfg.timeout_seconds}
+    if base_url:
+        kwargs["base_url"] = base_url
     return kwargs
 
 
@@ -89,20 +88,14 @@ def get_evaluator_client(config: Optional[Config] = None) -> Optional[AsyncOpenA
     Returning ``None`` rather than raising is deliberate — the evaluator is advisory, and an
     unconfigured one must leave every answer exactly as it was.
 
-    Its model is NOT added to ``ALLOWED_MODELS``: that set is probed against the default client by
+    Its model is NOT added to ``allowed_models()``: that set is probed against the default client by
     ``scripts/live_model_check.py`` and is the per-agent selection the UI offers, neither of which
     applies here.
     """
     cfg = config or load_config()
     if not cfg.evaluator_enabled:
         return None
-    kwargs: dict[str, object] = {
-        "api_key": cfg.evaluator_api_key,
-        "timeout": LLM_TIMEOUT_SECONDS,
-    }
-    if cfg.evaluator_base_url:
-        kwargs["base_url"] = cfg.evaluator_base_url
-    return AsyncOpenAI(**kwargs)
+    return AsyncOpenAI(**_client_kwargs(cfg, evaluator=True))
 
 
 def get_async_llm_client(config: Optional[Config] = None) -> AsyncOpenAI:

@@ -1,0 +1,7 @@
+SPECIALISTS AVAILABLE (name: what it covers [its tools]):
+- nse-stress: counterparty NSE exposure, utilization vs limits, stress-scenario impacts [credit_risk.get_exposure_products, credit_risk.get_intraday, credit_risk.get_nse, credit_risk.get_utilization_overview, credit_risk.list_counterparties, lineage.get_metadata, marina.get_fx_rates, stress.get_scenario, stress.list_scenarios]
+- limmon: limit hierarchies, hard/soft limit breaches, expiries, approving authorities [limits.get_breaches, limits.get_limit_audit, limits.get_status, lineage.get_metadata, marina.get_fx_rates]
+- capital-rwa: RWA by category/movement, capital ratios (CET1/Tier 1), Basel metrics [lineage.get_metadata, marina.get_capital, marina.get_desk_rwa, marina.get_fx_rates, marina.get_rwa, marina.run_query]
+- gsst-hvar: HVAR (value-at-risk) and GSST stressed P&L aggregates per portfolio [lineage.get_metadata, marina.get_desk_rwa, marina.get_fx_rates, marina.get_gsst, marina.get_hvar, stress.get_scenario]
+- jira: tickets, epics, sprints, blockers [lineage.get_metadata, work.get_document, work.get_issues, work.list_documents]
+- release-notes: release contents, changelogs, known issues [lineage.get_metadata, work.get_document, work.get_issues, work.get_releases, work.list_documents]

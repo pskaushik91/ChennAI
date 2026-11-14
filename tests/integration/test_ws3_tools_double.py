@@ -9,7 +9,6 @@ services running with seeds loaded (skips cleanly otherwise). No live LLM.
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,7 +16,6 @@ import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
 
 from chennai_platform.contracts import AgentStatus  # noqa: E402
 

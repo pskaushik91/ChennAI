@@ -3,7 +3,11 @@
 
 ## What it is
 The agent layer: one **orchestrator** plus six scoped specialists, all thin over the shared runtime in
-`_runtime/` (the tool-first loop, gateway client, resolver, guard, result assembly). A specialist is
+`_runtime/` (the tool-first loop, gateway client, resolver, guard, result assembly). Credit-risk
+constants live once in `domain/` (P66): `thresholds.py` (the utilization bands and
+`utilization_flag` / `severity_for`), `tool_names.py` (every tool-name string as a `StrEnum`;
+`RuntimeTool` itself sits in `_runtime/tools.py` because the harness may not import `domain/`), and
+`labels.py` (source-system labels). Import them; never restate a band, a label or a tool name. A specialist is
 its system prompt + tool scope + domain rules; `agent.py::build_spec()` is the authoritative statement
 of what tools it holds.
 
@@ -70,7 +74,7 @@ that are *not* derivable from code.
 ### `nse-stress/` — the primary workhorse
 NSE, utilization vs approved limits, intraday moves, stressed exposure under a named scenario.
 - **Thresholds: utilization > 85% → WARNING, > 100% → BREACH**, always evaluated on the **USD**
-  figure, computed in code and inserted as structured claims for the LLM to narrate.
+  figure, computed in code (`domain/thresholds.py`) and inserted as structured claims for the LLM to narrate.
 - Current-vs-stressed comparisons present base, stressed, and uplift with the reconciliation visible.
 - Non-USD counterparties are presented as native + USD @ rate, exactly as returned.
 - **Refuses:** limit hierarchy/breach management (→ limmon), capital/RWA/HVAR (→ marina agents),

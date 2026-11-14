@@ -7,16 +7,18 @@ process with its **own private SQLite database**, exposing a versioned, read-onl
 deliberately "dumb": **zero awareness of agents, MCP, or LLMs** — exactly like the real enterprise
 systems they simulate.
 
-| Dir | `source_system` | Port | Owns |
-|---|---|---|---|
-| `madrisk-credit/` | `madrisk-credit` | 8101 | NSE, approved limits, utilization, collateral, per-product exposure, PFE/MtM, intraday snapshots — with native booking currency + FX provenance. Authoritative for counterparty credit exposure. |
-| `stress-analyzer/` | `stress-analyzer` | 8102 | Scenario catalogue (vintage, assumptions, shock parameters) and stressed counterparty/portfolio results with P&L. |
-| `limmon/` | `lms` | 8103 | Entity » sub-entity » product limit hierarchy, utilization, HARD/SOFT type, breach status, expiries, approving authority, temporary/pending limits, change-audit history. |
-| `marina/` | `marina` | 8104 | HVAR, GSST aggregates, RWA by category + desk, QoQ movement attribution, capital ratios, the bounded query surface, and the FX mid-rate series. |
-| `atlas-lineage/` | `atlas-lineage` | 8105 | Metadata dictionary, entity alias mappings, ownership, field-level lineage, data-quality/variance inputs, and the graph catalogue. |
-| `work-management/` | `work-management` | 8106 | Issues, epics, sprints, releases, blockers, and Confluence-style documents + comments. |
+| Dir | `source_system` | Owns |
+|---|---|---|
+| `madrisk-credit/` | `madrisk-credit` | NSE, approved limits, utilization, collateral, per-product exposure, PFE/MtM, intraday snapshots — with native booking currency + FX provenance. Authoritative for counterparty credit exposure. |
+| `stress-analyzer/` | `stress-analyzer` | Scenario catalogue (vintage, assumptions, shock parameters) and stressed counterparty/portfolio results with P&L. |
+| `limmon/` | `lms` | Entity » sub-entity » product limit hierarchy, utilization, HARD/SOFT type, breach status, expiries, approving authority, temporary/pending limits, change-audit history. |
+| `marina/` | `marina` | HVAR, GSST aggregates, RWA by category + desk, QoQ movement attribution, capital ratios, the bounded query surface, and the FX mid-rate series. |
+| `atlas-lineage/` | `atlas-lineage` | Metadata dictionary, entity alias mappings, ownership, field-level lineage, data-quality/variance inputs, and the graph catalogue. |
+| `work-management/` | `work-management` | Issues, epics, sprints, releases, blockers, and Confluence-style documents + comments. |
 
-The live route list per service is generated into
+Ports, hosts, DB file names and seed-artifact names are defined once, in `config/services.toml`
+(P66); each service's `settings.py` reads its paths from there on demand. The live route list per
+service is generated into
 [docs/contracts/tool-catalogue.md](../docs/contracts/tool-catalogue.md) — never restate it by hand.
 
 Runtime consumers: the [MCP gateway](../mcp/CLAUDE.md) only, plus

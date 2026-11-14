@@ -1,7 +1,5 @@
 import { test, expect } from "./fixtures";
 
-const UI = process.env.UI_URL ?? "http://localhost:5173";
-
 // Phase 4 (WS4): full keyboard-only operability — no mouse events. Tab/Shift-Tab/Enter/arrows/Esc
 // must suffice to send an S1 question, open the model pane and set one agent to Luna, create/
 // switch/rename a conversation, and start a New chat. Drives the real stack (`make dev-up`).
@@ -13,7 +11,7 @@ test("keyboard-only — send a question, use the model pane, and manage conversa
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
   page.on("pageerror", (e) => consoleErrors.push(e.message));
 
-  await page.goto(UI);
+  await page.goto("/");
 
   // Composer is focused on load; type + Enter sends an S1 question (no mouse).
   await expect(page.getByRole("textbox", { name: /Message ChennAI/i })).toBeFocused();

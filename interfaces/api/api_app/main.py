@@ -14,21 +14,13 @@ beyond invoking the orchestrator and the light memory fact pass, no secrets in r
 
 from __future__ import annotations
 
+import asyncio
+import json
 import re
-import sys
 from contextlib import asynccontextmanager
-from pathlib import Path
+from typing import Optional
 
-# Repo root on sys.path so `agents` and `data` are importable (installed: chennai_platform).
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
-
-import asyncio  # noqa: E402
-import json  # noqa: E402
-from typing import Optional  # noqa: E402
-
-from chennai_platform.contracts import (  # noqa: E402
+from chennai_platform.contracts import (
     ChatProgressEvent,
     ChatRequest,
     ChatResponse,
@@ -40,26 +32,28 @@ from chennai_platform.contracts import (  # noqa: E402
     ProvenanceItem,
     ReadyResponse,
 )
-from chennai_platform.contracts.agent_result import AgentResult, AgentStatus  # noqa: E402
-from chennai_platform.observability import get_logger  # noqa: E402
-from chennai_platform.shared import CORRELATION_HEADER, new_correlation_id  # noqa: E402
-from chennai_platform.shared.config import ALLOWED_MODELS, load_config  # noqa: E402
-from chennai_platform.shared.llm import (  # noqa: E402
+from chennai_platform.contracts.agent_result import AgentResult, AgentStatus
+from chennai_platform.observability import get_logger
+from chennai_platform.shared import CORRELATION_HEADER, new_correlation_id
+from chennai_platform.shared.config import allowed_models, load_config
+from chennai_platform.shared.llm import (
     get_async_llm_client,
     get_evaluator_client,
     model_call_kwargs,
 )
-from fastapi import FastAPI, Request  # noqa: E402
-from fastapi.exceptions import RequestValidationError  # noqa: E402
-from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
+from chennai_platform.shared.settings import load_settings
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, StreamingResponse
 
-from agents._runtime import RegistryResolver, make_gateway_client  # noqa: E402
-from agents._runtime.retrieval_client import RetrievalClient  # noqa: E402
-from agents.evaluator import build_roster  # noqa: E402
-from agents.load import load_agent_module, preload_all  # noqa: E402
-from agents.orchestrator.orchestrator import run_orchestrator  # noqa: E402
-from memory import ConversationMemory  # noqa: E402
+from agents._runtime import RegistryResolver, make_gateway_client
+from agents._runtime.retrieval_client import RetrievalClient
+from agents.domain.thresholds import severity_for
+from agents.evaluator import build_roster
+from agents.load import load_agent_module, preload_all
+from agents.orchestrator.orchestrator import run_orchestrator
+from memory import ConversationMemory
 
 logger = get_logger("chennai-api")
 
@@ -166,12 +160,7 @@ def _severity_from_claims(result: AgentResult) -> str | None:
     if not pct_claims:
         return None
     latest = max(c.as_of_date for c in pct_claims)
-    pct_values = [c.value for c in pct_claims if c.as_of_date == latest]
-    if any(v > 100.0 for v in pct_values):
-        return "BREACH"
-    if any(v > 85.0 for v in pct_values):
-        return "WARNING"
-    return "OK"
+    return severity_for(c.value for c in pct_claims if c.as_of_date == latest)
 
 
 def _worst_quality(qualities: list[DataQuality]) -> DataQuality | None:
@@ -261,10 +250,10 @@ def _validate_agent_models(agent_models: dict[str, str] | None) -> dict[str, str
     for agent, model in agent_models.items():
         if agent not in _MODEL_AGENTS:
             raise _AgentModelsError(f"Unknown agent '{agent}' in agent_models.")
-        if model not in ALLOWED_MODELS:
+        if model not in allowed_models():
             raise _AgentModelsError(
                 f"Model '{model}' for agent '{agent}' is not in the allowed set "
-                f"{sorted(ALLOWED_MODELS)}."
+                f"{sorted(allowed_models())}."
             )
     return dict(agent_models)
 
@@ -321,13 +310,13 @@ async def _lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
+    # BUG-9 (T1.2): an empty [selectable].models is a startup error, never a silent default model.
+    allowed_models()
     app = FastAPI(title="ChennAI Query API", version="0.1.0", lifespan=_lifespan)
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            "http://localhost:5173", "http://127.0.0.1:5173",
-        ],
+        allow_origins=list(load_settings().cors_origins),  # the UI origin, from config (P66)
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -364,9 +353,9 @@ def create_app() -> FastAPI:
                 cfg = _ensure_ready()["config"]
             except Exception as e:  # unconfigured is a state, not an error surface for the UI
                 logger.info("models: config unavailable: %s", type(e).__name__)
-                return ModelsResponse(selectable=sorted(ALLOWED_MODELS))
+                return ModelsResponse(selectable=sorted(allowed_models()))
         return ModelsResponse(
-            selectable=sorted(ALLOWED_MODELS),
+            selectable=sorted(allowed_models()),
             evaluator_enabled=cfg.evaluator_enabled,
             evaluator_model=cfg.evaluator_model if cfg.evaluator_enabled else None,
         )

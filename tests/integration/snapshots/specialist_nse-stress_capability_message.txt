@@ -1,0 +1,7 @@
+Hi! I'm ChennAI's Counterparty Credit Risk assistant for Bank of Madras (a fictional demo). I answer with **grounded data** pulled live from our source systems. A few things you can ask me:
+
+- **NSE utilization vs. limit** for a counterparty — e.g. *"What's Goldman Sachs' utilization?"*
+- A counterparty's **exposure broken down by product**
+- The **list of counterparties** I have data on
+
+What would you like to explore?

@@ -19,13 +19,14 @@ from agents._runtime import (
 )
 from agents._runtime.gateway import ToolInvocation
 from agents._runtime.loop import run_agent
+from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "capital-rwa"
-CAPITAL_TOOL = "marina.get_capital"
-RWA_TOOL = "marina.get_rwa"
-DESK_RWA_TOOL = "marina.get_desk_rwa"
-QUERY_TOOL = "marina.run_query"
-FX_TOOL = "marina.get_fx_rates"
+CAPITAL_TOOL = GatewayTool.CAPITAL
+RWA_TOOL = GatewayTool.RWA
+DESK_RWA_TOOL = GatewayTool.DESK_RWA
+QUERY_TOOL = GatewayTool.RUN_QUERY
+FX_TOOL = GatewayTool.FX_RATES
 
 CAPABILITY_MESSAGE = (
     "Hi! I'm ChennAI's **Capital & RWA** specialist for Bank of Madras (a fictional demo). I answer "
@@ -167,7 +168,7 @@ def build_spec() -> AgentSpec:
     return AgentSpec(
         name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
         gateway_tool_names=[CAPITAL_TOOL, RWA_TOOL, DESK_RWA_TOOL, QUERY_TOOL, FX_TOOL,
-                            "lineage.get_metadata"],
+                            GatewayTool.METADATA],
         result_builder=_build_result, capability_message=CAPABILITY_MESSAGE,
     )
 

@@ -16,20 +16,14 @@ by hand against loop.py:428 before this was committed.
 from __future__ import annotations
 
 import json
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from chennai_platform.contracts import AgentResult, AgentStatus
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-
-from chennai_platform.contracts import AgentResult, AgentStatus  # noqa: E402
-
-from agents._runtime.resolver import RegistryResolver  # noqa: E402
-from agents.load import load_agent_module  # noqa: E402
-from agents.orchestrator import orchestrator as orch  # noqa: E402
+from agents._runtime.resolver import RegistryResolver
+from agents.load import load_agent_module
+from agents.orchestrator import orchestrator as orch
 
 pytestmark = pytest.mark.anyio
 

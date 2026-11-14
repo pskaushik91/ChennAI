@@ -9,13 +9,11 @@ passed in, keeping this component free of LLM/registry dependencies.
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any, Optional
 
 import libsql_client
-
-_DEFAULT_DB = Path(__file__).resolve().parent / "_data" / "chat_memory.db"
+from chennai_platform.shared.settings import load_settings
 
 _SCHEMA = [
     """
@@ -48,7 +46,9 @@ class ConversationMemory:
     """Per-conversation knowledge graph over an embedded libSQL database."""
 
     def __init__(self, db_path: Optional[Path] = None) -> None:
-        path = Path(os.environ.get("CHAT_MEMORY_DB", db_path or _DEFAULT_DB))
+        # BUG-4 (T1.3): an explicit argument wins; otherwise CHAT_MEMORY_DB / [paths] in
+        # config/services.toml, read at construction (P66). The env var used to win over both.
+        path = Path(db_path) if db_path is not None else load_settings().chat_memory_db
         path.parent.mkdir(parents=True, exist_ok=True)
         self._client = libsql_client.create_client_sync(url=f"file:{path}")
         for stmt in _SCHEMA:

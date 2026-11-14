@@ -10,14 +10,8 @@ Atlatica lineage path mints claims WITHOUT any LLM tool call, so nothing records
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-
-import pytest  # noqa: E402
-from chennai_platform.contracts import (  # noqa: E402
+import pytest
+from chennai_platform.contracts import (
     AgentConsulted,
     AgentResult,
     AgentStatus,

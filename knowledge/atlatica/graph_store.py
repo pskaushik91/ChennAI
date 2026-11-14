@@ -13,17 +13,16 @@ The connection object mimics the small slice of the ``sqlite3`` API the callers 
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence
 
 import libsql_client
-
-DEFAULT_DB = Path(__file__).resolve().parent / "_data" / "atlatica_graph.db"
+from chennai_platform.shared.settings import load_settings
 
 
 def graph_db_path() -> Path:
-    return Path(os.environ.get("ATLATICA_GRAPH_DB", DEFAULT_DB))
+    """``ATLATICA_GRAPH_DB``, else ``[paths].atlatica_graph_db`` — read per call, never at import (P66)."""
+    return load_settings().atlatica_graph_db
 
 
 SCHEMA = """

@@ -1,24 +1,16 @@
 import { test, expect, expandProvenance } from "./fixtures";
-
-const UI = process.env.UI_URL ?? "http://localhost:5173";
+import { ask } from "./helpers";
 
 // These tests drive the REAL stack (UI -> API -> orchestrator -> specialists -> gateway ->
 // simulators) with the live LLM. Run with the full stack up (`make dev-up`). They implement
 // the browser-acceptance items in tests/CLAUDE.md's end-to-end acceptance checklist
 // and assert zero console errors / no secrets.
 
-async function ask(page: any, text: string) {
-  const input = page.getByRole("textbox", { name: /Message ChennAI/i });
-  await input.fill(text);
-  await input.press("Enter");
-  return page.locator(".bubble.assistant").last();
-}
-
 test("initial page is usable and clean", async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
   page.on("pageerror", (e) => consoleErrors.push(e.message));
-  await page.goto(UI);
+  await page.goto("/");
   await expect(page.getByRole("heading", { name: /Ask a counterparty credit risk question/i })).toBeVisible();
   expect(consoleErrors, `console errors: ${consoleErrors.join("; ")}`).toHaveLength(0);
 });
@@ -27,7 +19,7 @@ test("S1 — NSE utilization returns a grounded WARNING answer with provenance",
   const consoleErrors: string[] = [];
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
   page.on("pageerror", (e) => consoleErrors.push(e.message));
-  await page.goto(UI);
+  await page.goto("/");
 
   const assistant = await ask(page, "What is our Goldman Sachs NSE utilization?");
   await expect(page.locator(".bubble.user").last()).toContainText("Goldman Sachs");
@@ -50,7 +42,7 @@ test("S1 — NSE utilization returns a grounded WARNING answer with provenance",
 });
 
 test("S2 — LimMon hard breach is presented with a BREACH badge", async ({ page }) => {
-  await page.goto(UI);
+  await page.goto("/");
   const assistant = await ask(page, "Has Deutsche Bank breached any of its trading limits?");
   await expect(assistant.locator(".markdown")).toContainText(/breach/i, { timeout: 90000 });
   await expect(assistant.locator(".badge-breach")).toHaveText("BREACH");
@@ -64,7 +56,7 @@ test("S2 — LimMon hard breach is presented with a BREACH badge", async ({ page
 test("cross-domain — NSE + limits for one counterparty is traceable to both sources", async ({
   page,
 }) => {
-  await page.goto(UI);
+  await page.goto("/");
   const assistant = await ask(
     page,
     "For Goldman Sachs, what is the NSE utilization and are there any limit breaches?",
@@ -76,7 +68,7 @@ test("cross-domain — NSE + limits for one counterparty is traceable to both so
 });
 
 test("F2 — an ambiguous entity yields a clarification, not a fabricated figure", async ({ page }) => {
-  await page.goto(UI);
+  await page.goto("/");
   const assistant = await ask(page, "How exposed are we to Meridian?");
   await expect(assistant.locator(".markdown")).toContainText(/which/i, { timeout: 90000 });
   await expect(assistant.locator(".markdown")).toContainText(/Meridian Global/i);
@@ -85,7 +77,7 @@ test("F2 — an ambiguous entity yields a clarification, not a fabricated figure
 });
 
 test("a greeting gets a natural reply, not a refusal", async ({ page }) => {
-  await page.goto(UI);
+  await page.goto("/");
   const assistant = await ask(page, "Hi");
   await expect(assistant.locator(".markdown")).toContainText(/help|ask|counterpart/i, {
     timeout: 90000,
@@ -94,7 +86,7 @@ test("a greeting gets a natural reply, not a refusal", async ({ page }) => {
 });
 
 test("a 'table of all counterparties' request renders a grounded table", async ({ page }) => {
-  await page.goto(UI);
+  await page.goto("/");
   const assistant = await ask(
     page,
     "Give me all counterparties with their utilization percentages as a table",
@@ -108,7 +100,7 @@ test("a 'table of all counterparties' request renders a grounded table", async (
 });
 
 test("New chat resets the conversation", async ({ page }) => {
-  await page.goto(UI);
+  await page.goto("/");
   const assistant = await ask(page, "What is the NSE utilization for Deutsche Bank?");
   await expect(assistant.locator(".markdown")).toContainText(/utilization|could not/i, {
     timeout: 90000,

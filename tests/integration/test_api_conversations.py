@@ -7,21 +7,14 @@ for every key so `_ensure_ready()` short-circuits and no real client is ever con
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from api_app.main import _STATE, app
+from chennai_platform.contracts import ConversationDeleteResponse
+from chennai_platform.security import redact_text
+from chennai_platform.shared import CORRELATION_HEADER
 from fastapi.testclient import TestClient
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "interfaces" / "api"))
-
-from api_app.main import _STATE, app  # noqa: E402
-from chennai_platform.contracts import ConversationDeleteResponse  # noqa: E402
-from chennai_platform.security import redact_text  # noqa: E402
-from chennai_platform.shared import CORRELATION_HEADER  # noqa: E402
 
 
 class _Mem:

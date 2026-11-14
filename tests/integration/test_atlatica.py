@@ -10,13 +10,11 @@ no network embeddings (use_default_embedder=False everywhere).
 from __future__ import annotations
 
 import importlib
-import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "services" / "atlas-lineage"))
 
 import atlas_app.main as atlas_main  # noqa: E402
 from atlas_app import db as atlas_db  # noqa: E402
@@ -67,9 +65,8 @@ def retrieval_client(tmp_path_factory):
     assert counts_delta["upserted"] == 0 and counts_delta["deleted"] == 0
     assert counts_delta["edges_added"] == 0 and counts_delta["edges_removed"] == 0
 
-    # Import the retrieval app AFTER the graph env var is set; no live embedder in tests.
+    # The graph path is read per connection (P66), so the app module needs no re-import.
     ret_main = importlib.import_module("knowledge.atlatica.retrieval.main")
-    ret_main = importlib.reload(ret_main)
     app = ret_main.create_app(use_default_embedder=False)
     return TestClient(app), counts_full, graph
 
@@ -225,7 +222,7 @@ def test_semantic_recall_over_new_concepts(retrieval_client, tmp_path_factory):
     old = os.environ.get("ATLATICA_GRAPH_DB")
     os.environ["ATLATICA_GRAPH_DB"] = str(graph)
     try:
-        ret_main = importlib.reload(importlib.import_module("knowledge.atlatica.retrieval.main"))
+        ret_main = importlib.import_module("knowledge.atlatica.retrieval.main")
         app = ret_main.create_app(embedder=emb, use_default_embedder=False)
         body = TestClient(app).get("/api/v1/concepts/search",
                                    params={"q": "which system supplies the exchange rates"}).json()
@@ -272,7 +269,6 @@ def semantic_client(retrieval_client, tmp_path_factory):
     old = os.environ.get("ATLATICA_GRAPH_DB")
     os.environ["ATLATICA_GRAPH_DB"] = str(graph)
     ret_main = importlib.import_module("knowledge.atlatica.retrieval.main")
-    ret_main = importlib.reload(ret_main)
     app = ret_main.create_app(embedder=_stub_embedder, use_default_embedder=False)
     yield TestClient(app)
     if old is not None:

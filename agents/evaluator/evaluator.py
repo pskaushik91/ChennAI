@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 from typing import Any, Optional
 
 from chennai_platform.contracts import (
@@ -37,6 +36,7 @@ from chennai_platform.contracts import (
 )
 from chennai_platform.observability import get_logger
 from chennai_platform.shared import model_call_kwargs
+from chennai_platform.shared.settings import load_settings
 
 from .checks import code_checks
 from .roster import render
@@ -45,7 +45,9 @@ logger = get_logger("evaluator")
 
 #: The prompt is now ~1.5k characters, and measured latency is a few seconds. 45s existed to cover a
 #: 14k prompt that no longer exists; leaving it there would just delay a hung call.
-EVALUATOR_TIMEOUT_SECONDS = float(os.environ.get("EVALUATOR_TIMEOUT_SECONDS", "20"))
+#: From config/services.toml (+ EVALUATOR_TIMEOUT_SECONDS) via load_settings() (P66); a module
+#: constant only until T4.7, because tests patch it.
+EVALUATOR_TIMEOUT_SECONDS = load_settings().timeouts.evaluator
 
 #: Guard against the 14k regression creeping back. Real turns measure ~4.0-4.6k (the system prompt
 #: is ~2.8k of that, the roster ~1.3k), and 13.7k is what took 96s and timed out. Asserted in tests,

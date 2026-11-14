@@ -7,14 +7,8 @@ them into code is that the answers must be facts, not opinions.
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-
-import pytest  # noqa: E402
-from chennai_platform.contracts import (  # noqa: E402
+import pytest
+from chennai_platform.contracts import (
     AgentResult,
     AgentStatus,
     Claim,
@@ -22,7 +16,7 @@ from chennai_platform.contracts import (  # noqa: E402
     ToolCallRecord,
 )
 
-from agents.evaluator import code_checks  # noqa: E402
+from agents.evaluator import code_checks
 
 
 def _claim(tool: str = "credit_risk.get_nse", **over) -> Claim:

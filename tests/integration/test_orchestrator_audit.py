@@ -8,15 +8,10 @@ shows up here.
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-
-import pytest  # noqa: E402
-from chennai_platform.contracts import (  # noqa: E402
+import pytest
+from chennai_platform.contracts import (
     AgentResult,
     AgentStatus,
     Claim,
@@ -25,7 +20,7 @@ from chennai_platform.contracts import (  # noqa: E402
     ToolCallRecord,
 )
 
-import agents.orchestrator.orchestrator as orch  # noqa: E402
+import agents.orchestrator.orchestrator as orch
 
 pytestmark = pytest.mark.anyio
 

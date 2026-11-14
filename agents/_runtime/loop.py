@@ -15,7 +15,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
-from chennai_platform.contracts import AgentResult, AgentStatus, Claim
+from chennai_platform.contracts import AgentErrorCode, AgentResult, AgentStatus, Claim
 from chennai_platform.observability import get_logger
 from chennai_platform.shared import model_call_kwargs, snapshot_dates_sentence
 from simpleeval import EvalWithCompoundTypes
@@ -25,6 +25,7 @@ from .guard import ToolFirstGuard
 from .ledger import records_for
 from .resolver import RegistryResolver
 from .results import material_findings_directive
+from .tools import RuntimeTool
 
 logger = get_logger("agent-runtime")
 
@@ -46,6 +47,10 @@ _CALC_FUNCS: dict[str, Any] = {
     "sorted": sorted,
 }
 _CALC_ITERS = 6
+
+#: Sent once when a bounded tool loop runs out of iterations, asking for the answer with what it has.
+#: Shared with the orchestrator's enrichment loop; T4.3 folds both loops into one.
+FINAL_ANSWER_NUDGE = "Now write the final answer for the user."
 
 
 def _calculate(expression: str, names: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -107,7 +112,7 @@ def _extract_rows(grounded_data: dict[str, Any]) -> list[dict[str, Any]]:
 _CALCULATOR_TOOL = {
     "type": "function",
     "function": {
-        "name": "calculate",
+        "name": RuntimeTool.CALCULATE,
         "description": (
             "Evaluate an EXACT arithmetic/statistics expression. You MUST use this for ANY "
             "computation — average, sum, median, count, ratio, percentage, min/max, stdev — and "
@@ -177,7 +182,7 @@ class AgentSpec:
 _RESOLVE_TOOL = {
     "type": "function",
     "function": {
-        "name": "resolve_counterparty",
+        "name": RuntimeTool.RESOLVE,
         "description": (
             "Resolve a counterparty business name or alias (e.g. 'Goldman', 'Deutsche Bank') to "
             "its canonical counterparty_id. Call this first when the user names a counterparty by "
@@ -293,7 +298,7 @@ async def _execute_tool_call(
     correlation_id: str,
     resolutions: dict[str, dict],
 ) -> dict:
-    if name == "resolve_counterparty":
+    if name == RuntimeTool.RESOLVE:
         asked = str(arguments.get("name", ""))
         res = resolver.resolve(asked)
         payload = {"status": res.status, "counterparty_id": res.counterparty_id, "candidates": res.candidates}
@@ -303,7 +308,7 @@ async def _execute_tool_call(
             # reaches `tools_used`, but it is exactly the step a user wants to see: proof the
             # name they typed was matched to a canonical entity before anything was fetched.
             invocations.append(
-                ToolInvocation(tool="resolve_counterparty", ok=True, arguments=dict(arguments))
+                ToolInvocation(tool=RuntimeTool.RESOLVE, ok=True, arguments=dict(arguments))
             )
             # Remember alias -> canonical entity so narration knows the business name the user
             # typed and the demo display name in the rows are the SAME counterparty.
@@ -321,10 +326,10 @@ async def _execute_tool_call(
             # not tell the system had never looked. Root rule 3 requires the limitation be stated.
             invocations.append(
                 ToolInvocation(
-                    tool="resolve_counterparty",
+                    tool=RuntimeTool.RESOLVE,
                     ok=False,
-                    error_code=("ENTITY_AMBIGUOUS" if res.status == "ambiguous"
-                                else "ENTITY_NOT_FOUND"),
+                    error_code=(AgentErrorCode.ENTITY_AMBIGUOUS if res.status == "ambiguous"
+                                else AgentErrorCode.ENTITY_NOT_FOUND),
                     error_message=asked,
                     arguments=dict(arguments),
                 )
@@ -343,7 +348,7 @@ async def _execute_tool_call(
             return {"ok": True, "data": inv.data}
         return {"ok": False, "error_code": inv.error_code, "error_message": inv.error_message}
 
-    return {"ok": False, "error_code": "UNKNOWN_TOOL", "error_message": f"Tool '{name}' not available."}
+    return {"ok": False, "error_code": AgentErrorCode.UNKNOWN_TOOL, "error_message": f"Tool '{name}' not available."}
 
 
 async def _narrate(
@@ -407,7 +412,7 @@ async def _narrate(
                 args = json.loads(tc.function.arguments or "{}")
             except json.JSONDecodeError:
                 args = {}
-            is_calc = tc.function.name == "calculate"
+            is_calc = tc.function.name == RuntimeTool.CALCULATE
             result = (
                 _calculate(str(args.get("expression", "")), calc_names)
                 if is_calc
@@ -417,10 +422,10 @@ async def _narrate(
                 # The aggregate the answer quotes was computed HERE. Recording it (P58) is what
                 # lets the audit show the exact expression behind a total the user is reading.
                 invocations.append(ToolInvocation(
-                    tool="calculate" if is_calc else tc.function.name,
+                    tool=RuntimeTool.CALCULATE if is_calc else tc.function.name,
                     ok=bool(result.get("ok", False)),
                     arguments=dict(args),
-                    error_code=None if result.get("ok") else "CALC_ERROR",
+                    error_code=None if result.get("ok") else AgentErrorCode.CALC_ERROR,
                 ))
             messages.append(
                 {"role": "tool", "tool_call_id": tc.id, "name": tc.function.name,
@@ -429,7 +434,7 @@ async def _narrate(
     # Exhausted calc iterations — ask for the final answer with the computed values in context.
     resp = await llm.chat.completions.create(
         model=model, temperature=0,
-        messages=messages + [{"role": "user", "content": "Now write the final answer for the user."}],
+        messages=messages + [{"role": "user", "content": FINAL_ANSWER_NUDGE}],
         **model_call_kwargs(model),
     )
     return (resp.choices[0].message.content or "").strip()

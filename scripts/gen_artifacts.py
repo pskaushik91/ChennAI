@@ -19,6 +19,7 @@ without loading 900-1600 lines (root CLAUDE.md "Documentation architecture", P57
 
 Generated artifacts (written, committed to git):
   - ``interfaces/analyst-ui/src/components/architecture.generated.ts``
+  - ``interfaces/analyst-ui/src/endpoints.generated.ts`` (from ``config/services.toml``)
   - ``docs/contracts/tool-catalogue.md``
   - the marked block inside ``mcp/CLAUDE.md``
   - the index block inside ``docs/architecture/decisions.md``
@@ -42,23 +43,31 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from chennai_platform.shared.settings import load_settings
+
 ROOT = Path(__file__).resolve().parent.parent
 
-# Import paths for the sources of truth. Each service is its own package rooted at its
-# component directory, mirroring how it is started in scripts/dev_up.sh.
-_SERVICE_MODULES: dict[str, tuple[str, str]] = {
-    "madrisk-credit": ("services/madrisk-credit", "madrisk_app.main"),
-    "stress-analyzer": ("services/stress-analyzer", "stress_app.main"),
-    "lms": ("services/limmon", "limmon_app.main"),
-    "marina": ("services/marina", "marina_app.main"),
-    "atlas-lineage": ("services/atlas-lineage", "atlas_app.main"),
-    "work-management": ("services/work-management", "work_app.main"),
-}
-_RETRIEVAL_MODULE = ("knowledge/atlatica/retrieval", "main")
+# Import paths for the sources of truth come from config/services.toml (P66): each service is its
+# own package rooted at its `app_dir`, imported as the module half of its uvicorn `target` —
+# exactly how scripts/dev_up.sh starts it.
+
+
+def _service_modules() -> dict[str, tuple[str, str]]:
+    """``{source_system: (app_dir, module)}`` for every simulator, in config order."""
+    return {
+        p.source_system: (p.app_dir, p.target.split(":")[0])
+        for p in load_settings().processes.values() if p.group == "simulators"
+    }
+
+
+def _retrieval_module() -> tuple[str, str]:
+    p = load_settings().processes["atlatica-retrieval"]
+    return p.app_dir, p.target.split(":")[0]
 
 AGENT_NAMES = ["nse-stress", "limmon", "jira", "capital-rwa", "gsst-hvar", "release-notes"]
 
 GENERATED_TS = ROOT / "interfaces/analyst-ui/src/components/architecture.generated.ts"
+ENDPOINTS_TS = ROOT / "interfaces/analyst-ui/src/endpoints.generated.ts"
 TOOL_CATALOGUE = ROOT / "docs/contracts/tool-catalogue.md"
 GATEWAY_CLAUDE_MD = ROOT / "mcp/CLAUDE.md"
 DECISIONS_MD = ROOT / "docs/architecture/decisions.md"
@@ -185,7 +194,7 @@ def collect() -> Model:
     ports = {s["source_system_id"]: s for s in canonical["source_systems"]}
 
     services = []
-    for sid, (component_dir, module_name) in _SERVICE_MODULES.items():
+    for sid, (component_dir, module_name) in _service_modules().items():
         app = _app_of(_import_from(component_dir, module_name))
         meta = ports[sid]
         services.append(
@@ -197,7 +206,7 @@ def collect() -> Model:
             )
         )
 
-    retrieval = _routes(_app_of(_import_from(*_RETRIEVAL_MODULE)))
+    retrieval = _routes(_app_of(_import_from(*_retrieval_module())))
 
     return Model(
         tools=tools,
@@ -296,6 +305,29 @@ def render_ts(model: Model) -> str:
     return "\n".join(lines)
 
 
+def render_endpoints_ts() -> str:
+    """The UI's process endpoints, from config/services.toml (T1.4, P66).
+
+    Read by src/api.ts (the API base default), vite.config.ts (the dev-server port) and
+    playwright.config.ts (the browser suite's baseURL), so none of them holds a port literal.
+    """
+    procs = load_settings().processes
+    api, ui = procs["chennai-api"], procs["analyst-ui"]
+    return "\n".join([
+        f"// {BANNER}",
+        "//",
+        "// Local process endpoints from config/services.toml — the one definition of every port.",
+        "",
+        "/** The public API's local base URL; `VITE_API_BASE_URL` overrides it at build time. */",
+        f"export const API_BASE_DEFAULT = {_ts_str(api.base_url)};",
+        "/** The Vite dev server's port. */",
+        f"export const UI_PORT = {ui.port};",
+        "/** The chat UI's local origin; the browser suite's `baseURL` (`UI_URL` overrides it). */",
+        f"export const UI_ORIGIN = {_ts_str(ui.base_url)};",
+        "",
+    ])
+
+
 def render_tool_catalogue(model: Model) -> str:
     lines = [
         "# MCP Tool Catalogue",
@@ -350,7 +382,7 @@ def render_tool_catalogue(model: Model) -> str:
             lines.append(f"- `{endpoint}`")
         lines.append("")
 
-    lines.append("### Atlatica Retrieval — port 8200")
+    lines.append(f"### Atlatica Retrieval — port {load_settings().processes['atlatica-retrieval'].port}")
     lines.append("")
     lines += [f"- `{endpoint}`" for endpoint in model.retrieval_endpoints]
     lines.append("")
@@ -496,6 +528,7 @@ def render_all(model: Model) -> dict[Path, str]:
 
     return {
         GENERATED_TS: render_ts(model),
+        ENDPOINTS_TS: render_endpoints_ts(),
         TOOL_CATALOGUE: render_tool_catalogue(model),
         GATEWAY_CLAUDE_MD: _splice(
             GATEWAY_CLAUDE_MD.read_text(), "tool-registry", render_gateway_block(model)

@@ -6,18 +6,18 @@ import sqlite3
 from pathlib import Path
 from typing import Optional
 
-from .settings import DB_PATH
+from .settings import db_path
 
 
 def connect(path: Optional[Path] = None) -> sqlite3.Connection:
-    conn = sqlite3.connect(str(path or DB_PATH))
+    conn = sqlite3.connect(str(path or db_path()))
     conn.row_factory = sqlite3.Row
     return conn
 
 
 def db_ready(path: Optional[Path] = None) -> bool:
     """True when the DB exists and has seeded exposure rows."""
-    p = path or DB_PATH
+    p = path or db_path()
     if not Path(p).exists():
         return False
     try:

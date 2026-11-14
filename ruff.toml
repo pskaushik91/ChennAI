@@ -28,14 +28,64 @@ extend-exclude = [
 #   I         import sorting, so ordering never shows up in a review diff
 #   B         bugbear: mutable defaults, bare zip, missing raise-from
 #   ASYNC     blocking calls on the async agent/API path — a live-behaviour concern here (P45)
+#   PLR0913 / PLR0915 / C901   structural size limits — the lint-time mirror of the
+#             tests/structure guard suite (refactor plan T0.4, P65): max 6 arguments, pylint's
+#             default 50 statements, cyclomatic complexity 12
+#   TID251    `os.environ` / `os.getenv` banned outside the settings readers (Standard 1)
+#   SLF001    no reaching into another object's private members
+#   PLC0415   imports at module top level, so dependencies are visible (Standard 3)
 # Not selected: UP (221 findings, almost all Optional[X] -> X | None cosmetics) and the broader
 # RUF/S/PERF families. They can be added later on their own evidence.
-select = ["E4", "E7", "E9", "E402", "F", "I", "B", "ASYNC"]
+select = [
+    "E4", "E7", "E9", "E402", "F", "I", "B", "ASYNC",
+    "PLR0913", "PLR0915", "C901", "TID251", "SLF001", "PLC0415",
+]
+
+[lint.pylint]
+max-args = 6
+
+[lint.mccabe]
+max-complexity = 12
+
+[lint.flake8-tidy-imports.banned-api]
+"os.environ".msg = "Read the environment only in chennai_platform.shared.settings / config (Standard 1)."
+"os.getenv".msg = "Read the environment only in chennai_platform.shared.settings / config (Standard 1)."
 
 [lint.per-file-ignores]
 # Seed generators and eval scripts build dict/list fixtures where an intermediate binding documents
 # the shape being assembled; that is not the same defect as a stray unused local in agent logic.
-"data/seeds/*.py" = ["F841"]
+"data/seeds/*.py" = ["F841", "PLR0913", "PLR0915", "C901"]  # exempt from size limits, as in tests/structure
+
+# Tests patch internals, mirror signatures in doubles, and import lazily inside fixtures by design.
+"tests/**/*.py" = ["SLF001", "PLC0415", "TID251", "PLR0913"]
+
+# The environment readers, permanently (Standard 1's "read config at the edge").
+"platform/chennai_platform/shared/config.py" = ["TID251"]
+"platform/chennai_platform/shared/settings.py" = ["TID251"]
+"platform/chennai_platform/contracts/faults.py" = ["TID251"]
+
+# ---- Offenders that existed at T0.4. These mirror tests/structure/allowlist.toml: each line names
+# the task that removes it, and must shrink as those tasks land — never grow without an ADR. -------
+# Env reads at import time (R-02). T1.1 removed most; gateway.py keeps a TID251 noqa on its
+# `dict(os.environ)` stdio child-env passthrough.
+"agents/_runtime/gateway.py" = ["PLC0415"]                     # lazy `mcp` imports → T4.5
+"agents/evaluator/evaluator.py" = ["PLR0913"]                  # → T4.7
+"agents/orchestrator/orchestrator.py" = ["PLR0913", "PLR0915", "C901"]  # sizes → T5.x
+"knowledge/atlatica/ingestion/ingest.py" = ["PLC0415", "PLR0913", "C901"]  # sizes → T2.5
+"mcp/shared-gateway/gateway_app/stdio_server.py" = ["TID251"]  # → T2.4
+# Circular / lazy imports (R-22) → T3.1; other lazy imports → the task that owns the module.
+"agents/evaluator/roster.py" = ["PLC0415"]
+"mcp/shared-gateway/gateway_app/invoke.py" = ["PLC0415"]       # → T2.4
+"knowledge/atlatica/retrieval/main.py" = ["PLC0415", "PLR0915", "C901"]  # → T2.1 / T2.5
+# Wide or long functions (R-31, R-33).
+"agents/_runtime/loop.py" = ["PLR0913"]                        # → T4.4
+"agents/*/agent.py" = ["PLR0913", "C901"]                      # → T4.6
+"data/canonical/loader.py" = ["C901"]                          # unowned in the plan; see P65
+"interfaces/api/api_app/main.py" = ["PLR0915", "C901"]         # → T6.1
+"scripts/eval_live.py" = ["PLR0915"]                           # → T1.4
+# Simulator `create_app`s: nested route closures (→ T2.3). Route handlers' parameters ARE the query
+# surface, so PLR0913 stays exempt in main.py modules after T2.3, as it is in the guard suite.
+"services/*/*_app/main.py" = ["PLR0913", "PLR0915", "C901", "PLC0415"]
 
 [format]
 # Not enforced on edit. `make format` normalises the tree on request; see the ADR for why a

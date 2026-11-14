@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import os
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
 from dotenv import load_dotenv
+
+from .settings import load_settings
 
 # ChennAI/.env lives at the repo root: shared -> chennai_platform -> platform -> ChennAI
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -23,7 +26,7 @@ _ENV_PATH = _REPO_ROOT / ".env"
 _MODELS_PATH = _REPO_ROOT / "config" / "models.toml"
 
 
-def _load_models_file() -> dict[str, Any]:
+def _read_models_toml() -> dict[str, Any]:
     """Read `config/models.toml`. A missing or malformed file is not fatal — the environment can
     supply everything — but it must never fail silently in a way that hides a typo, so the error
     names the file."""
@@ -38,23 +41,50 @@ def _load_models_file() -> dict[str, Any]:
         ) from e
 
 
-_MODELS = _load_models_file()
+@dataclass(frozen=True)
+class ModelsFile:
+    """The committed model policy in `config/models.toml` (P61) — names only, never secrets."""
+
+    default_model: Optional[str]
+    #: Phase 3 (P29): the fixed set of models the UI may select per agent, enforced at the API
+    #: boundary. Any model added here must be checked against `model_call_kwargs()` in .llm —
+    #: Luna, for one, cannot call tools without a per-model parameter (P50).
+    selectable: frozenset[str]
+    #: Provider capability quirks by model name, consumed by `.llm.model_call_kwargs` (P50, P61).
+    call_kwargs: Mapping[str, Mapping[str, object]]
+    evaluator_model: Optional[str]
+    evaluator_reasoning_effort: Optional[str]
 
 
-# Phase 3 (P29): the fixed set of models the UI may select per agent. Enforced at the
-# API boundary (a disallowed model -> VALIDATION_ERROR); the contract stays transport-neutral.
-# P61 moved the list out of this file into `config/models.toml` — the names are configuration, not
-# source. Any model added there must also be checked against `model_call_kwargs()` in .llm — Luna,
-# for one, cannot call tools without a per-model parameter (P50).
-ALLOWED_MODELS: frozenset[str] = frozenset(
-    _MODELS.get("selectable", {}).get("models", []) or {"gpt-5.4-nano"}
-)
+def load_models_file() -> ModelsFile:
+    """Read `config/models.toml` on every call — never cached at import (T1.2, P66)."""
+    raw = _read_models_toml()
+    selectable = raw.get("selectable", {})
+    evaluator = raw.get("evaluator", {})
+    return ModelsFile(
+        default_model=str(raw.get("defaults", {}).get("model", "")).strip() or None,
+        selectable=frozenset(selectable.get("models", []) or []),
+        call_kwargs={name: dict(kw) for name, kw in (selectable.get("call_kwargs", {}) or {}).items()},
+        evaluator_model=str(evaluator.get("model", "")).strip() or None,
+        evaluator_reasoning_effort=str(evaluator.get("reasoning_effort", "")).strip() or None,
+    )
 
-#: Provider capability quirks by model name, consumed by `.llm.model_call_kwargs` (P50, moved P61).
-MODEL_CALL_KWARGS: dict[str, dict[str, object]] = {
-    name: dict(kwargs)
-    for name, kwargs in (_MODELS.get("selectable", {}).get("call_kwargs", {}) or {}).items()
-}
+
+def allowed_models() -> frozenset[str]:
+    """The UI-selectable models. An empty list is a configuration error, never a silent default:
+    the old fallback named a model in source, which root §4 / P61 forbid (BUG-9)."""
+    models = load_models_file().selectable
+    if not models:
+        raise RuntimeError(
+            "No selectable models configured: config/models.toml [selectable].models is empty or "
+            "missing. List at least one model there."
+        )
+    return models
+
+
+def model_call_kwargs_table() -> dict[str, dict[str, object]]:
+    """A fresh copy of `[selectable.call_kwargs]` — the per-model provider quirks (P50)."""
+    return {name: dict(kw) for name, kw in load_models_file().call_kwargs.items()}
 
 
 @dataclass(frozen=True)
@@ -81,6 +111,8 @@ class Config:
     #: make reasoning mandatory and slow by default; this is the knob that keeps the check
     #: inside its timeout. Provider-neutral and unset by default, so it is a no-op.
     evaluator_reasoning_effort: Optional[str] = None
+    #: Per-request bound on one LLM call (`LLM_TIMEOUT_SECONDS`, default 60 in config/services.toml).
+    timeout_seconds: float = 60.0
 
     @property
     def evaluator_enabled(self) -> bool:
@@ -102,20 +134,18 @@ def load_config() -> Config:
 
     api_key = os.environ.get("OPENAI_API_KEY", "").strip()
     # Env wins over the file, so a deployment can pin a model without editing the repo (P61).
-    model = (os.environ.get("OPENAI_MODEL", "").strip()
-             or str(_MODELS.get("defaults", {}).get("model", "")).strip())
+    models = load_models_file()
+    model = os.environ.get("OPENAI_MODEL", "").strip() or models.default_model or ""
     base_url = os.environ.get("OPENAI_BASE_URL", "").strip() or None
     embed_model = os.environ.get("OPENAI_EMBED_MODEL", "").strip() or None
     # EVALUATOR_API_KEY is the provider-neutral name; OPENROUTER_API_KEY is accepted as a
     # fallback so an existing OpenRouter setup works without renaming anything.
     eval_key = (os.environ.get("EVALUATOR_API_KEY", "").strip()
                 or os.environ.get("OPENROUTER_API_KEY", "").strip() or None)
-    _eval_file = _MODELS.get("evaluator", {})
-    eval_model = (os.environ.get("EVALUATOR_MODEL", "").strip()
-                  or str(_eval_file.get("model", "")).strip() or None)
+    eval_model = os.environ.get("EVALUATOR_MODEL", "").strip() or models.evaluator_model
     eval_base_url = os.environ.get("EVALUATOR_BASE_URL", "").strip() or None
     eval_effort = (os.environ.get("EVALUATOR_REASONING_EFFORT", "").strip()
-                   or str(_eval_file.get("reasoning_effort", "")).strip() or None)
+                   or models.evaluator_reasoning_effort)
 
     missing = [
         name
@@ -134,4 +164,5 @@ def load_config() -> Config:
     return Config(openai_api_key=api_key, openai_model=model, openai_base_url=base_url,
                   openai_embed_model=embed_model, evaluator_api_key=eval_key,
                   evaluator_model=eval_model, evaluator_base_url=eval_base_url,
-                  evaluator_reasoning_effort=eval_effort)
+                  evaluator_reasoning_effort=eval_effort,
+                  timeout_seconds=load_settings().timeouts.llm)

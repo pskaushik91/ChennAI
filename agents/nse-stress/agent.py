@@ -13,7 +13,7 @@ from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQual
 from chennai_platform.shared import format_pct, format_usd_billions
 from chennai_platform.shared.formatting import format_fx_money
 
-# Import the shared runtime (repo root is on sys.path).
+# Import the shared runtime (the repo root is an import root: pytest.ini / PYTHONPATH).
 from agents._runtime import (
     AgentSpec,
     GatewayToolClient,
@@ -25,18 +25,23 @@ from agents._runtime import (
 )
 from agents._runtime.gateway import ToolInvocation
 from agents._runtime.loop import run_agent
+from agents.domain.labels import source_label
+from agents.domain.thresholds import (
+    BREACH_UTILIZATION_PCT,
+    WARNING_UTILIZATION_PCT,
+    utilization_flag,
+)
+from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "nse-stress"
-WARNING_THRESHOLD = 85.0
-BREACH_THRESHOLD = 100.0
-NSE_TOOL = "credit_risk.get_nse"
-PRODUCTS_TOOL = "credit_risk.get_exposure_products"
-LIST_TOOL = "credit_risk.list_counterparties"
-OVERVIEW_TOOL = "credit_risk.get_utilization_overview"
-STRESS_TOOL = "stress.get_scenario"
-STRESS_LIST_TOOL = "stress.list_scenarios"
-INTRADAY_TOOL = "credit_risk.get_intraday"
-FX_TOOL = "marina.get_fx_rates"
+NSE_TOOL = GatewayTool.NSE
+PRODUCTS_TOOL = GatewayTool.EXPOSURE_PRODUCTS
+LIST_TOOL = GatewayTool.LIST_COUNTERPARTIES
+OVERVIEW_TOOL = GatewayTool.UTILIZATION_OVERVIEW
+STRESS_TOOL = GatewayTool.SCENARIO
+STRESS_LIST_TOOL = GatewayTool.LIST_SCENARIOS
+INTRADAY_TOOL = GatewayTool.INTRADAY
+FX_TOOL = GatewayTool.FX_RATES
 
 CAPABILITY_NUDGE = (
     "Here's what I can help with right now: NSE utilization vs. approved limits for a counterparty, "
@@ -98,14 +103,6 @@ SYSTEM_PROMPT = (
 )
 
 
-def _flag_for(util_pct: float) -> str:
-    if util_pct > BREACH_THRESHOLD:
-        return "BREACH"
-    if util_pct > WARNING_THRESHOLD:
-        return "WARNING"
-    return "OK"
-
-
 def _build_result(
     guard: ToolFirstGuard, invocations: list[ToolInvocation], correlation_id: str
 ) -> tuple[AgentStatus, list[Claim], list[str], list[str]]:
@@ -126,7 +123,8 @@ def _build_result(
             # Report it honestly, then nudge toward what IS available — never fabricate.
             last = failed[-1]
             limitation = (
-                f"I couldn't pull that from {last.tool} (source: MadRisk Credit) — {last.error_code}. "
+                f"I couldn't pull that from {last.tool} (source: {source_label('madrisk-credit')}) — "
+                f"{last.error_code}. "
                 + CAPABILITY_NUDGE
             )
             return AgentStatus.FAILED, [], [], [limitation]
@@ -166,16 +164,16 @@ def _build_result(
         claims.extend(_nse_claims(d, label_dates=multi_date))
 
     util = float(data["utilization_pct"])
-    flag = _flag_for(util)
+    flag = utilization_flag(util)
     warnings: list[str] = []
     if flag == "WARNING":
         warnings.append(
-            f"Utilization {format_pct(util)} exceeds the {int(WARNING_THRESHOLD)}% warning threshold "
-            f"(but is at or below {int(BREACH_THRESHOLD)}%): WARNING, not a breach."
+            f"Utilization {format_pct(util)} exceeds the {int(WARNING_UTILIZATION_PCT)}% warning threshold "
+            f"(but is at or below {int(BREACH_UTILIZATION_PCT)}%): WARNING, not a breach."
         )
     elif flag == "BREACH":
         warnings.append(
-            f"Utilization {format_pct(util)} exceeds the {int(BREACH_THRESHOLD)}% limit: BREACH."
+            f"Utilization {format_pct(util)} exceeds the {int(BREACH_UTILIZATION_PCT)}% limit: BREACH."
         )
 
     # Optional product breakdown if the loop fetched it.
@@ -207,7 +205,7 @@ def _nse_claims(data: dict, label_dates: bool = False) -> list[Claim]:
     limit = float(data["limit_usd"])
     util = float(data["utilization_pct"])
     collateral = float(data["collateral_usd"])
-    flag = _flag_for(util)
+    flag = utilization_flag(util)
     # Phase 4 (WS1): FX-aware money display — native + USD + rate for non-USD booking currencies.
     ccy = data.get("currency", "USD")
     rate = data.get("fx_rate_used")
@@ -317,7 +315,7 @@ def _build_overview_result(
     claims: list[Claim] = []
     for it in items:
         util = float(it["utilization_pct"])
-        flag = _flag_for(util)
+        flag = utilization_flag(util)
         entity = it.get("entity_type", "")
         claims.append(
             Claim(
@@ -346,7 +344,7 @@ def build_spec() -> AgentSpec:
         system_prompt=SYSTEM_PROMPT,
         gateway_tool_names=[NSE_TOOL, PRODUCTS_TOOL, LIST_TOOL, OVERVIEW_TOOL,
                             STRESS_TOOL, STRESS_LIST_TOOL, INTRADAY_TOOL, FX_TOOL,
-                            "lineage.get_metadata"],
+                            GatewayTool.METADATA],
         result_builder=_build_result,
         capability_message=CAPABILITY_MESSAGE,
     )

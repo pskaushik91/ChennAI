@@ -5,7 +5,7 @@ PY := ./.venv/bin/python
 PIP := ./.venv/bin/pip
 RUFF := ./.venv/bin/ruff
 
-.PHONY: help setup seeds ingest ingest-full dev-up dev-down test test-contract eval eval-fast eval-live gate model-check gen gen-check lint lint-fix format format-check typecheck-ui ui-install ui-test clean
+.PHONY: help setup seeds ingest ingest-full dev-up dev-down test test-contract test-structure eval eval-fast eval-live gate model-check gen gen-check lint lint-fix format format-check typecheck-ui ui-install ui-test clean
 
 help:
 	@echo "ChennAI targets:"
@@ -24,6 +24,7 @@ help:
 	@echo "  format-check report formatting drift without writing"
 	@echo "  typecheck-ui tsc --noEmit over the chat UI"
 	@echo "  test         run all pytest suites (includes eval)"
+	@echo "  test-structure  structural guards: config literals, layering, one client, sizes (P65)"
 	@echo "  eval-fast    routing/tool/grounding eval — no seeds, no stack, zero skips (P52)"
 	@echo "  eval         full eval incl. S7-S9 cross-domain on real tool output (needs stack)"
 	@echo "  eval-live    S7-S9 against the configured model — 3 turns (needs .env + stack)"
@@ -34,7 +35,7 @@ help:
 setup:
 	test -d .venv || python3 -m venv .venv
 	$(PIP) install --quiet --upgrade pip
-	$(PIP) install --quiet -e './platform[dev]'
+	$(PIP) install --quiet -c constraints.txt -e './platform[dev]'
 	cd interfaces/analyst-ui && npm install --no-audit --no-fund --loglevel=error
 
 seeds:
@@ -93,6 +94,12 @@ test:
 test-contract:
 	PYTHONPATH=$(CURDIR) $(PY) -m pytest tests/contract -q
 
+# Structural guard suite (P65): pure AST + git, no stack, no model, ~1s. Enforces the coding
+# standards in CODE_REFACTOR_IMPLEMENTATION_PLAN.md Appendix A; current offenders are listed in
+# tests/structure/allowlist.toml with the task that removes each. Also run by the Stop hook.
+test-structure:
+	PYTHONPATH=$(CURDIR) $(PY) -m pytest tests/structure -q
+
 # Evaluation suite (P52). Three scopes, split by what they depend on — because a suite that can
 # silently skip must never be the thing guarding a change.
 #   eval-fast  no seeds, no stack, no model, and EVAL_FAIL_ON_SKIP makes any skip a failure.
@@ -109,7 +116,7 @@ eval:
 	PYTHONPATH=$(CURDIR) $(PY) -m pytest tests/evaluation -q -rs
 
 eval-live:
-	PYTHONPATH=$(CURDIR) $(PY) scripts/eval_live.py
+	PYTHONPATH=$(CURDIR):$(CURDIR)/tests/evaluation $(PY) scripts/eval_live.py
 
 gate:
 	PYTHONPATH=$(CURDIR) $(PY) scripts/live_smoke.py

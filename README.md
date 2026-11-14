@@ -50,13 +50,12 @@ browser tab, so a new tab shows it again.
 
 ## Ports
 
-| Service | Port |
-|---|---|
-| Chat UI (Vite dev server) | 5173 |
-| Public query API | 8400 |
-| Shared MCP gateway | 8300 |
-| Atlatica retrieval | 8200 |
-| Source-system simulators | 8101–8106 |
+Every port, host and start command is defined once, in [`config/services.toml`](config/services.toml)
+(P66) — `make dev-up`, the Python services and the UI all read it. To list them:
+
+```bash
+./.venv/bin/python -m chennai_platform.shared.settings_cli --processes
+```
 
 ## Testing
 

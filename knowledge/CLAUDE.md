@@ -9,7 +9,7 @@ through one retrieval API. Two halves under `atlatica/`:
 - **`ingestion/`** — an offline CLI ("AI Data Import") that reads the complete metadata export from
   the atlas-lineage **REST API** (never its SQLite) and builds the graph. Idempotent; delta upsert by
   default with `--full` for a wipe-and-rebuild (P27). Also writes embeddings and AI-variance signals.
-- **`retrieval/`** — a FastAPI service (port **8200**) that is **the only agent-facing adapter to the
+- **`retrieval/`** — a FastAPI service (port in `config/services.toml`) that is **the only agent-facing adapter to the
   graph store** (root rule 2): concept search, entity resolution, lineage traversal, variance.
 
 Storage is a private **libSQL** database (P25) with `nodes`/`edges` tables and recursive CTEs for

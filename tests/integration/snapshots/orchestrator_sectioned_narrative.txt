@@ -1,0 +1,9 @@
+**MadRisk Credit + Stress Analyzer**
+
+NSE is $1.23B, rising to $1.50B under stress.
+
+---
+
+**LimMon**
+
+Utilization sits at 92.0% (WARNING).

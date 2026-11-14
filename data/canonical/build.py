@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from chennai_platform.shared import ANCHOR_AS_OF_DATE, SNAPSHOT_DATES
+from chennai_platform.shared.settings import load_settings
 
 REGISTRY_PATH = Path(__file__).resolve().parent / "registry.json"
 
@@ -216,13 +217,19 @@ def build_registry() -> dict:
     if missing:
         raise ValueError(f"snapshot dates outside the daily calendar: {missing}")
 
+    # Ports come from config/services.toml, their one definition (P66); display names stay here.
+    settings = load_settings()
     source_systems = [
-        {"source_system_id": "madrisk-credit", "display_name": "MadRisk Credit", "port": 8101},
-        {"source_system_id": "stress-analyzer", "display_name": "Stress Analyzer", "port": 8102},
-        {"source_system_id": "lms", "display_name": "LimMon", "port": 8103},
-        {"source_system_id": "marina", "display_name": "Marina Data", "port": 8104},
-        {"source_system_id": "atlas-lineage", "display_name": "Atlas / Lineage", "port": 8105},
-        {"source_system_id": "work-management", "display_name": "JIRA / Confluence (Quill)", "port": 8106},
+        {"source_system_id": sid, "display_name": name,
+         "port": settings.by_source_system(sid).port}
+        for sid, name in (
+            ("madrisk-credit", "MadRisk Credit"),
+            ("stress-analyzer", "Stress Analyzer"),
+            ("lms", "LimMon"),
+            ("marina", "Marina Data"),
+            ("atlas-lineage", "Atlas / Lineage"),
+            ("work-management", "JIRA / Confluence (Quill)"),
+        )
     ]
 
     releases = [

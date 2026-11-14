@@ -18,6 +18,11 @@ The two "real" tiers live **outside this tree**: the bounded **live-LLM smoke** 
 (`make model-check`, deliberately *not* part of `make gate` — see P51), and the **Playwright browser
 acceptance** suite is `interfaces/analyst-ui/e2e/`. UI component tests are vitest files co-located in
 `interfaces/analyst-ui/src/` (`make ui-test`), not here.
+- **`structure/`** — the **structural guard suite** (P65): pure `ast` + `git` checks that the coding
+  standards hold across every tree — no endpoint or env read outside settings, one LLM call site,
+  one gateway factory, one-way layering and no cycles, one roster, function size, prompt budget.
+  Offenders that predate it sit in `structure/allowlist.toml`, each naming the refactor task that
+  removes it; a new offender **and** a stale entry both fail. `make test-structure`, about a second.
 - **`evaluation/`** — adversarial tests that break the world on purpose (F1–F5) and verify transparent
   limitation reporting, **plus the routing / tool-selection / grounding evaluation (P52)**: one
   scenario table (`scenarios.py`) shared with the live runner, mechanical graders (`grading.py`),
@@ -28,6 +33,7 @@ acceptance** suite is `interfaces/analyst-ui/e2e/`. UI component tests are vites
 |---|---|---|
 | Unit (in components) | double | every change |
 | Contract | none | every schema change |
+| **Structure** (`make test-structure`) — coding-standard guards over every tree; allowlist shrinks, never grows without an ADR (P65) | none | every change; the Stop hook runs it |
 | Integration | double by default | after affected components change |
 | Evaluation (F1–F5) | double | with integration |
 | **Eval — fast** (`make eval-fast`) — routing, tool scope, graders + negative controls. No seeds, no stack, **no skips** | double | every change; the Stop hook runs it |
@@ -129,12 +135,16 @@ The full acceptance run, owned here and pointed to from the root `CLAUDE.md`:
 `make test` (deterministic: seed gate → round-trip → contract → agents → orchestrator → API → UI
 components → evaluation), `make ui-test` (vitest), then the Playwright suite, then `make gate` for the
 live smoke and `make eval-live` for the cross-domain evaluation. A **Stop hook**
-(`.claude/settings.json` → `scripts/eval_hook.sh`) runs `make eval-fast gen-check` when anything
-under `agents/`, `mcp/` or `platform/contracts/` changed, and exits 2 on failure so the output goes
+(`.claude/settings.json` → `scripts/eval_hook.sh`) runs `make test-structure` when any source tree
+changed and `make eval-fast gen-check` when anything under `agents/`, `mcp/` or `platform/contracts/`
+changed, and exits 2 on failure so the output goes
 back to the model rather than to the user. A **`PostToolUse` hook** (`scripts/format_hook.sh`, P56)
 applies ruff's safe fixes to each edited `.py` file and exits 2 with anything it cannot fix;
-`make lint` is the whole-tree equivalent. The final acceptance report must distinguish: checks that passed; live-model calls
-actually executed; browser flows actually executed; known external blockers. **Do not report full
+`make lint` is the whole-tree equivalent. Import roots are declared once, in the repo-root
+`pytest.ini` — never with a `sys.path` prelude (`structure/test_imports.py`). Prompt and
+code-rendered text is pinned byte-for-byte by `integration/test_prompt_snapshots.py`; only a
+deliberate prompt change regenerates it (`CHENNAI_UPDATE_SNAPSHOTS=1`).
+The final acceptance report must distinguish: checks that passed; live-model calls actually executed; browser flows actually executed; known external blockers. **Do not report full
 completion if any required check has not run or has failed** (root acceptance).
 
 If Playwright cannot run, record a blocker — never fake browser verification.

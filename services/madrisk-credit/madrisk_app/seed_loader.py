@@ -10,7 +10,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from .settings import DB_PATH, SEED_ARTIFACT
+from . import settings
 
 _SCHEMA = """
 CREATE TABLE counterparties (
@@ -61,7 +61,9 @@ CREATE INDEX idx_intraday_cp_date ON intraday_snapshots(counterparty_id, as_of_d
 """
 
 
-def load(db_path: Path = DB_PATH, artifact_path: Path = SEED_ARTIFACT) -> int:
+def load(db_path: Path | None = None, artifact_path: Path | None = None) -> int:
+    db_path = db_path or settings.db_path()
+    artifact_path = artifact_path or settings.seed_artifact()
     if not artifact_path.exists():
         raise FileNotFoundError(
             f"seed artifact not found at {artifact_path}. Run `python -m data.seeds.generate` first."
@@ -110,7 +112,7 @@ def load(db_path: Path = DB_PATH, artifact_path: Path = SEED_ARTIFACT) -> int:
 
 def main() -> None:
     n = load()
-    print(f"Loaded {n} exposure rows into {DB_PATH}")
+    print(f"Loaded {n} exposure rows into {settings.db_path()}")
 
 
 if __name__ == "__main__":

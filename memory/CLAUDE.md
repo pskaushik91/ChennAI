@@ -12,8 +12,9 @@ empty.
 
 ## Design
 - **Backend:** embedded libSQL local file via `libsql-client`
-  (`create_client_sync(url="file:…")`), path from `CHAT_MEMORY_DB` (default
-  `memory/_data/chat_memory.db`, git-ignored). The native `libsql-experimental`/`libsql` bindings do
+  (`create_client_sync(url="file:…")`). Path: an explicit `ConversationMemory(db_path=…)` wins;
+  otherwise `CHAT_MEMORY_DB`, else `[paths].chat_memory_db` in `config/services.toml`
+  (`memory/_data/chat_memory.db`, git-ignored) — read at construction (P66, BUG-4). The native `libsql-experimental`/`libsql` bindings do
   **not** build on Python 3.14; `libsql-client` does.
 - **`nodes`**(id, conversation_id, kind ∈ {conversation, turn, entity, fact}, key, label, data JSON,
   seq) with `UNIQUE(conversation_id, kind, key)` for upserts.

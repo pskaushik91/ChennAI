@@ -9,18 +9,12 @@ would otherwise see no evidence of.
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
+import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-
-import pytest  # noqa: E402
-
-from agents._runtime.gateway import ToolInvocation  # noqa: E402
-from agents._runtime.guard import ToolFirstGuard  # noqa: E402
-from agents._runtime.ledger import records_for  # noqa: E402
-from agents._runtime.loop import _execute_tool_call  # noqa: E402
+from agents._runtime.gateway import ToolInvocation
+from agents._runtime.guard import ToolFirstGuard
+from agents._runtime.ledger import records_for
+from agents._runtime.loop import _execute_tool_call
 
 pytestmark = pytest.mark.anyio
 

@@ -6,7 +6,7 @@ import sqlite3
 from pathlib import Path
 from typing import Optional
 
-from .settings import DB_PATH
+from .settings import db_path
 
 _COLS = ("limit_id, level, parent_id, counterparty_id, legal_entity_id, product_id, label, "
          "limit_usd, utilized_usd, utilization_pct, limit_type, breach_status, expiry_date, "
@@ -15,13 +15,13 @@ _COLS = ("limit_id, level, parent_id, counterparty_id, legal_entity_id, product_
 
 
 def connect(path: Optional[Path] = None) -> sqlite3.Connection:
-    conn = sqlite3.connect(str(path or DB_PATH))
+    conn = sqlite3.connect(str(path or db_path()))
     conn.row_factory = sqlite3.Row
     return conn
 
 
 def db_ready(path: Optional[Path] = None) -> bool:
-    p = path or DB_PATH
+    p = path or db_path()
     if not Path(p).exists():
         return False
     try:

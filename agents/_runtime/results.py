@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from typing import Callable
 
-from chennai_platform.contracts import AgentStatus, Claim, DataQuality
+from chennai_platform.contracts import AgentErrorCode, AgentStatus, Claim, DataQuality
 from chennai_platform.shared.formatting import format_fx_money
 
 from .gateway import ToolInvocation
 from .guard import ToolFirstGuard
+from .tools import RuntimeTool
 
 # Breach severity as stored by LimMon, ordered least → most severe. Ranking lives here (not in a
 # prompt) because "what is this counterparty's limit status?" is a CLASSIFICATION, and root rule 11
@@ -154,7 +155,7 @@ def build_standard_result(
         failed = [i for i in invocations if not i.ok]
         if failed:
             last = failed[-1]
-            if last.tool == "resolve_counterparty":
+            if last.tool == RuntimeTool.RESOLVE:
                 # Entity resolution failed and nothing was recovered, so this specialist has
                 # nothing to say. Report that plainly instead of returning a silent OK: on a
                 # cross-domain turn the orchestrator rolls this up to PARTIAL, which is what
@@ -162,7 +163,7 @@ def build_standard_result(
                 asked = (last.error_message or "").strip()
                 named = f" “{asked}”" if asked else ""
                 opening = (f"More than one counterparty matches{named}"
-                           if last.error_code == "ENTITY_AMBIGUOUS"
+                           if last.error_code == AgentErrorCode.ENTITY_AMBIGUOUS
                            else f"I couldn't identify a counterparty matching{named}")
                 return (
                     AgentStatus.FAILED, [], [],

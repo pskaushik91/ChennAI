@@ -1,0 +1,6 @@
+Hi! I'm ChennAI's **Release Notes** specialist for Bank of Madras's Counterparty Credit Risk technology (a fictional demo). I compile grounded release notes. You can ask me about:
+
+- What shipped in a **release** or sprint (features, bug fixes, enhancements)
+- **Known issues** in the current release
+
+For example: *"What's in the latest release?"*

@@ -1,22 +1,13 @@
 import { test, expect } from "./fixtures";
-import AxeBuilder from "@axe-core/playwright";
-
-const UI = process.env.UI_URL ?? "http://localhost:5173";
+import { seriousOrCritical } from "./helpers";
 
 // Post-Phase-4 UI enhancements: light/dark theme toggle, tool→endpoint mapping in the System
 // Architecture overlay, and the new Technical Details overlay. Drives the real UI (make dev-up).
 
-async function seriousOrCritical(page: any) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    .analyze();
-  return results.violations.filter((v: any) => v.impact === "serious" || v.impact === "critical");
-}
-
 test("theme toggle flips light/dark and persists across reload", async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
-  await page.goto(UI);
+  await page.goto("/");
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-theme", "dark");
 
@@ -35,7 +26,7 @@ test("theme toggle flips light/dark and persists across reload", async ({ page }
 
 test("a11y — light theme has no serious/critical violations (initial + answered)", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(UI);
+  await page.goto("/");
   await page.getByRole("button", { name: /switch to light theme/i }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
@@ -56,7 +47,7 @@ test("a11y — light theme, composer with an ENABLED Send button", async ({ page
   // the composer empty, so Send was `disabled` — and axe skips disabled controls for contrast. The
   // enabled state put near-white --blue-ink on --blue at 3.48:1, below AA. Hence --blue-solid.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(UI);
+  await page.goto("/");
   await page.getByRole("button", { name: /switch to light theme/i }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
@@ -72,7 +63,7 @@ test("a11y — light theme, composer with an ENABLED Send button", async ({ page
 test("a11y — light theme has no serious/critical violations across panes/modals", async ({ page }) => {
   // Reduced motion so axe measures settled colors, not mid theme-transition (matches a11y.spec).
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(UI);
+  await page.goto("/");
   await page.getByRole("button", { name: /switch to light theme/i }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
@@ -99,7 +90,7 @@ test("a11y — light theme has no serious/critical violations across panes/modal
 });
 
 test("System Architecture shows the gateway tool → endpoint mapping per source system", async ({ page }) => {
-  await page.goto(UI);
+  await page.goto("/");
   await page.getByRole("button", { name: "About ChennAI" }).click();
   await page.getByRole("tab", { name: "System Architecture" }).click();
   const modal = page.locator(".arch-modal");
@@ -118,7 +109,7 @@ test("System Architecture shows the gateway tool → endpoint mapping per source
 test("Technical Details overlay shows the tech-stack flowchart and per-block tech", async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
-  await page.goto(UI);
+  await page.goto("/");
 
   await page.getByRole("button", { name: "About ChennAI" }).click();
   await page.getByRole("tab", { name: "Tech Stack" }).click();

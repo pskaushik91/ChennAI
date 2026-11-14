@@ -4,25 +4,23 @@ Submits a plain-English S1 NSE utilization question to the running public API (w
 the NSE/Stress agent's tool-first loop with the CONFIGURED model via the real .env), and
 asserts the answer is grounded and carries provenance. Names the model actually used.
 
-Requires: `make dev-up` (madrisk 8101, gateway 8300, api 8400) and a valid .env.
-Run: `make gate`  (or: python scripts/live_smoke.py)
+Requires: `make dev-up` (the simulators, gateway and API in config/services.toml) and a valid .env.
+Run: `make gate`  (or: PYTHONPATH=. python scripts/live_smoke.py)
+
+One function per scenario, run in order by ``main`` (T1.4) — the same seven turns and the same
+assertions as before the split, so the live budget in tests/CLAUDE.md is unchanged.
 """
 
 from __future__ import annotations
 
 import json
 import sys
-from pathlib import Path
+from typing import Callable
 
-import httpx
+from _api import post_chat, post_chat_raw, require_stack
+from chennai_platform.security import redact_text
+from chennai_platform.shared.config import load_config
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-
-from chennai_platform.security import redact_text  # noqa: E402
-from chennai_platform.shared.config import load_config  # noqa: E402
-
-API = "http://127.0.0.1:8400"
 QUESTION = "Is our Goldman Sachs stress exposure within limits? What is the utilization?"
 # The non-default allow-listed model, exercised end-to-end on the final turn (P50/P51).
 LUNA_MODEL = "gpt-5.6-luna"
@@ -33,18 +31,10 @@ def _fail(msg: str) -> None:
     sys.exit(1)
 
 
-def main() -> None:
-    cfg = load_config()  # values never printed
-    print(f"Phase-1 live gate — configured model: {cfg.openai_model}")
-
-    try:
-        health = httpx.get(f"{API}/health", timeout=3).json()
-    except httpx.HTTPError as e:
-        _fail(f"API not reachable on 8400 ({type(e).__name__}); run `make dev-up` first.")
-    assert health.get("service") == "chennai-api"
-
+def check_s1() -> None:
+    """S1: a grounded WARNING answer with full provenance, via the configured model."""
     print(f"Submitting: {QUESTION!r}")
-    resp = httpx.post(f"{API}/api/v1/chat", json={"message": QUESTION}, timeout=120)
+    resp = post_chat_raw({"message": QUESTION}, timeout=120)
     if resp.status_code != 200:
         _fail(f"chat returned HTTP {resp.status_code}")
     body = resp.json()
@@ -81,11 +71,13 @@ def main() -> None:
     if not has_warning:
         _fail("expected an S1 WARNING flag in the grounded answer")
 
+def check_s15() -> None:
+    """S15: a non-USD counterparty carries native + USD + FX rate."""
     # ---- S15 — cross-currency: a non-USD counterparty carries native + USD + FX rate ----
     print("\nSubmitting S15 cross-currency (Deutsche Bank, EUR) …")
-    s15 = httpx.post(f"{API}/api/v1/chat", json={
+    s15 = post_chat({
         "message": "What is Deutsche Bank's NSE and utilization? Show the currency."
-    }, timeout=150).json()
+    }, timeout=150)
     if redact_text(json.dumps(s15)) != json.dumps(s15):
         _fail("S15 payload appears to contain a secret-shaped token")
     # The grounded claims carry the native + USD + FX rate (narration quality varies on nano);
@@ -97,21 +89,27 @@ def main() -> None:
         _fail("S15 answer not grounded in madrisk-credit")
     print(f"  ✓ S15 cross-currency grounded (native EUR + USD in provenance); severity={s15.get('severity')}")
 
+
+def check_s16() -> None:
+    """S16: an FX-driven breach — USD utilization > 100%, severity BREACH from code."""
     # ---- S16 — FX-driven breach: USD utilization > 100%, severity BREACH from code ----
     print("\nSubmitting S16 FX-driven breach (BNP Paribas) …")
-    s16 = httpx.post(f"{API}/api/v1/chat", json={
+    s16 = post_chat({
         "message": "What is BNP Paribas's NSE utilization, and is it in breach?"
-    }, timeout=150).json()
+    }, timeout=150)
     if s16.get("severity") != "BREACH":
         _fail(f"S16 expected severity BREACH (FX-driven), got {s16.get('severity')}")
     print(f"  ✓ S16 FX-driven breach: severity={s16.get('severity')} (code-derived from USD)")
 
+
+def check_s17() -> None:
+    """S17: lineage-grounded context — chain + owning desk + document, via Atlatica."""
     # ---- S17 — lineage-grounded context: chain + owning desk + document, via Atlatica ----
     print("\nSubmitting S17 lineage context …")
-    s17 = httpx.post(f"{API}/api/v1/chat", json={
+    s17 = post_chat({
         "message": "Where does the FX rate used in NSE reporting come from, and which desk and "
                    "document cover it?"
-    }, timeout=150).json()
+    }, timeout=150)
     s17_msg = s17.get("message_markdown", "")
     if "FX Rates Feed" not in s17_msg and "FX Conversion" not in s17_msg:
         _fail("S17 answer did not surface the FX lineage chain")
@@ -119,14 +117,17 @@ def main() -> None:
         _fail(f"S17 answer not traceable to atlatica: {s17.get('source_systems')}")
     print(f"  ✓ S17 lineage context grounded in {s17.get('source_systems')} (chain + desk + document)")
 
+
+def check_trend() -> None:
+    """S18: a multi-date trend answer spans more than one reporting date (P41)."""
     # ---- S18 — multi-date trend: the answer must span >1 reporting date (P41) ----
     # This is the end-user goal of the month-end snapshots: "how does today compare with before?"
     # Narration quality varies on nano, so assert against the grounded provenance, not the prose.
     print("\nSubmitting S18 utilization trend (Goldman Sachs, three month-ends) …")
-    trend = httpx.post(f"{API}/api/v1/chat", json={
+    trend = post_chat({
         "message": "How has Goldman Sachs' NSE utilization changed over the last three month-ends "
                    "compared with today?"
-    }, timeout=180).json()
+    }, timeout=180)
     if redact_text(json.dumps(trend)) != json.dumps(trend):
         _fail("S18 payload appears to contain a secret-shaped token")
     if trend.get("error_state"):
@@ -139,10 +140,12 @@ def main() -> None:
     print(f"  ✓ S18 trend grounded across {len(trend_dates)} dates: {sorted(trend_dates)}; "
           f"severity={trend.get('severity')} (current date only)")
 
+
+def check_ambiguity() -> None:
+    """F2: an ambiguous alias must clarify, never fabricate."""
     # ---- Limitation (F2): ambiguous alias must clarify, never fabricate ----
     print("\nSubmitting ambiguous-entity (F2) …")
-    amb = httpx.post(f"{API}/api/v1/chat", json={"message": "How exposed are we to Meridian?"},
-                     timeout=60).json()
+    amb = post_chat({"message": "How exposed are we to Meridian?"}, timeout=60)
     msg = amb.get("message_markdown", "")
     if not amb.get("source_systems") == [] or amb.get("provenance"):
         # An ambiguous clarification carries NO grounded data claims.
@@ -151,13 +154,16 @@ def main() -> None:
         _fail("ambiguous clarification did not list candidates")
     print("  ✓ ambiguous alias produced a clarification with candidates (no fabricated figure)")
 
+
+def check_non_default_model() -> None:
+    """P50/P51: the non-default allow-listed model drives the tool-first loop end-to-end."""
     # ---- Non-default allow-listed model end-to-end (P50/P51) ----
     # gpt-5.6-luna cannot call tools on /v1/chat/completions without reasoning_effort="none", so
     # `tools_used` is the decisive assertion here, not the 200: it can only be populated if Luna
     # actually returned a tool_call through the specialist loop. The acceptance check and the
     # provider quirk are therefore the same assertion.
     print(f"\nSubmitting S1 again with {LUNA_MODEL} selected for orchestrator + nse-stress …")
-    luna = httpx.post(f"{API}/api/v1/chat", json={
+    luna = post_chat_raw({
         "message": QUESTION,
         "agent_models": {"orchestrator": LUNA_MODEL, "nse-stress": LUNA_MODEL},
     }, timeout=150)
@@ -179,6 +185,20 @@ def main() -> None:
         _fail(f"{LUNA_MODEL} turn had no as_of_date")
     print(f"  ✓ {LUNA_MODEL} drove the tool-first loop: tools_used={lbody['tools_used']}, "
           f"source_systems={lbody['source_systems']}, as_of={lbody['as_of_date']}")
+
+
+CHECKS: list[Callable[[], None]] = [
+    check_s1, check_s15, check_s16, check_s17, check_trend, check_ambiguity,
+    check_non_default_model,
+]
+
+
+def main() -> None:
+    cfg = load_config()  # values never printed
+    print(f"Phase-1 live gate — configured model: {cfg.openai_model}")
+    require_stack()
+    for check in CHECKS:
+        check()
 
     print("\n✓ LIVE SMOKE PASSED (7 turns) — S1 grounded WARNING; S15 cross-currency (native EUR + "
           "USD); S16 FX-driven BREACH (code-derived); S17 lineage context via Atlatica; S18 "

@@ -19,13 +19,14 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from agents._runtime.retrieval_client import RetrievalClient
+from agents.domain.tool_names import KnowledgeTool
 
 # Tool name → the Atlatica provenance tool label recorded on any resulting context Claim.
 PROVENANCE_TOOL = {
-    "atlatica_search_concepts": "atlatica.search",
-    "atlatica_get_concept": "atlatica.concept",
-    "atlatica_get_lineage": "atlatica.lineage",
-    "atlatica_data_quality_anomalies": "atlatica.variance",
+    "atlatica_search_concepts": KnowledgeTool.SEARCH,
+    "atlatica_get_concept": KnowledgeTool.CONCEPT,
+    "atlatica_get_lineage": KnowledgeTool.LINEAGE,
+    "atlatica_data_quality_anomalies": KnowledgeTool.VARIANCE,
 }
 
 KNOWLEDGE_TOOLS: list[dict] = [

@@ -1,18 +1,23 @@
-"""Service-local settings for lms."""
+"""Service-local settings for lms.
+
+Ports, file names and their env overrides (`{PREFIX}_DB_PATH`, `{PREFIX}_SEED_ARTIFACT`) live in
+`config/services.toml`, read on demand through `chennai_platform.shared.settings` (P66) — never at
+import, so an override set before a connection is opened is honoured.
+"""
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
-SERVICE_DIR = Path(__file__).resolve().parents[1]
-REPO_ROOT = SERVICE_DIR.parents[1]
+from chennai_platform.shared.settings import service_db_path, service_seed_artifact
 
 SOURCE_SYSTEM = "lms"
-DISPLAY_NAME = "LimMon"
-PORT = 8103
+PROCESS = "limmon"  # this simulator's entry in config/services.toml
 
-DB_PATH = Path(os.environ.get("LIMMON_DB_PATH", SERVICE_DIR / "lms.sqlite"))
-SEED_ARTIFACT = Path(
-    os.environ.get("LIMMON_SEED_ARTIFACT", REPO_ROOT / "data" / "seeds" / "_out" / "lms.json")
-)
+
+def db_path() -> Path:
+    return service_db_path(PROCESS)
+
+
+def seed_artifact() -> Path:
+    return service_seed_artifact(PROCESS)

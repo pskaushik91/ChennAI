@@ -3,6 +3,7 @@
 If a shape crosses a component boundary it is defined here and only here.
 """
 
+from .agent_errors import AgentErrorCode
 from .agent_result import AgentConsulted, AgentResult, AgentStatus, Claim
 from .chat import (
     ChatProgressEvent,
@@ -148,6 +149,7 @@ from .work import (
 )
 
 __all__ = [
+    "AgentErrorCode",
     "DataQuality",
     "Envelope",
     "MoneyEnvelope",

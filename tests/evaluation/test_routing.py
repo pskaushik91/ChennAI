@@ -13,22 +13,15 @@ registry scope. Measuring the model's own choices is ``scripts/eval_live.py``'s 
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
 import pytest
+from doubles import EvalLLM, FakeGateway, envelope
+from grading import assert_routing, assert_tools_in_scope, assert_tools_used
+from recording import EvalTrace
+from scenarios import SCENARIOS
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "evaluation"))
-
-from doubles import EvalLLM, FakeGateway, envelope  # noqa: E402
-from grading import assert_routing, assert_tools_in_scope, assert_tools_used  # noqa: E402
-from recording import EvalTrace  # noqa: E402
-from scenarios import SCENARIOS  # noqa: E402
-
-from agents._runtime import RegistryResolver  # noqa: E402
-from agents.load import load_agent_module  # noqa: E402
-from agents.orchestrator.orchestrator import classify, run_orchestrator  # noqa: E402
+from agents._runtime import RegistryResolver
+from agents.load import load_agent_module
+from agents.orchestrator.orchestrator import classify, run_orchestrator
 
 pytestmark = pytest.mark.anyio
 

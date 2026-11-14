@@ -16,20 +16,14 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sys
 import time
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-
-from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality  # noqa: E402
-
-from agents._runtime import RegistryResolver  # noqa: E402
-from agents.orchestrator import orchestrator as orch  # noqa: E402
+from agents._runtime import RegistryResolver
+from agents.orchestrator import orchestrator as orch
 
 pytestmark = pytest.mark.anyio
 

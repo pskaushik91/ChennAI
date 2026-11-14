@@ -7,14 +7,11 @@ NSE/limit holds. Requires seeds generated + loaded (make seeds).
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SERVICE = ROOT / "services" / "madrisk-credit"
-sys.path.insert(0, str(SERVICE))
 
 from fastapi.testclient import TestClient  # noqa: E402
 from madrisk_app import db  # noqa: E402

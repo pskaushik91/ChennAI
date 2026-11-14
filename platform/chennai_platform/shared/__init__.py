@@ -6,7 +6,7 @@ from .calendar import (
     SNAPSHOT_DATES,
     snapshot_dates_sentence,
 )
-from .config import ALLOWED_MODELS, Config, load_config
+from .config import Config, ModelsFile, allowed_models, load_config, load_models_file
 from .correlation import CORRELATION_HEADER, new_correlation_id
 from .errors import (
     AmbiguousEntityError,
@@ -32,7 +32,9 @@ __all__ = [
     "SNAPSHOT_DATES",
     "MONTH_END_SNAPSHOTS",
     "snapshot_dates_sentence",
-    "ALLOWED_MODELS",
+    "allowed_models",
+    "load_models_file",
+    "ModelsFile",
     "Config",
     "load_config",
     "CORRELATION_HEADER",

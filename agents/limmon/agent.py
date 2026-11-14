@@ -22,12 +22,13 @@ from agents._runtime import (
 )
 from agents._runtime.gateway import ToolInvocation
 from agents._runtime.loop import run_agent
+from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "limmon"
-STATUS_TOOL = "limits.get_status"
-BREACHES_TOOL = "limits.get_breaches"
-AUDIT_TOOL = "limits.get_limit_audit"
-FX_TOOL = "marina.get_fx_rates"
+STATUS_TOOL = GatewayTool.LIMIT_STATUS
+BREACHES_TOOL = GatewayTool.BREACHES
+AUDIT_TOOL = GatewayTool.LIMIT_AUDIT
+FX_TOOL = GatewayTool.FX_RATES
 
 CAPABILITY_MESSAGE = (
     "Hi! I'm ChennAI's **Limit Management (LimMon)** specialist for Bank of Madras (a fictional "
@@ -171,7 +172,7 @@ def _build_result(guard: ToolFirstGuard, invocations: list[ToolInvocation], corr
 def build_spec() -> AgentSpec:
     return AgentSpec(
         name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
-        gateway_tool_names=[STATUS_TOOL, BREACHES_TOOL, AUDIT_TOOL, FX_TOOL, "lineage.get_metadata"],
+        gateway_tool_names=[STATUS_TOOL, BREACHES_TOOL, AUDIT_TOOL, FX_TOOL, GatewayTool.METADATA],
         result_builder=_build_result, capability_message=CAPABILITY_MESSAGE,
     )
 

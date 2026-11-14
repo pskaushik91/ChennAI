@@ -1,0 +1,7 @@
+Hi! I'm ChennAI's **Capital & RWA** specialist for Bank of Madras (a fictional demo). I answer with grounded capital data. You can ask me about:
+
+- **Capital ratios** (CET1, Tier 1, Total) by reporting period
+- **RWA by category** (credit / market / operational) and Standardized vs IRB
+- **RWA movement** — why RWA changed quarter-over-quarter, with drivers
+
+For example: *"Why did our RWA increase last quarter?"* or *"What's our CET1 ratio?"*

@@ -14,6 +14,8 @@ other 60-odd never load. Never read either end-to-end.
 | [implementation-status.md](implementation-status.md) | Current state, then the append-only history: milestones, assumptions, checks run, external blockers (root working protocol). Opens with a section index. | Asking what state the project is in, or what a past increment did |
 | [scenarios.md](scenarios.md) | The demo/evaluation scenario catalogue — characteristics and invariants, never fixed figures. | Changing seeds, expectations, or a test's ground truth |
 | [contracts/tool-catalogue.md](contracts/tool-catalogue.md) | **Generated** by `scripts/gen_artifacts.py`: every MCP tool with its description, source system, and wrapped route; per-agent scopes; the full REST surface. | Needing a tool's exact name, scope or wrapped route |
+| [../CODE_REFACTOR_IMPLEMENTATION_PLAN.md](../CODE_REFACTOR_IMPLEMENTATION_PLAN.md) | The structural review against the coding standards (findings R-01…R-41, defects BUG-1…BUG-12) and the phased refactor plan. **Frozen** point-in-time record (root §9.8), written at `f944fd9`; lives at the repo root. | Executing or reviewing the refactor |
+| [refactor-baseline.md](refactor-baseline.md) | Every check's pass/fail/skip lists at `f944fd9`, stack up and stack down, plus the browser run — the baseline each refactor phase diffs against (T0.1). **Frozen** (root §9.8). | Judging whether a failure after a refactor step is new |
 | `phase-2/3/4-handoff.md` | The per-phase build plans and their end-to-end acceptance records. **Frozen** point-in-time records (root §9.8) — their `root §N` citations refer to the numbering of the day. | Reconstructing why a phase was built the way it was |
 
 ## Binding rules

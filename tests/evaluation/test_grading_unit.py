@@ -12,16 +12,9 @@ grader that works are indistinguishable until you feed one something it must rej
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
 import pytest
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "evaluation"))
-
-from doubles import EvalLLM, FabricatingLLM, FakeGateway, envelope  # noqa: E402
-from grading import (  # noqa: E402
+from doubles import EvalLLM, FabricatingLLM, FakeGateway, envelope
+from grading import (
     NumericWhitelist,
     assert_routing,
     assert_source_systems,
@@ -29,10 +22,10 @@ from grading import (  # noqa: E402
     assert_tools_used,
     extract_tokens,
 )
-from recording import EvalTrace, NoOpGuard  # noqa: E402
+from recording import EvalTrace, NoOpGuard
 
-from agents._runtime import RegistryResolver  # noqa: E402
-from agents.orchestrator.orchestrator import run_orchestrator  # noqa: E402
+from agents._runtime import RegistryResolver
+from agents.orchestrator.orchestrator import run_orchestrator
 
 pytestmark = pytest.mark.anyio
 

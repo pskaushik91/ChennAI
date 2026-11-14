@@ -9,14 +9,11 @@ the S10-S14/V1 manifest facts round-trip. Requires `make seeds`. No LLM.
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-for svc in ["madrisk-credit", "stress-analyzer", "limmon", "marina", "atlas-lineage", "work-management"]:
-    sys.path.insert(0, str(ROOT / "services" / svc))
 
 import atlas_app.main as atlas_main  # noqa: E402
 import limmon_app.main as limmon_main  # noqa: E402

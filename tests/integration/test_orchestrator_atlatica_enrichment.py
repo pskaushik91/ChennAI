@@ -12,20 +12,14 @@ Proves, with deterministic LLM doubles and a fake retrieval client (no stack, no
 from __future__ import annotations
 
 import json
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-
-from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality  # noqa: E402
-
-from agents._runtime import RegistryResolver  # noqa: E402
-from agents.orchestrator import knowledge_tools  # noqa: E402
-from agents.orchestrator import orchestrator as orch  # noqa: E402
+from agents._runtime import RegistryResolver
+from agents.orchestrator import knowledge_tools
+from agents.orchestrator import orchestrator as orch
 
 pytestmark = pytest.mark.anyio
 

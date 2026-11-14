@@ -25,9 +25,8 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-
-GATEWAY_BASE_URL = os.environ.get("GATEWAY_BASE_URL", "http://127.0.0.1:8300")
-GATEWAY_TRANSPORT_ENV = "GATEWAY_TRANSPORT"
+from chennai_platform.contracts import ErrorCode
+from chennai_platform.shared.settings import load_settings
 
 
 @dataclass
@@ -50,9 +49,11 @@ class ToolInvocation:
 class GatewayToolClient:
     """Thin wrapper over the gateway's discovery + execution HTTP endpoints."""
 
-    def __init__(self, base_url: str = GATEWAY_BASE_URL, timeout: float = 15.0) -> None:
-        self.base_url = base_url.rstrip("/")
-        self.timeout = timeout
+    def __init__(self, base_url: str | None = None, timeout: float | None = None) -> None:
+        # Settings are read here, at construction, never at import (P66).
+        settings = load_settings()
+        self.base_url = (base_url or settings.url("mcp-gateway")).rstrip("/")
+        self.timeout = timeout if timeout is not None else settings.timeouts.gateway_http
 
     async def list_tools(self, agent: str | None = None) -> list[dict[str, Any]]:
         params = {"agent": agent} if agent else {}
@@ -78,7 +79,7 @@ class GatewayToolClient:
                 )
         except httpx.HTTPError as e:
             return ToolInvocation(
-                tool=tool_name, ok=False, error_code="UPSTREAM_UNAVAILABLE",
+                tool=tool_name, ok=False, error_code=ErrorCode.UPSTREAM_UNAVAILABLE.value,
                 error_message=f"gateway unreachable: {type(e).__name__}",
             )
         body = _safe_json(resp)
@@ -88,7 +89,7 @@ class GatewayToolClient:
         return ToolInvocation(
             tool=tool_name,
             ok=False,
-            error_code=err.get("code", "UPSTREAM_UNAVAILABLE"),
+            error_code=err.get("code", ErrorCode.UPSTREAM_UNAVAILABLE.value),
             error_message=err.get("message", f"HTTP {resp.status_code}"),
         )
 
@@ -138,8 +139,8 @@ class StdioGatewayToolClient:
     handshake — six process spawns for a single specialist turn (deferred in P45).
     """
 
-    def __init__(self, timeout: float = 30.0) -> None:
-        self.timeout = timeout
+    def __init__(self, timeout: float | None = None) -> None:
+        self.timeout = timeout if timeout is not None else load_settings().timeouts.gateway_stdio
         self._root = Path(__file__).resolve().parents[2]
         self._gateway_dir = self._root / "mcp" / "shared-gateway"
         # Never module-level: sessions, futures, locks and tasks all bind to the event loop that
@@ -151,7 +152,7 @@ class StdioGatewayToolClient:
     def _server_params(self, agent: str | None):
         from mcp import StdioServerParameters
 
-        env = dict(os.environ)
+        env = dict(os.environ)  # noqa: TID251 — the child inherits the whole environment, not a read
         env["PYTHONPATH"] = str(self._root) + os.pathsep + env.get("PYTHONPATH", "")
         if agent:
             env["GATEWAY_AGENT"] = agent
@@ -279,7 +280,7 @@ class StdioGatewayToolClient:
             if sess is not None:
                 self._forget(agent, sess)
             return ToolInvocation(
-                tool=tool_name, ok=False, error_code="UPSTREAM_UNAVAILABLE",
+                tool=tool_name, ok=False, error_code=ErrorCode.UPSTREAM_UNAVAILABLE.value,
                 error_message=f"stdio MCP gateway unreachable: {type(e).__name__}",
             )
         text = ""
@@ -295,7 +296,8 @@ class StdioGatewayToolClient:
                 # The MCP SDK pre-validates arguments against the declared input schema and
                 # rejects with its own text before our handler runs — same semantics as the
                 # gateway's own input validation.
-                code = "VALIDATION_ERROR" if "validation error" in text.lower() else "UPSTREAM_UNAVAILABLE"
+                code = (ErrorCode.VALIDATION_ERROR.value if "validation error" in text.lower()
+                        else ErrorCode.UPSTREAM_UNAVAILABLE.value)
             return ToolInvocation(
                 tool=tool_name, ok=False,
                 error_code=code,
@@ -304,7 +306,7 @@ class StdioGatewayToolClient:
         if isinstance(body, dict) and "data" in body:
             return ToolInvocation(tool=tool_name, ok=True, data=body["data"])
         return ToolInvocation(
-            tool=tool_name, ok=False, error_code="MALFORMED_UPSTREAM",
+            tool=tool_name, ok=False, error_code=ErrorCode.MALFORMED_UPSTREAM.value,
             error_message="stdio MCP result was not the expected tool payload",
         )
 
@@ -327,7 +329,6 @@ def _parse_json_text(text: str) -> dict:
 
 def make_gateway_client() -> "GatewayToolClient | StdioGatewayToolClient":
     """Transport-selected gateway client (P24): GATEWAY_TRANSPORT=stdio|http (default http)."""
-    transport = os.environ.get(GATEWAY_TRANSPORT_ENV, "http").strip().lower()
-    if transport == "stdio":
+    if load_settings().gateway_transport == "stdio":
         return StdioGatewayToolClient()
     return GatewayToolClient()

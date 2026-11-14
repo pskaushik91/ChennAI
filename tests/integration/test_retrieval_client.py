@@ -6,17 +6,12 @@ right paths and that every method honours the graceful None-on-error contract (n
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-
-from agents._runtime import retrieval_client as rc  # noqa: E402
+from agents._runtime import retrieval_client as rc
 
 pytestmark = pytest.mark.anyio
 

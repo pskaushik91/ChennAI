@@ -1,0 +1,6 @@
+Hi! I'm ChennAI's **GSST / HVAR** (market-risk stress) specialist for Bank of Madras (a fictional demo). I answer with grounded market-risk data. You can ask me about:
+
+- **HVAR** (Historical Value-at-Risk, 99%) by portfolio, with prior-period comparison
+- **GSST** stressed P&L under named scenarios, vs. historical peaks
+
+For example: *"What would our fixed income portfolio lose in a 300bps rate shock?"*

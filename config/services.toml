@@ -1,0 +1,134 @@
+# ChennAI — every local process, its endpoint, and the non-secret runtime defaults (P66).
+#
+# The ONE definition of each port, host and process. Read by `chennai_platform.shared.settings`
+# (Python, on every `load_settings()` call — never cached at import), by `scripts/dev_up.sh` and
+# `dev_down.sh` through `python -m chennai_platform.shared.settings_cli --processes`, and by the UI through
+# the generated `src/endpoints.generated.ts` (`make gen`). Precedent: `config/models.toml` (P61).
+#
+# Secrets and provider endpoints never live here — those stay in `.env`. Every value below can be
+# overridden by an environment variable; the names are listed beside each section.
+#
+# Per-process keys:
+#   group        dev_up.sh start group: simulators | knowledge | gateway | api | ui
+#   port, app_dir, target   uvicorn --port / --app-dir / module:app (or the npm script for kind=npm)
+#   kind         "uvicorn" (default) | "npm"
+#   host         "127.0.0.1" (default); the UI is "localhost" because Vite binds ::1 first on macOS
+#   health_path  "/health" (default)
+#   env_prefix   <PREFIX>_BASE_URL overrides the URL; <PREFIX>_DB_PATH / <PREFIX>_SEED_ARTIFACT the files
+#   source_system  the canonical source-system id a simulator serves (data/canonical/registry.json)
+#   db_file      the simulator's private SQLite file, relative to app_dir
+#   seed_artifacts  {kind = file in data/seeds/_out}; kind "seed" → <PREFIX>_SEED_ARTIFACT,
+#                any other kind K → <PREFIX>_<K>_SEED_ARTIFACT
+
+[processes.madrisk-credit]
+group = "simulators"
+port = 8101
+app_dir = "services/madrisk-credit"
+target = "madrisk_app.main:app"
+env_prefix = "MADRISK"
+source_system = "madrisk-credit"
+db_file = "madrisk_credit.sqlite"
+seed_artifacts = { seed = "madrisk_credit.json" }
+
+[processes.stress-analyzer]
+group = "simulators"
+port = 8102
+app_dir = "services/stress-analyzer"
+target = "stress_app.main:app"
+env_prefix = "STRESS"
+source_system = "stress-analyzer"
+db_file = "stress_analyzer.sqlite"
+seed_artifacts = { seed = "stress_analyzer.json" }
+
+[processes.limmon]
+group = "simulators"
+port = 8103
+app_dir = "services/limmon"
+target = "limmon_app.main:app"
+env_prefix = "LIMMON"
+source_system = "lms"
+db_file = "lms.sqlite"
+seed_artifacts = { seed = "lms.json" }
+
+[processes.marina]
+group = "simulators"
+port = 8104
+app_dir = "services/marina"
+target = "marina_app.main:app"
+env_prefix = "MARINA"
+source_system = "marina"
+db_file = "marina.sqlite"
+seed_artifacts = { seed = "marina.json", fx = "fx_rates.json" }
+
+[processes.atlas-lineage]
+group = "simulators"
+port = 8105
+app_dir = "services/atlas-lineage"
+target = "atlas_app.main:app"
+env_prefix = "ATLAS"
+source_system = "atlas-lineage"
+db_file = "atlas_lineage.sqlite"
+seed_artifacts = { seed = "atlas_lineage.json" }
+
+[processes.work-management]
+group = "simulators"
+port = 8106
+app_dir = "services/work-management"
+target = "work_app.main:app"
+env_prefix = "WORK"
+source_system = "work-management"
+db_file = "work_management.sqlite"
+seed_artifacts = { seed = "work_management.json" }
+
+[processes.atlatica-retrieval]
+group = "knowledge"
+port = 8200
+app_dir = "knowledge/atlatica/retrieval"
+target = "main:app"
+env_prefix = "RETRIEVAL"
+
+[processes.mcp-gateway]
+group = "gateway"
+port = 8300
+app_dir = "mcp/shared-gateway"
+target = "gateway_app.main:app"
+env_prefix = "GATEWAY"
+
+[processes.chennai-api]
+group = "api"
+port = 8400
+app_dir = "interfaces/api"
+target = "api_app.main:app"
+env_prefix = "API"
+
+[processes.analyst-ui]
+group = "ui"
+kind = "npm"
+host = "localhost"
+port = 5173
+app_dir = "interfaces/analyst-ui"
+target = "dev"
+health_path = "/"
+env_prefix = "UI"
+
+# Seconds. Env overrides: LLM_TIMEOUT_SECONDS, SPECIALIST_TIMEOUT_SECONDS, EVALUATOR_TIMEOUT_SECONDS,
+# GATEWAY_UPSTREAM_TIMEOUT. The other four have no override today and none was added.
+[timeouts]
+llm = 60.0               # one chat-completions request (the SDK default of 600s once hung 15 min)
+specialist = 90.0        # one specialist's whole turn inside the orchestrator fan-out (P45)
+evaluator = 20.0         # the grounding audit (P58/P60)
+gateway_http = 15.0      # agent → gateway, HTTP transport
+gateway_stdio = 30.0     # agent → gateway, stdio MCP transport
+gateway_upstream = 10.0  # gateway → simulator
+retrieval = 5.0          # agent → Atlatica retrieval
+ingestion = 10.0         # Atlatica ingestion → atlas-lineage
+
+[runtime]
+gateway_transport = "http"       # GATEWAY_TRANSPORT; dev_up.sh exports "stdio" for the running stack
+max_concurrent_specialists = 4   # MAX_CONCURRENT_SPECIALISTS
+
+# Relative to the repo root. Env overrides: CHAT_MEMORY_DB, ATLATICA_GRAPH_DB.
+[paths]
+chat_memory_db = "memory/_data/chat_memory.db"
+atlatica_graph_db = "knowledge/atlatica/_data/atlatica_graph.db"
+seed_out_dir = "data/seeds/_out"

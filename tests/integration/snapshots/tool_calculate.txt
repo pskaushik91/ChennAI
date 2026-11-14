@@ -1,0 +1,19 @@
+{
+  "function": {
+    "description": "Evaluate an EXACT arithmetic/statistics expression. You MUST use this for ANY computation \u2014 average, sum, median, count, ratio, percentage, min/max, stdev \u2014 and never do the math in your head. The COMPLETE grounded dataset is available here as the variable `rows` (a list of dicts with the same fields shown in the JSON, e.g. entity_type, nse_usd, limit_usd, utilization_pct, collateral_usd). PREFER writing expressions over `rows` so you never transcribe or miscount, e.g.: mean([r['nse_usd'] for r in rows if r['entity_type']=='BANK']) ; len([r for r in rows if r['utilization_pct'] > 80]) ; sorted([r['utilization_pct'] for r in rows], reverse=True)[:5]. Supports + - * / ** %, comparisons, list literals/comprehensions, and functions: mean, median, sum, min, max, len, count, round, abs, sqrt, stdev, sorted.",
+    "name": "calculate",
+    "parameters": {
+      "properties": {
+        "expression": {
+          "description": "Expression to evaluate.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "expression"
+      ],
+      "type": "object"
+    }
+  },
+  "type": "function"
+}

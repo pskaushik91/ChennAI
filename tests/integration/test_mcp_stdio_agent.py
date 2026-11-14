@@ -6,20 +6,14 @@ simulators running (`make dev-up`) because the stdio server calls them over REST
 from __future__ import annotations
 
 import json
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
 import pytest
+from chennai_platform.contracts import AgentStatus
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-
-from chennai_platform.contracts import AgentStatus  # noqa: E402
-
-from agents._runtime.gateway import GatewayToolClient, StdioGatewayToolClient  # noqa: E402
-from agents.load import load_agent_module  # noqa: E402
+from agents._runtime.gateway import GatewayToolClient, StdioGatewayToolClient
+from agents.load import load_agent_module
 
 
 def _stack_up() -> bool:

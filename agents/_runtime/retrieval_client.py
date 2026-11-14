@@ -9,18 +9,18 @@ canonical resolver (or report the limitation) without ever fabricating.
 
 from __future__ import annotations
 
-import os
 from typing import Any, Optional
 
 import httpx
-
-RETRIEVAL_BASE_URL = os.environ.get("RETRIEVAL_BASE_URL", "http://127.0.0.1:8200")
+from chennai_platform.shared.settings import load_settings
 
 
 class RetrievalClient:
-    def __init__(self, base_url: str = RETRIEVAL_BASE_URL, timeout: float = 5.0) -> None:
-        self.base_url = base_url.rstrip("/")
-        self.timeout = timeout
+    def __init__(self, base_url: str | None = None, timeout: float | None = None) -> None:
+        # Settings are read here, at construction, never at import (P66).
+        settings = load_settings()
+        self.base_url = (base_url or settings.url("atlatica-retrieval")).rstrip("/")
+        self.timeout = timeout if timeout is not None else settings.timeouts.retrieval
 
     async def _get(self, path: str, params: dict[str, Any]) -> Optional[dict]:
         try:

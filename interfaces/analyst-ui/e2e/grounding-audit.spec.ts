@@ -1,24 +1,16 @@
 import { test, expect, expandProvenance } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
-
-const UI = process.env.UI_URL ?? "http://localhost:5173";
+import { ask } from "./helpers";
 
 // The grounding audit (P58), driven against the REAL stack with the live LLM. Run with the full
 // stack up (`make dev-up`) and OPENAI_MODEL set. Asserts that what the popup shows is the
 // system's own record of the turn — and that it shows no tool results, model names, or secrets.
 
-async function ask(page: any, text: string) {
-  const input = page.getByRole("textbox", { name: /Message ChennAI/i });
-  await input.fill(text);
-  await input.press("Enter");
-  return page.locator(".bubble.assistant").last();
-}
-
 test("the audit lists the agents and tool calls behind a grounded answer", async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
   page.on("pageerror", (e) => consoleErrors.push(e.message));
-  await page.goto(UI);
+  await page.goto("/");
 
   const assistant = await ask(page, "What is our Goldman Sachs NSE utilization?");
   await expect(assistant.locator(".markdown")).toContainText(/utilization/i, { timeout: 90000 });
@@ -52,7 +44,7 @@ test("the audit lists the agents and tool calls behind a grounded answer", async
 });
 
 test("the audit is keyboard operable and axe-clean", async ({ page }) => {
-  await page.goto(UI);
+  await page.goto("/");
   const assistant = await ask(page, "What is our Goldman Sachs NSE utilization?");
   await expect(assistant.locator(".markdown")).toContainText(/utilization/i, { timeout: 90000 });
 
@@ -76,7 +68,7 @@ test("a turn that could not be grounded still exposes its audit", async ({ page 
   // look successful, AND the record of the attempt must still be reachable — this is the browser
   // check for the ProvenanceBlock gating defect caught in P58's self-review, so it has to open
   // the modal rather than merely read the message.
-  await page.goto(UI);
+  await page.goto("/");
   const assistant = await ask(page, "What is the NSE for Nonexistent Holdings PLC?");
   await expect(assistant.locator(".provenance")).toBeVisible({ timeout: 90000 });
 
@@ -98,7 +90,7 @@ test("a turn that could not be grounded still exposes its audit", async ({ page 
 
 test("the verdict chip never outranks the code-computed badges", async ({ page }) => {
   // P46: a classification the code makes must not be contradicted by prose or a chip beside it.
-  await page.goto(UI);
+  await page.goto("/");
   const assistant = await ask(page, "Compare our Goldman Sachs NSE with its limit breaches.");
   await expect(assistant.locator(".markdown")).toContainText(/./, { timeout: 90000 });
 
@@ -115,7 +107,7 @@ test("the audit opens from the collapsed provenance panel and returns focus to i
 }) => {
   // The audit is its own control, not the collapse toggle (P58). Collapsing the panel by default
   // must not make it harder to reach — it is the one thing a reader needs on a turn they distrust.
-  await page.goto(UI);
+  await page.goto("/");
   const assistant = await ask(page, "What is our Goldman Sachs NSE utilization?");
   await expect(assistant.locator(".markdown")).toContainText(/utilization/i, { timeout: 90000 });
 
@@ -139,7 +131,7 @@ test("the audit paints above the whole app, including later messages", async ({ 
   // and trapping the overlay's z-index under the topbar, the composer and every later message. The
   // dialogs are portaled to document.body now; this pins that they cover what they overlap.
   test.setTimeout(240000);
-  await page.goto(UI);
+  await page.goto("/");
   const input = page.getByRole("textbox", { name: /Message ChennAI/i });
   await input.fill("What is our Goldman Sachs NSE utilization?");
   await input.press("Enter");

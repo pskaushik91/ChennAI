@@ -6,7 +6,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from .settings import DB_PATH, FX_SEED_ARTIFACT, SEED_ARTIFACT
+from . import settings
 
 _SCHEMA = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
@@ -44,13 +44,14 @@ CREATE INDEX idx_fx_ccy_date ON fx_rates(quote_currency, as_of_date);
 """
 
 
-def load(
-    db_path: Path = DB_PATH, artifact_path: Path = SEED_ARTIFACT, fx_artifact_path: Path = FX_SEED_ARTIFACT
-) -> int:
+def load(db_path: Path | None = None, artifact_path: Path | None = None,
+         fx_artifact_path: Path | None = None) -> int:
+    db_path = Path(db_path or settings.db_path())
+    artifact_path = artifact_path or settings.seed_artifact()
+    fx_artifact_path = fx_artifact_path or settings.fx_seed_artifact()
     if not artifact_path.exists():
         raise FileNotFoundError(f"seed artifact not found at {artifact_path}. Run seeds first.")
     art = json.loads(artifact_path.read_text())
-    db_path = Path(db_path)
     if db_path.exists():
         db_path.unlink()
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -106,7 +107,7 @@ def load(
 
 
 def main() -> None:
-    print(f"Loaded {load()} capital periods into {DB_PATH}")
+    print(f"Loaded {load()} capital periods into {settings.db_path()}")
 
 
 if __name__ == "__main__":

@@ -20,16 +20,14 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 
 import httpx
+from chennai_platform.shared.settings import load_settings
 
 from knowledge.atlatica.graph_store import NODE_COLUMNS, SCHEMA, connect, graph_db_path
-
-ATLAS_BASE_URL = os.environ.get("ATLAS_BASE_URL", "http://127.0.0.1:8105")
 
 # fetch(path, params) -> parsed JSON dict
 Fetch = Callable[[str, dict[str, Any]], dict[str, Any]]
@@ -43,7 +41,7 @@ _LINEAGE_KIND = "System"
 _EMBED_KINDS = ("Attribute", "Domain", "Desk", "Document", "Currency", "FxFeed", "Concept")
 
 
-def _http_fetch(base_url: str, timeout: float = 10.0) -> Fetch:
+def _http_fetch(base_url: str, timeout: float) -> Fetch:
     def fetch(path: str, params: dict[str, Any]) -> dict[str, Any]:
         with httpx.Client(timeout=timeout) as client:
             resp = client.get(base_url.rstrip("/") + path, params=params)
@@ -298,7 +296,9 @@ def verify(export: dict[str, Any], counts: dict[str, int]) -> list[str]:
 def ingest(base_url: str | None = None, db_path: Path | None = None,
            fetch: Fetch | None = None, *, full: bool = False,
            embedder: Embedder | None = None, use_default_embedder: bool = True) -> dict[str, int]:
-    fetch = fetch or _http_fetch(base_url or ATLAS_BASE_URL)
+    if fetch is None:
+        settings = load_settings()  # read at the call, never at import (P66)
+        fetch = _http_fetch(base_url or settings.url("atlas-lineage"), settings.timeouts.ingestion)
     if embedder is None and use_default_embedder:
         embedder = default_embedder()
     export = export_all(fetch)

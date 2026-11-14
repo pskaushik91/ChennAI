@@ -19,8 +19,8 @@ from chennai_platform.contracts import (
 )
 from chennai_platform.security import redact_config, redact_text
 from chennai_platform.shared import format_pct, format_usd_billions, new_correlation_id
-from chennai_platform.shared.config import ALLOWED_MODELS, load_config
-from chennai_platform.shared.llm import MODEL_CALL_KWARGS, model_call_kwargs
+from chennai_platform.shared.config import allowed_models, load_config, model_call_kwargs_table
+from chennai_platform.shared.llm import model_call_kwargs
 from pydantic import ValidationError as PydanticValidationError
 
 
@@ -63,7 +63,11 @@ def test_load_config_raises_when_no_model_is_configured_anywhere(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-should-not-leak-XYZ")
     monkeypatch.delenv("OPENAI_MODEL", raising=False)
     monkeypatch.setattr("chennai_platform.shared.config._ENV_PATH", Path("/nonexistent/.env"))
-    monkeypatch.setattr("chennai_platform.shared.config._MODELS", {})
+    from chennai_platform.shared import config
+
+    monkeypatch.setattr(config, "load_models_file", lambda: config.ModelsFile(
+        default_model=None, selectable=frozenset({"m"}), call_kwargs={},
+        evaluator_model=None, evaluator_reasoning_effort=None))
     with pytest.raises(RuntimeError) as exc:
         load_config()
     text = str(exc.value)
@@ -75,18 +79,14 @@ def test_model_roster_comes_from_the_committed_file_not_source(monkeypatch):
     """P61: the names live in config/models.toml, so the file is what the code reflects."""
     import tomllib
 
-    from chennai_platform.shared.config import (
-        _MODELS_PATH,
-        ALLOWED_MODELS,
-        MODEL_CALL_KWARGS,
-    )
+    from chennai_platform.shared.config import _MODELS_PATH
 
     with _MODELS_PATH.open("rb") as fh:
         raw = tomllib.load(fh)
-    assert set(ALLOWED_MODELS) == set(raw["selectable"]["models"])
-    assert MODEL_CALL_KWARGS == raw["selectable"]["call_kwargs"]
+    assert set(allowed_models()) == set(raw["selectable"]["models"])
+    assert model_call_kwargs_table() == raw["selectable"]["call_kwargs"]
     # Every model carrying a capability quirk must actually be selectable, or the quirk is dead.
-    assert set(MODEL_CALL_KWARGS) <= set(ALLOWED_MODELS)
+    assert set(model_call_kwargs_table()) <= set(allowed_models())
 
 
 def test_config_repr_hides_secrets(monkeypatch):
@@ -151,7 +151,7 @@ def test_error_response_shape():
 
 def test_allowed_models_is_the_fixed_ui_selectable_set():
     # The UI mirrors this in interfaces/analyst-ui/src/types.ts — change both together.
-    assert ALLOWED_MODELS == frozenset({"gpt-5.4-nano", "gpt-5.6-luna"})
+    assert allowed_models() == frozenset({"gpt-5.4-nano", "gpt-5.6-luna"})
 
 
 def test_luna_requires_reasoning_effort_none_for_tool_calls():
@@ -169,7 +169,7 @@ def test_models_without_quirks_get_no_extra_kwargs():
 
 def test_every_quirked_model_is_allow_listed():
     # A quirk for a model nobody can select would be dead code hiding a mistake.
-    assert set(MODEL_CALL_KWARGS) <= set(ALLOWED_MODELS)
+    assert set(model_call_kwargs_table()) <= set(allowed_models())
 
 
 def test_model_call_kwargs_returns_a_copy_callers_cannot_corrupt():
@@ -177,3 +177,63 @@ def test_model_call_kwargs_returns_a_copy_callers_cannot_corrupt():
     first["reasoning_effort"] = "high"
     first["injected"] = True
     assert model_call_kwargs("gpt-5.6-luna") == {"reasoning_effort": "none"}
+
+
+# --- T1.2 / BUG-9: no import-time model state, and no silent default model ---------------------
+
+
+def test_empty_selectable_list_is_an_error_not_a_default(monkeypatch):
+    """BUG-9: an empty `[selectable].models` used to fall back to a model name written in source,
+    contradicting root §4 / P61. It must now fail, naming the file to fix."""
+    from chennai_platform.shared import config
+
+    empty = config.ModelsFile(default_model="m", selectable=frozenset(), call_kwargs={},
+                              evaluator_model=None, evaluator_reasoning_effort=None)
+    monkeypatch.setattr(config, "load_models_file", lambda: empty)
+    with pytest.raises(RuntimeError) as exc:
+        config.allowed_models()
+    assert "config/models.toml" in str(exc.value)
+
+
+def test_models_file_is_read_on_every_call_not_cached_at_import(monkeypatch, tmp_path):
+    from chennai_platform.shared import config
+
+    alt = tmp_path / "models.toml"
+    alt.write_text('[selectable]\nmodels = ["only-this-one"]\n')
+    monkeypatch.setattr(config, "_MODELS_PATH", alt)
+    assert config.allowed_models() == frozenset({"only-this-one"})
+    alt.write_text('[selectable]\nmodels = ["a", "b"]\n')
+    assert config.allowed_models() == frozenset({"a", "b"})
+
+
+def test_llm_timeout_comes_from_settings(monkeypatch):
+    from chennai_platform.shared.llm import _client_kwargs
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-timeout")
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "12.5")
+    monkeypatch.setattr("chennai_platform.shared.config._ENV_PATH", Path("/nonexistent/.env"))
+    cfg = load_config()
+    assert cfg.timeout_seconds == 12.5
+    assert _client_kwargs(cfg)["timeout"] == 12.5
+
+
+def test_model_file_values_are_overridden_by_env(monkeypatch):
+    """T1.2 moved these reads onto `load_models_file()`; env must still win over the file (P61)."""
+    from chennai_platform.shared import config
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-precedence")
+    monkeypatch.setattr(config, "_ENV_PATH", Path("/nonexistent/.env"))
+    monkeypatch.setattr(config, "load_models_file", lambda: config.ModelsFile(
+        default_model="file-default", selectable=frozenset({"file-default"}), call_kwargs={},
+        evaluator_model="file-eval", evaluator_reasoning_effort="low"))
+    for name in ("OPENAI_MODEL", "EVALUATOR_MODEL", "EVALUATOR_REASONING_EFFORT"):
+        monkeypatch.delenv(name, raising=False)
+    cfg = load_config()
+    assert (cfg.openai_model, cfg.evaluator_model, cfg.evaluator_reasoning_effort) == (
+        "file-default", "file-eval", "low")
+    monkeypatch.setenv("OPENAI_MODEL", "env-default")
+    monkeypatch.setenv("EVALUATOR_MODEL", "env-eval")
+    monkeypatch.setenv("EVALUATOR_REASONING_EFFORT", "high")
+    cfg = load_config()
+    assert (cfg.openai_model, cfg.evaluator_model, cfg.evaluator_reasoning_effort) == (
+        "env-default", "env-eval", "high")

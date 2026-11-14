@@ -8,8 +8,9 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P63 — modal dialogs render through a portal, never inside the content they cover.
-- **Open external blockers:** none.
+- **Latest recorded decision:** P66 — endpoints, timeouts and paths live in `config/services.toml`, read on demand; domain constants have one owner.
+- **In progress:** the refactor in `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` — Phases 0–1 done (P64–P66); Phase 2 next.
+- **Open external blockers:** the model provider's credit balance is exhausted (429 `credit_balance_exhausted`); live checks cannot run — see the Phase 1 refactor entry.
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
   a forward-looking record, never guidance for a current change.
 
@@ -48,6 +49,8 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — model names moved to a committed `config/models.toml` | — | `P61` |
 | Post-Phase-4 — provenance collapses by default; clear all chats | — | `P62` |
 | Post-Phase-4 — the grounding audit dialog paints above the app | — | `P63` |
+| Post-Phase-4 — refactor Phase 0: baseline, pins, one import path, structural guards | — | `P64`, `P65` |
+| Post-Phase-4 — refactor Phase 1: settings in config, constants with one owner | — | `P66` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1110,3 +1113,46 @@ live stack. Details in **P63**.
 
 ### External blockers
 - None.
+
+## Post-Phase-4 — refactor Phase 0: baseline, pins, one import path, structural guards (P64, P65)
+
+Phase 0 of `CODE_REFACTOR_IMPLEMENTATION_PLAN.md`, behaviour unchanged. The pre-change check results
+are frozen in [refactor-baseline.md](refactor-baseline.md) (T0.1). Tested versions are pinned in
+`constraints.txt` and `make setup` installs through it; `pyproject.toml` floors were raised to the
+majors in use and `pytest` declared as a dev dependency (T0.2, **P64**). A repo-root `pytest.ini`
+replaced all 39 `sys.path` preludes and their 115 `# noqa: E402` markers (T0.3). `tests/structure/`
+adds the guard suite with a shrink-only `allowlist.toml` of 120 pre-existing offenders, each naming
+the task that removes it; matching ruff rules and `make test-structure` in the Stop hook (T0.4,
+**P65**). `tests/integration/test_prompt_snapshots.py` pins 27 prompt and rendered texts byte-for-byte
+(T0.5). Verified: `make test` 485 passed, 1 skipped with the stack up (434 + 51 new; same skip);
+`make lint`, `make gen-check`, `make eval-fast`, `make test-contract`, `make typecheck-ui`,
+`make ui-test` clean; bare `pytest` without `PYTHONPATH` passes. The browser run was 32/50 both
+before and after the change, with an identical failure list, every failure a provider
+`RateLimitError` on a live turn. Details in **P64** and **P65**.
+
+### External blockers
+- The model provider rate-limited the live browser run (18 of 50 specs received `RateLimitError`
+  limitations). Not a product defect; rerun when the quota allows.
+
+## Post-Phase-4 — refactor Phase 1: settings in config, constants with one owner (P66)
+
+Phase 1 of `CODE_REFACTOR_IMPLEMENTATION_PLAN.md`. Every process endpoint, timeout and path now lives
+in `config/services.toml`, read on demand by `chennai_platform.shared.settings` (T1.1); `dev_up.sh` /
+`dev_down.sh` read it through `settings_cli` and the UI through a generated `endpoints.generated.ts`
+(T1.4). Model config is read per call and an empty `[selectable].models` is now a startup error
+(T1.2, **BUG-9**). Utilization bands, source labels, tool names and agent error codes each have one
+owner under `agents/domain/` and `contracts/agent_errors.py`; an explicit `ConversationMemory(db_path)`
+now beats `CHAT_MEMORY_DB` (T1.3, **BUG-4**). BUG-4 and BUG-9 are the only behaviour changes; both
+landed with a failing test first. Verified: prompt snapshots byte-identical, seed artifacts and
+`registry.json` byte-identical after `make seeds`, the stack-down `make test` failure list identical
+to the baseline, a cold `dev-up` / re-run / `dev-down` cycle freeing every port. Details in **P66**.
+
+Stack up: `make test` 510 passed, 1 skipped (the same S9 skip). Browser suite: 32 passed and the
+same 18 failed as the Phase 0 baseline, every one a `RateLimitError` limitation from the provider.
+
+### External blockers
+- **The model provider reports `credit_balance_exhausted` (HTTP 429)** — a direct one-token probe
+  confirmed it. Earlier read as a rate limit (Phase 0 entry), it is an exhausted account balance, so
+  no live turn can pass until it is topped up. Not run for that reason: `make gate`, `make eval-live`,
+  and the 18 live-model browser specs (including those using the refactored `e2e/helpers.ts`, whose
+  model-free half passes). Re-run all three once the balance is restored.

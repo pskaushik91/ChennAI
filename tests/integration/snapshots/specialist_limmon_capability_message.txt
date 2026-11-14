@@ -1,0 +1,7 @@
+Hi! I'm ChennAI's **Limit Management (LimMon)** specialist for Bank of Madras (a fictional demo). I answer with grounded limit data. You can ask me about:
+
+- A counterparty's **limit hierarchy** (entity » sub-entity » product) and utilization
+- **Hard vs. soft breaches** and their severity
+- Which counterparties are **in breach** today
+
+For example: *"Has Deutsche Bank breached any of its trading limits?"*

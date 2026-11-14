@@ -19,12 +19,13 @@ from agents._runtime import (
 )
 from agents._runtime.gateway import ToolInvocation
 from agents._runtime.loop import run_agent
+from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "gsst-hvar"
-HVAR_TOOL = "marina.get_hvar"
-GSST_TOOL = "marina.get_gsst"
-DESK_RWA_TOOL = "marina.get_desk_rwa"
-FX_TOOL = "marina.get_fx_rates"
+HVAR_TOOL = GatewayTool.HVAR
+GSST_TOOL = GatewayTool.GSST
+DESK_RWA_TOOL = GatewayTool.DESK_RWA
+FX_TOOL = GatewayTool.FX_RATES
 
 CAPABILITY_MESSAGE = (
     "Hi! I'm ChennAI's **GSST / HVAR** (market-risk stress) specialist for Bank of Madras (a fictional "
@@ -115,7 +116,7 @@ def build_spec() -> AgentSpec:
     return AgentSpec(
         name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
         gateway_tool_names=[HVAR_TOOL, GSST_TOOL, DESK_RWA_TOOL, FX_TOOL,
-                            "stress.get_scenario", "lineage.get_metadata"],
+                            GatewayTool.SCENARIO, GatewayTool.METADATA],
         result_builder=_build_result, capability_message=CAPABILITY_MESSAGE,
     )
 

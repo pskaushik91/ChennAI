@@ -1,16 +1,8 @@
 import { test, expect, expandProvenance } from "./fixtures";
-
-const UI = process.env.UI_URL ?? "http://localhost:5173";
+import { ask } from "./helpers";
 
 // Phase 4 overall browser acceptance (handoff §8a): a cross-currency answer renders native + USD +
 // FX provenance; a lineage-grounded S17 answer renders the chain + context traceably. Live stack.
-
-async function ask(page: any, text: string) {
-  const input = page.getByRole("textbox", { name: /Message ChennAI/i });
-  await input.fill(text);
-  await input.press("Enter");
-  return page.locator(".bubble.assistant").last();
-}
 
 test("WS1 — a cross-currency answer renders native currency + USD + FX provenance", async ({
   page,
@@ -18,7 +10,7 @@ test("WS1 — a cross-currency answer renders native currency + USD + FX provena
   const consoleErrors: string[] = [];
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
   page.on("pageerror", (e) => consoleErrors.push(e.message));
-  await page.goto(UI);
+  await page.goto("/");
 
   const assistant = await ask(page, "What is Deutsche Bank's NSE and utilization? Show the currency.");
   await expect(assistant.locator(".provenance")).toContainText("madrisk-credit", { timeout: 90000 });
@@ -38,7 +30,7 @@ test("WS1 — a cross-currency answer renders native currency + USD + FX provena
 test("WS2 — a lineage-grounded S17 answer renders the chain + owning desk + document", async ({
   page,
 }) => {
-  await page.goto(UI);
+  await page.goto("/");
   const assistant = await ask(
     page,
     "Where does the FX rate used in NSE reporting come from, and which desk and document cover it?",

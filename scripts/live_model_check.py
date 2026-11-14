@@ -5,7 +5,7 @@ configured model; this is a different concern — it asks the provider whether e
 offers can still do what the agent loop needs. Folding it in would quietly widen a budget
 `tests/CLAUDE.md` pins.
 
-For each model in ALLOWED_MODELS it asserts:
+For each model in allowed_models() it asserts:
   1. a plain call succeeds and the provider's echoed `resp.model` confirms which model served it;
   2. a call WITH a function tool succeeds and returns `finish_reason="tool_calls"` — the agent loop
      is useless otherwise;
@@ -28,13 +28,9 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-
-from chennai_platform.shared.config import ALLOWED_MODELS, load_config  # noqa: E402
-from chennai_platform.shared.llm import get_async_llm_client, model_call_kwargs  # noqa: E402
+from chennai_platform.shared.config import allowed_models, load_config
+from chennai_platform.shared.llm import get_async_llm_client, model_call_kwargs
 
 PING_TOOL = [{
     "type": "function",
@@ -115,13 +111,13 @@ async def check_model(llm, model: str) -> None:
               f"{type(e).__name__} — the quirk is still required")
     else:
         _fail(f"{model}: the tool call SUCCEEDED without {shown}. The provider no longer needs "
-              f"this quirk — revisit MODEL_CALL_KWARGS in platform/chennai_platform/shared/llm.py "
+              f"this quirk — revisit [selectable.call_kwargs] in config/models.toml "
               f"and P50 rather than leaving dead compensation in every call site.")
 
 
 async def main() -> None:
     cfg = load_config()  # values never printed
-    models = sorted(ALLOWED_MODELS)
+    models = sorted(allowed_models())
     print(f"Live model check — allow-listed models: {', '.join(models)}")
     print(f"Configured default model: {cfg.openai_model}")
 

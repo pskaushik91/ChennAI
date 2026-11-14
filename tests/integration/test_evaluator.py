@@ -8,15 +8,10 @@ response otherwise untouched. No live model: a scripted client stands in.
 from __future__ import annotations
 
 import asyncio
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-
-import pytest  # noqa: E402
-from chennai_platform.contracts import (  # noqa: E402
+import pytest
+from chennai_platform.contracts import (
     AgentResult,
     AgentStatus,
     Claim,
@@ -25,7 +20,7 @@ from chennai_platform.contracts import (  # noqa: E402
     ToolCallRecord,
 )
 
-from agents.evaluator import evaluate_grounding, not_applicable_verdict  # noqa: E402
+from agents.evaluator import evaluate_grounding, not_applicable_verdict
 
 pytestmark = pytest.mark.anyio
 

@@ -1,17 +1,9 @@
 import { test, expect, expandProvenance } from "./fixtures";
-
-const UI = process.env.UI_URL ?? "http://localhost:5173";
+import { ask } from "./helpers";
 
 // Phase-3 browser flows (WS5): per-agent model pane, multi-conversation sidebar +
 // history persistence, and streaming render. Drives the REAL stack with the live LLM
 // (`make dev-up`); Phase-2 flows live in chat.spec.ts and must also stay green.
-
-async function ask(page: any, text: string) {
-  const input = page.getByRole("textbox", { name: /Message ChennAI/i });
-  await input.fill(text);
-  await input.press("Enter");
-  return page.locator(".bubble.assistant").last();
-}
 
 test("model pane lists orchestrator + 6 agents and applies a per-agent Luna override", async ({
   page,
@@ -19,7 +11,7 @@ test("model pane lists orchestrator + 6 agents and applies a per-agent Luna over
   const consoleErrors: string[] = [];
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
   page.on("pageerror", (e) => consoleErrors.push(e.message));
-  await page.goto(UI);
+  await page.goto("/");
 
   await page.getByRole("button", { name: "Models" }).click();
   const pane = page.locator(".model-pane");
@@ -52,7 +44,7 @@ test("model pane lists orchestrator + 6 agents and applies a per-agent Luna over
 });
 
 test("streaming renders progress stages before the final grounded answer", async ({ page }) => {
-  await page.goto(UI);
+  await page.goto("/");
   await page.getByRole("button", { name: /New chat/i }).click();
   const input = page.getByRole("textbox", { name: /Message ChennAI/i });
   await input.fill("What is the NSE utilization for Deutsche Bank?");
@@ -73,7 +65,7 @@ test("streaming renders progress stages before the final grounded answer", async
 });
 
 test("multi-conversation sidebar isolates and persists history", async ({ page }) => {
-  await page.goto(UI);
+  await page.goto("/");
   await page.getByRole("button", { name: /New chat/i }).click();
 
   const assistant = await ask(page, "Which counterparties do you have data on?");
@@ -97,7 +89,7 @@ test("multi-conversation sidebar isolates and persists history", async ({ page }
 });
 
 test("a conversation can be renamed from the sidebar", async ({ page }) => {
-  await page.goto(UI);
+  await page.goto("/");
   await page.getByRole("button", { name: /New chat/i }).click();
   const item = page.locator(".conversation-item.active");
   await item.hover();
@@ -113,7 +105,7 @@ test("a conversation can be deleted from the sidebar, with confirmation", async 
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
   page.on("pageerror", (e) => consoleErrors.push(String(e)));
 
-  await page.goto(UI);
+  await page.goto("/");
   // Start from a known state: three conversations, each with a distinguishable title.
   await page.evaluate(() => localStorage.removeItem("chennai.conversations.v2"));
   await page.reload();
@@ -184,7 +176,7 @@ test("a conversation can be deleted from the sidebar, with confirmation", async 
 });
 
 test("model toggle shows the full model names", async ({ page }) => {
-  await page.goto(UI);
+  await page.goto("/");
   await page.getByRole("button", { name: "Models" }).click();
   const pane = page.locator(".model-pane");
   await expect(pane.locator('.model-choice[data-model="gpt-5.4-nano"]').first()).toHaveText("GPT 5.4 nano");
@@ -195,7 +187,7 @@ test("System Architecture overlay shows the flowchart and block details on hover
   const consoleErrors: string[] = [];
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
   page.on("pageerror", (e) => consoleErrors.push(e.message));
-  await page.goto(UI);
+  await page.goto("/");
 
   await page.getByRole("button", { name: "About ChennAI" }).click();
   await page.getByRole("tab", { name: "System Architecture" }).click();
@@ -237,7 +229,7 @@ test("clear all chats wipes the sidebar in one action, with confirmation", async
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
   page.on("pageerror", (e) => consoleErrors.push(String(e)));
 
-  await page.goto(UI);
+  await page.goto("/");
   await page.evaluate(() => localStorage.removeItem("chennai.conversations.v2"));
   await page.reload();
   for (const title of ["Gamma thread", "Delta thread"]) {

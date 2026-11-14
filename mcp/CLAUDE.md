@@ -5,7 +5,7 @@
 `shared-gateway/` is **the only agent-facing adapter to the six REST source systems** (root rule 2).
 It wraps them as namespaced, schema-validated tools, enforces per-agent scoping, and serves the same
 registry over **two transports**: a stdio (JSON-RPC) MCP server — the agent path in the running stack
-— and an HTTP `/tools` surface retained for deterministic tests (P24). Port **8300** (HTTP).
+— and an HTTP `/tools` surface retained for deterministic tests (P24). Its port is in `config/services.toml` (P66); upstream URLs resolve per call from the same file.
 
 It holds no LLM logic, no business synthesis, no persistence beyond configuration, and no auth.
 

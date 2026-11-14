@@ -11,24 +11,55 @@ PY="$ROOT/.venv/bin/python"
 RUN_DIR="$ROOT/.run"
 mkdir -p "$RUN_DIR"
 
-port_up() { curl -sf "http://127.0.0.1:$1$2" >/dev/null 2>&1; }
+# Every process row (name kind host port app_dir target health_path) comes from
+# config/services.toml through the settings CLI (P66) — this script holds no port or host literal.
+# Captured into a variable and checked, because a failed `< <(cmd)` would pass silently under set -e.
+# (bash 3.2 on macOS: no mapfile / associative arrays.)
+procs() { # group -> rows on stdout
+  local out
+  if ! out="$(PYTHONPATH="$ROOT" "$PY" -m chennai_platform.shared.settings_cli --processes --group "$1")"; then
+    echo "  ✗ could not read process group '$1' from config/services.toml" >&2
+    exit 1
+  fi
+  printf '%s\n' "$out"
+}
 
-wait_for() { # host_port path name
+port_up() { curl -sf "http://$1:$2$3" >/dev/null 2>&1; }  # host port path
+
+wait_for() { # host port path name
   for _ in $(seq 1 40); do
-    port_up "$1" "$2" && { echo "  ✓ $3 ready"; return 0; }
+    port_up "$1" "$2" "$3" && { echo "  ✓ $4 ready"; return 0; }
     sleep 0.5
   done
-  echo "  ✗ $3 did not become ready" >&2
+  echo "  ✗ $4 did not become ready" >&2
   return 1
 }
 
-start_py() { # name port app-dir uvicorn-target
-  local name="$1" port="$2" appdir="$3" target="$4"
-  if port_up "$port" "/health"; then echo "  • $name already up on $port"; return 0; fi
+start_py() { # name host port app-dir uvicorn-target health-path
+  local name="$1" host="$2" port="$3" appdir="$4" target="$5" health="$6"
+  if port_up "$host" "$port" "$health"; then echo "  • $name already up on $port"; return 0; fi
   echo "  ↑ starting $name on $port"
   ( cd "$ROOT" && PYTHONPATH="$ROOT" nohup "$PY" -m uvicorn "$target" \
       --app-dir "$appdir" --port "$port" --log-level info \
       > "$RUN_DIR/$name.log" 2>&1 & echo $! > "$RUN_DIR/$name.pid" )
+}
+
+start_group() { # group
+  local rows name kind host port appdir target health
+  rows="$(procs "$1")" || exit 1
+  while read -r name kind host port appdir target health; do
+    if [ "$kind" = "uvicorn" ]; then
+      start_py "$name" "$host" "$port" "$appdir" "$target" "$health"
+    fi
+  done <<< "$rows"
+}
+
+wait_group() { # group
+  local rows name kind host port appdir target health
+  rows="$(procs "$1")" || exit 1
+  while read -r name kind host port appdir target health; do
+    wait_for "$host" "$port" "$health" "$name" || exit 1
+  done <<< "$rows"
 }
 
 # The seed databases are GENERATED, not committed (deterministic — see data/seeds/generate.py).
@@ -53,54 +84,44 @@ if [ ${#missing[@]} -gt 0 ]; then
 fi
 
 echo "ChennAI dev-up:"
-start_py madrisk-credit   8101 services/madrisk-credit  madrisk_app.main:app
-start_py stress-analyzer  8102 services/stress-analyzer  stress_app.main:app
-start_py limmon           8103 services/limmon           limmon_app.main:app
-start_py marina           8104 services/marina           marina_app.main:app
-start_py atlas-lineage    8105 services/atlas-lineage    atlas_app.main:app
-start_py work-management  8106 services/work-management  work_app.main:app
-
-wait_for 8101 /health madrisk-credit
-wait_for 8102 /health stress-analyzer
-wait_for 8103 /health limmon
-wait_for 8104 /health marina
-wait_for 8105 /health atlas-lineage
-wait_for 8106 /health work-management
+start_group simulators
+wait_group simulators
 
 # Build the Atlatica graph from the live atlas-lineage REST API (idempotent).
 echo "  ↻ Atlatica ingestion (atlas-lineage → graph)"
 PYTHONPATH="$ROOT" "$PY" -m knowledge.atlatica.ingestion.ingest > "$RUN_DIR/ingestion.log" 2>&1 \
   && echo "  ✓ Atlatica graph built" || { echo "  ✗ ingestion failed (see .run/ingestion.log)" >&2; exit 1; }
 
-start_py atlatica-retrieval 8200 knowledge/atlatica/retrieval main:app
-start_py mcp-gateway        8300 mcp/shared-gateway        gateway_app.main:app
+start_group knowledge
+start_group gateway
 
 # Phase 3 (P24): the running stack's agents drive tools over the stdio MCP server;
-# the HTTP gateway (8300) stays up for the deterministic contract tests.
+# the HTTP gateway stays up for the deterministic contract tests.
 export GATEWAY_TRANSPORT="${GATEWAY_TRANSPORT:-stdio}"
 echo "  • agent gateway transport: $GATEWAY_TRANSPORT"
-start_py chennai-api        8400 interfaces/api            api_app.main:app
+start_group api
 
-wait_for 8200 /health atlatica-retrieval
-wait_for 8300 /health mcp-gateway
-wait_for 8400 /health chennai-api
+wait_group knowledge
+wait_group gateway
+wait_group api
 
-# UI dev server (only if node_modules present).
-# Probed on `localhost`, not 127.0.0.1: Vite binds the `localhost` name, which resolves to ::1
-# first on macOS, so the IPv4-only `port_up` reports it down even when it is serving. That made
-# every re-run of this script launch a second Vite, which then died on `strictPort: true` and
-# overwrote .run/analyst-ui.pid with a dead pid — leaving `dev-down` unable to stop the real one.
-ui_up() { curl -sf "http://localhost:5173/" >/dev/null 2>&1; }
-if [ -d "$ROOT/interfaces/analyst-ui/node_modules" ]; then
-  if ui_up; then
-    echo "  • analyst-ui already up on 5173"
+# UI dev server (only if node_modules present). Probed on its own configured host (`localhost`, not
+# 127.0.0.1): Vite binds the `localhost` name, which resolves to ::1 first on macOS, so an IPv4-only
+# probe reports it down even when it is serving. That made every re-run of this script launch a
+# second Vite, which then died on `strictPort: true` and overwrote .run/analyst-ui.pid with a dead
+# pid — leaving `dev-down` unable to stop the real one.
+read -r ui_name ui_kind ui_host ui_port ui_dir ui_script ui_health <<< "$(procs ui)"
+if [ -d "$ROOT/$ui_dir/node_modules" ]; then
+  if port_up "$ui_host" "$ui_port" "$ui_health"; then
+    echo "  • $ui_name already up on $ui_port"
   else
-    echo "  ↑ starting analyst-ui on 5173"
-    ( cd "$ROOT/interfaces/analyst-ui" && nohup npm run dev > "$RUN_DIR/analyst-ui.log" 2>&1 \
-        & echo $! > "$RUN_DIR/analyst-ui.pid" )
+    echo "  ↑ starting $ui_name on $ui_port"
+    ( cd "$ROOT/$ui_dir" && nohup npm run "$ui_script" > "$RUN_DIR/$ui_name.log" 2>&1 \
+        & echo $! > "$RUN_DIR/$ui_name.pid" )
   fi
 else
-  echo "  ! analyst-ui deps not installed (run: cd interfaces/analyst-ui && npm install)"
+  echo "  ! $ui_name deps not installed (run: cd $ui_dir && npm install)"
 fi
 
-echo "Stack is up. UI: http://localhost:5173  API: http://127.0.0.1:8400"
+read -r _n _k api_host api_port _rest <<< "$(procs api)"
+echo "Stack is up. UI: http://$ui_host:$ui_port  API: http://$api_host:$api_port"

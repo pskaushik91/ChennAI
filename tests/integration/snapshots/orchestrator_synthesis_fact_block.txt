@@ -1,0 +1,15 @@
+User question: How exposed are we to Goldman?
+
+Grounded facts:
+From MadRisk Credit:
+- NSE for Golden State Securities (demo) is $1.23B.
+
+From Stress Analyzer:
+- Stressed NSE under Rate Shock +300bps is $1.50B.
+
+From LimMon:
+- Utilization is 92.0% of the $1.34B hard limit.
+
+MATERIAL FINDINGS (computed in code from the values fetched this turn — binding, not optional):
+- HARD BREACH at PRODUCT level: Derivatives 104.0%
+You MUST surface every finding above and MUST NOT contradict one. Specifically: never report a single overall breach/limit status when a finding reports a breach — name the level that is in breach and its hard/soft type. A clean status at one level of a hierarchy NEVER cancels a breach at another level, so 'no breach' is wrong whenever any finding above reports one.

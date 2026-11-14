@@ -18,11 +18,12 @@ from agents._runtime import (
 )
 from agents._runtime.gateway import ToolInvocation
 from agents._runtime.loop import run_agent
+from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "jira"
-ISSUES_TOOL = "work.get_issues"
-LIST_DOCS_TOOL = "work.list_documents"
-GET_DOC_TOOL = "work.get_document"
+ISSUES_TOOL = GatewayTool.ISSUES
+LIST_DOCS_TOOL = GatewayTool.LIST_DOCUMENTS
+GET_DOC_TOOL = GatewayTool.GET_DOCUMENT
 
 CAPABILITY_MESSAGE = (
     "Hi! I'm ChennAI's **JIRA** specialist for Bank of Madras's Counterparty Credit Risk technology (a fictional "
@@ -81,7 +82,7 @@ def _build_result(guard: ToolFirstGuard, invocations: list[ToolInvocation], corr
 def build_spec() -> AgentSpec:
     return AgentSpec(
         name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
-        gateway_tool_names=[ISSUES_TOOL, LIST_DOCS_TOOL, GET_DOC_TOOL, "lineage.get_metadata"],
+        gateway_tool_names=[ISSUES_TOOL, LIST_DOCS_TOOL, GET_DOC_TOOL, GatewayTool.METADATA],
         result_builder=_build_result, capability_message=CAPABILITY_MESSAGE,
     )
 

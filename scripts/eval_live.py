@@ -14,7 +14,7 @@ manifest entry for each, but no test ever referenced them.
 when it kept `make model-check` separate — a different live concern earns its own target rather
 than inflating the gate's pinned budget.
 
-Requires: `make dev-up` (simulators, gateway 8300, api 8400) and a valid .env.
+Requires: `make dev-up` (the processes in config/services.toml) and a valid .env.
 Run: `make eval-live`
 """
 
@@ -22,25 +22,18 @@ from __future__ import annotations
 
 import json
 import sys
-from pathlib import Path
 
-import httpx
-
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "tests" / "evaluation"))
-
-from chennai_platform.security import redact_text  # noqa: E402
-from chennai_platform.shared.config import load_config  # noqa: E402
-from grading import (  # noqa: E402
+from _api import require_stack, stream_chat
+from chennai_platform.security import redact_text
+from chennai_platform.shared.config import load_config
+from grading import (
     NumericWhitelist,
     assert_routing,
     assert_source_systems,
     assert_tools_used,
 )
-from scenarios import SCENARIOS, manifest_entry  # noqa: E402
+from scenarios import SCENARIOS, manifest_entry
 
-API = "http://127.0.0.1:8400"
 TURN_TIMEOUT = 240.0
 
 _failures: list[str] = []
@@ -72,11 +65,7 @@ def _stream_turn(question: str) -> tuple[list[tuple[str, dict]], dict]:
     ``tools_used`` and ``source_systems`` but never the sub-agents, and the orchestrator
     overwrites ``agent`` on the single-domain path.
     """
-    with httpx.stream("POST", f"{API}/api/v1/chat/stream", json={"message": question},
-                      timeout=TURN_TIMEOUT) as resp:
-        resp.raise_for_status()
-        body = "".join(resp.iter_text())
-    events = _parse_sse(body)
+    events = _parse_sse(stream_chat({"message": question}, timeout=TURN_TIMEOUT))
     final = next((d.get("response", {}) for name, d in events if name == "final"), {})
     return events, final
 
@@ -195,12 +184,7 @@ def main() -> None:
     print(f"Live cross-domain evaluation (S7-S9) — configured model: {cfg.openai_model}")
     print("Budget: 3 turns. Separate from `make gate` (P51 precedent).")
 
-    try:
-        health = httpx.get(f"{API}/health", timeout=3).json()
-    except httpx.HTTPError as exc:
-        print(f"  ✗ API not reachable on 8400 ({type(exc).__name__}); run `make dev-up` first.")
-        sys.exit(1)
-    assert health.get("service") == "chennai-api"
+    require_stack()
 
     for scenario_id in sorted(SCENARIOS):
         _run_scenario(scenario_id)

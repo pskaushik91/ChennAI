@@ -6,20 +6,20 @@ import sqlite3
 from pathlib import Path
 from typing import Optional
 
-from .settings import DB_PATH
+from .settings import db_path
 
 _ATTR_COLS = ("attribute_id, name, physical_name, type, definition, domain_id, owner, "
               "data_quality, completeness_pct, timeliness")
 
 
 def connect(path: Optional[Path] = None) -> sqlite3.Connection:
-    conn = sqlite3.connect(str(path or DB_PATH))
+    conn = sqlite3.connect(str(path or db_path()))
     conn.row_factory = sqlite3.Row
     return conn
 
 
 def db_ready(path: Optional[Path] = None) -> bool:
-    p = path or DB_PATH
+    p = path or db_path()
     if not Path(p).exists():
         return False
     try:

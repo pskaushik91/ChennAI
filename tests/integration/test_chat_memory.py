@@ -10,15 +10,9 @@ so every test closes in a finally.
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-
-from memory import ConversationMemory  # noqa: E402
+from memory import ConversationMemory
 
 CP = [{"counterparty_id": "GS_001_NYC", "display_name": "Goldman Sachs Intl (demo)"}]
 CP2 = [{"counterparty_id": "DB_002_FRA", "display_name": "Deutsche Bank AG (demo)"}]
@@ -122,3 +116,20 @@ def test_a_deleted_conversation_id_can_be_written_again(mem):
     assert "Deutsche Bank AG (demo)" in ctx
     assert "Priya" not in ctx
     assert "Goldman Sachs Intl (demo)" not in ctx
+
+
+def test_explicit_db_path_beats_env(monkeypatch, tmp_path):
+    """BUG-4 (T1.3): an explicit ``db_path`` argument used to lose to ``CHAT_MEMORY_DB``."""
+    env_db = tmp_path / "from_env.db"
+    explicit = tmp_path / "explicit.db"
+    monkeypatch.setenv("CHAT_MEMORY_DB", str(env_db))
+    ConversationMemory(db_path=explicit).close()   # an unclosed libSQL client hangs pytest's exit
+    assert explicit.exists()
+    assert not env_db.exists()
+
+
+def test_env_db_is_used_when_no_path_is_given(monkeypatch, tmp_path):
+    env_db = tmp_path / "from_env.db"
+    monkeypatch.setenv("CHAT_MEMORY_DB", str(env_db))
+    ConversationMemory().close()
+    assert env_db.exists()

@@ -31,12 +31,12 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import re
 from typing import Any, Callable, Optional
 
 from chennai_platform.contracts import (
     AgentConsulted,
+    AgentErrorCode,
     AgentResult,
     AgentStatus,
     Claim,
@@ -45,6 +45,7 @@ from chennai_platform.contracts import (
 )
 from chennai_platform.observability import get_logger
 from chennai_platform.shared import ANCHOR_AS_OF_DATE, model_call_kwargs
+from chennai_platform.shared.settings import load_settings
 
 from agents._runtime import (
     GatewayToolClient,
@@ -52,7 +53,10 @@ from agents._runtime import (
     make_gateway_client,
     material_findings_directive,
 )
+from agents._runtime.loop import FINAL_ANSWER_NUDGE
 from agents._runtime.retrieval_client import RetrievalClient
+from agents.domain.labels import source_label
+from agents.domain.tool_names import GatewayTool, KnowledgeTool
 from agents.evaluator import evaluate_grounding, not_applicable_verdict
 from agents.load import load_agent_module
 from agents.orchestrator import knowledge_tools
@@ -77,8 +81,15 @@ GuardFactory = Callable[[str], Any]
 #     surfaces as an honest partial answer rather than a client-side hang.
 #   concurrency — the LLM router caps at 3 agents, but deterministic keyword routing can match
 #     all six; this bounds concurrent provider load without throttling any realistic turn.
-SPECIALIST_TIMEOUT_SECONDS = float(os.environ.get("SPECIALIST_TIMEOUT_SECONDS", "90"))
-MAX_CONCURRENT_SPECIALISTS = int(os.environ.get("MAX_CONCURRENT_SPECIALISTS", "4"))
+# Values come from config/services.toml (+ the same env names) via load_settings() (P66). They stay
+# module constants only until T5.5 because tests patch them; T5.5 passes Settings in instead.
+SPECIALIST_TIMEOUT_SECONDS = load_settings().timeouts.specialist
+MAX_CONCURRENT_SPECIALISTS = load_settings().max_concurrent_specialists
+
+# How much conversation each LLM call sees (R-10): named once here; T4.3 finishes the job.
+_ROUTER_HISTORY_TURNS = 4          # the router only needs enough to resolve "it" / "that"
+_ROUTER_QUESTION_CHARS = 2000      # router input bound; the full question still reaches specialists
+_CONVERSATION_HISTORY_TURNS = 6    # a conversational reply sees a little more
 
 # Domain → specialist agent. Keyword sets are ordered; a turn may match several (cross-domain).
 _ROUTES: list[tuple[str, list[str]]] = [
@@ -98,11 +109,6 @@ _ROUTES: list[tuple[str, list[str]]] = [
 ]
 
 _ALL_AGENTS = ["nse-stress", "limmon", "jira", "capital-rwa", "gsst-hvar", "release-notes"]
-_SOURCE_LABELS = {
-    "madrisk-credit": "MadRisk Credit", "stress-analyzer": "Stress Analyzer", "lms": "LimMon",
-    "marina": "Marina Data", "atlas-lineage": "Atlas/Lineage", "work-management": "JIRA/Confluence",
-}
-
 
 def classify(question: str) -> list[str]:
     """Deterministic keyword routing → ordered list of specialist agents (may be empty)."""
@@ -145,9 +151,9 @@ async def llm_route(question: str, history: Optional[list[dict]], llm: Any, mode
     """
     try:
         msgs = [{"role": "system", "content": _ROUTER_SYSTEM}]
-        for turn in (history or [])[-4:]:  # a little context helps "it"/"that" style follow-ups
+        for turn in (history or [])[-_ROUTER_HISTORY_TURNS:]:  # helps "it"/"that" follow-ups
             msgs.append({"role": turn.get("role", "user"), "content": turn.get("content", "")})
-        msgs.append({"role": "user", "content": question[:2000]})
+        msgs.append({"role": "user", "content": question[:_ROUTER_QUESTION_CHARS]})
         resp = await llm.chat.completions.create(
             model=model, temperature=0, response_format={"type": "json_object"}, messages=msgs,
             **model_call_kwargs(model),
@@ -169,11 +175,6 @@ async def llm_route(question: str, history: Optional[list[dict]], llm: Any, mode
 
 # ---- Conversational path (orchestrator is the face of ChennAI) --------------------------------
 _MANIFEST_CACHE: dict[str, str] = {}
-
-_SUBSYSTEM_LABELS = {
-    "madrisk-credit": "MadRisk Credit", "stress-analyzer": "Stress Analyzer", "lms": "LimMon",
-    "marina": "Marina Data", "atlas-lineage": "Atlas/Lineage", "work-management": "JIRA/Confluence",
-}
 
 
 async def _capability_manifest(gateway: GatewayToolClient) -> str:
@@ -203,7 +204,7 @@ async def _capability_manifest(gateway: GatewayToolClient) -> str:
             by_sys.setdefault(src, []).append(f"{t['name']} — {headline}")
         lines.append("\nData tools I have access to, by source system:")
         for src in sorted(by_sys):
-            label = _SUBSYSTEM_LABELS.get(src, src)
+            label = source_label(src)
             lines.append(f"  {label} ({src}):")
             for entry in by_sys[src]:
                 lines.append(f"    - {entry}")
@@ -243,7 +244,7 @@ async def _conversational_reply(
             f"from it):\n{memory_context}"
         )
     messages: list[dict] = [{"role": "system", "content": system}]
-    for turn in (history or [])[-6:]:
+    for turn in (history or [])[-_CONVERSATION_HISTORY_TURNS:]:
         messages.append({"role": turn.get("role", "user"), "content": turn.get("content", "")})
     messages.append({"role": "user", "content": question})
     try:
@@ -331,17 +332,17 @@ async def _lineage_context_reply(question: str, retrieval: Optional[RetrievalCli
         # Claiming either would put a guess in the user-facing audit.
         ledger.append(ToolCallRecord(agent="orchestrator", tool=tool, kind="knowledge",
                                      arguments=args, ok=ok,
-                                     error_code=None if ok else "RETRIEVAL_NO_RESULT"))
+                                     error_code=None if ok else AgentErrorCode.RETRIEVAL_NO_RESULT))
 
     search = await retrieval.search_concepts(question)
-    _rec("atlatica.search", {"query": question}, bool(search and search.get("items")))
+    _rec(KnowledgeTool.SEARCH, {"query": question}, bool(search and search.get("items")))
     anchor = "ATTR-NSE"
     if search and search.get("items"):
         attr = next((m for m in search["items"] if m["kind"] == "Attribute"), None)
         if attr:
             anchor = attr["concept_id"]
     lin = await retrieval.lineage(anchor, "upstream")
-    _rec("atlatica.lineage", {"concept_id": anchor, "direction": "upstream"},
+    _rec(KnowledgeTool.LINEAGE, {"concept_id": anchor, "direction": "upstream"},
          bool(lin and lin.get("edges")))
     if not lin or not lin.get("edges"):
         # These calls really executed. Falling through to normal routing must not erase them, or
@@ -363,14 +364,14 @@ async def _lineage_context_reply(question: str, retrieval: Optional[RetrievalCli
         text=("Lineage (from Atlatica) for the reported figure: "
               + " ← ".join(ordered)
               + ". The FX rate is applied at the FX Conversion step and sourced from the FX Rates Feed."),
-        value=None, unit=None, source_system="atlatica", tool="atlatica.lineage",
+        value=None, unit=None, source_system="atlatica", tool=KnowledgeTool.LINEAGE,
         as_of_date=as_of, data_quality=dq,
     )]
 
     # Best-effort: the desk and document Atlatica links to the FX/reporting context. The lexical
     # matcher keys on single terms, so search the anchor term "FX".
     ctx = await retrieval.search_concepts("FX") or {}
-    _rec("atlatica.search", {"query": "FX"}, bool(ctx.get("items")))
+    _rec(KnowledgeTool.SEARCH, {"query": "FX"}, bool(ctx.get("items")))
     items = ctx.get("items", [])
     desk = next((m for m in items if m["kind"] == "Desk"), None)
     doc = next((m for m in items if m["kind"] == "Document"
@@ -380,12 +381,12 @@ async def _lineage_context_reply(question: str, retrieval: Optional[RetrievalCli
     if desk:
         claims.append(Claim(
             text=f"Owning desk (Atlatica): {desk['name']} [{desk['concept_id']}].",
-            value=None, unit=None, source_system="atlatica", tool="atlatica.search",
+            value=None, unit=None, source_system="atlatica", tool=KnowledgeTool.SEARCH,
             as_of_date=as_of, data_quality=dq))
     if doc:
         claims.append(Claim(
             text=f"Related document (Atlatica): {doc['name']} [{doc['concept_id']}].",
-            value=None, unit=None, source_system="atlatica", tool="atlatica.search",
+            value=None, unit=None, source_system="atlatica", tool=KnowledgeTool.SEARCH,
             as_of_date=as_of, data_quality=dq))
 
     narrative = (
@@ -414,9 +415,9 @@ async def _detect_ambiguous(question: str, resolver: RegistryResolver,
         # without this the audit would show an empty ledger for a turn that genuinely looked.
         if out_ledger is not None:
             out_ledger.append(ToolCallRecord(
-                agent="orchestrator", tool="atlatica.resolve_entity", kind="knowledge",
+                agent="orchestrator", tool=KnowledgeTool.RESOLVE_ENTITY, kind="knowledge",
                 arguments={"alias": alias}, ok=res is not None,
-                error_code=None if res is not None else "RETRIEVAL_NO_RESULT"))
+                error_code=None if res is not None else AgentErrorCode.RETRIEVAL_NO_RESULT))
         if res and res.get("status") == "AMBIGUOUS":
             candidates = [{"counterparty_id": c["counterparty_id"], "display_name": c["display_name"]}
                           for c in res.get("candidates", [])] or candidates
@@ -431,11 +432,11 @@ def _detect_conflicts(results: list[AgentResult]) -> list[str]:
     limmon_by_cp: dict[str, float] = {}
     for r in results:
         for c in r.claims:
-            if c.tool == "credit_risk.get_nse" and c.unit == "USD" and "NSE is" in c.text and c.value:
+            if c.tool == GatewayTool.NSE and c.unit == "USD" and "NSE is" in c.text and c.value:
                 m = re.search(r"^(.*?) NSE is", c.text)
                 if m:
                     nse_by_cp[m.group(1)] = c.value
-            if c.tool == "limits.get_status" and "[ENTITY]" in c.text and c.value is not None:
+            if c.tool == GatewayTool.LIMIT_STATUS and "[ENTITY]" in c.text and c.value is not None:
                 # entity utilized is embedded; recover from the label (display name before ' —').
                 m = re.search(r"^(.*?) — Entity limit", c.text)
                 if m and "utilized" in c.text:
@@ -463,7 +464,7 @@ def _sectioned_narrative(results: list[AgentResult], agents: list[str]) -> Optio
     sections: list[str] = []
     for agent, r in zip(agents, results, strict=True):
         if r.narrative and r.claims:
-            src = sorted({_SOURCE_LABELS.get(c.source_system, c.source_system) for c in r.claims})
+            src = sorted({source_label(c.source_system) for c in r.claims})
             header = f"**{' + '.join(src)}**" if src else f"**{agent}**"
             sections.append(f"{header}\n\n{r.narrative.strip()}")
         elif r.narrative:
@@ -555,7 +556,7 @@ async def _run_enrichment_loop(
                         arguments=dict(args),
                         ok=bool(result.get("available")),
                         error_code=(None if result.get("available")
-                                    else ("RETRIEVAL_NO_RESULT" if known else "UNKNOWN_TOOL")),
+                                    else (AgentErrorCode.RETRIEVAL_NO_RESULT if known else AgentErrorCode.UNKNOWN_TOOL)),
                     ))
                 if result.get("available"):
                     claim = _atlatica_claim(tc.function.name, result, as_of_fallback)
@@ -568,7 +569,7 @@ async def _run_enrichment_loop(
         # Exhausted enrichment iterations — ask once for the final answer, no more tools.
         resp = await llm.chat.completions.create(
             model=model, temperature=0,
-            messages=messages + [{"role": "user", "content": "Now write the final answer for the user."}],
+            messages=messages + [{"role": "user", "content": FINAL_ANSWER_NUDGE}],
             **model_call_kwargs(model),
         )
         return (resp.choices[0].message.content or "").strip() or None, prov
@@ -592,7 +593,7 @@ async def _synthesize(
     grouped: dict[str, list[str]] = {}
     for r in results:
         for c in r.claims:
-            label = _SOURCE_LABELS.get(c.source_system, c.source_system)
+            label = source_label(c.source_system)
             grouped.setdefault(label, []).append(c.text)
     if not grouped:
         return None, []
@@ -658,7 +659,7 @@ async def _enrich_single(
 def _atlatica_claim(tool_name: str, result: dict, as_of_fallback: str) -> Optional[Claim]:
     """Build one compact Atlatica context Claim summarising what a knowledge tool surfaced, so the
     answer's provenance visibly credits the retrieval layer (never a live value — value=None)."""
-    tool = knowledge_tools.PROVENANCE_TOOL.get(tool_name, "atlatica.search")
+    tool = knowledge_tools.PROVENANCE_TOOL.get(tool_name, KnowledgeTool.SEARCH)
     as_of = result.get("as_of_date") or as_of_fallback
     if tool_name == "atlatica_search_concepts":
         names = ", ".join(i.get("name", "") for i in result.get("items", []) if i.get("name"))

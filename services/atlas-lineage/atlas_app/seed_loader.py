@@ -6,7 +6,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from .settings import DB_PATH, SEED_ARTIFACT
+from . import settings
 
 _SCHEMA = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
@@ -32,7 +32,9 @@ CREATE INDEX idx_graph_nodes_kind ON graph_nodes(kind);
 """
 
 
-def load(db_path: Path = DB_PATH, artifact_path: Path = SEED_ARTIFACT) -> int:
+def load(db_path: Path | None = None, artifact_path: Path | None = None) -> int:
+    db_path = db_path or settings.db_path()
+    artifact_path = artifact_path or settings.seed_artifact()
     if not artifact_path.exists():
         raise FileNotFoundError(f"seed artifact not found at {artifact_path}. Run seeds first.")
     art = json.loads(artifact_path.read_text())
@@ -78,7 +80,7 @@ def load(db_path: Path = DB_PATH, artifact_path: Path = SEED_ARTIFACT) -> int:
 
 
 def main() -> None:
-    print(f"Loaded {load()} attributes into {DB_PATH}")
+    print(f"Loaded {load()} attributes into {settings.db_path()}")
 
 
 if __name__ == "__main__":

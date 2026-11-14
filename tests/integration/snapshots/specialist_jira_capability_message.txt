@@ -1,0 +1,7 @@
+Hi! I'm ChennAI's **JIRA** specialist for Bank of Madras's Counterparty Credit Risk technology (a fictional demo). I answer with grounded ticket data. You can ask me about:
+
+- The status of an **epic** or its child stories
+- Open issues, **blockers**, and their reasons
+- Tickets in a given **sprint** or release
+
+For example: *"What tickets are blocking the current sprint?"*

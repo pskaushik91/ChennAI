@@ -42,7 +42,7 @@ orchestrator. Neither touches services, datastores, MCP tools, or LLM providers.
 - **Never leak.** An orchestrator failure maps to a structured `error_state`/`INTERNAL_ERROR` with the
   correlation ID — **never a stack trace or raw payload** in the response. A malformed request is
   `VALIDATION_ERROR`. A disallowed model in `agent_models` is `VALIDATION_ERROR`: the API enforces the
-  `ALLOWED_MODELS` allowlist (`[selectable].models` in `config/models.toml`) at its boundary (P29, P50, P61), keeping the contract
+  `allowed_models()` allowlist (`[selectable].models` in `config/models.toml`) at its boundary (P29, P50, P61), keeping the contract
   transport-neutral.
 - A `PARTIAL` result keeps its grounded narrative and reports `data_quality=PARTIAL` with the failed
   domains in `limitations`.

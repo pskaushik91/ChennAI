@@ -1,7 +1,8 @@
+import { API_BASE_DEFAULT } from "./endpoints.generated";
 import type { AgentModels, ChatResponse, ChatTurn, ModelsInfo, ProgressEventData } from "./types";
 
-const API_BASE =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://127.0.0.1:8400";
+// The default comes from config/services.toml via `make gen` (P66); VITE_API_BASE_URL overrides it.
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? API_BASE_DEFAULT;
 
 function buildBody(
   message: string,

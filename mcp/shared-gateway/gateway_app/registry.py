@@ -62,16 +62,8 @@ from chennai_platform.contracts import (
     StressResultsResponse,
     UtilizationOverviewResponse,
 )
+from chennai_platform.shared.settings import load_settings
 from pydantic import BaseModel
-
-from .settings import (
-    ATLAS_BASE_URL,
-    LIMMON_BASE_URL,
-    MADRISK_BASE_URL,
-    MARINA_BASE_URL,
-    STRESS_BASE_URL,
-    WORK_BASE_URL,
-)
 
 TOOL_NAME_RE = re.compile(r"^(credit_risk|stress|limits|marina|work|lineage)\.[a-z_]+$")
 
@@ -84,7 +76,9 @@ class ToolSpec:
     description: str
     input_model: Type[BaseModel]
     output_model: Type[BaseModel]
-    base_url: str
+    # The simulator's process name in config/services.toml. Its URL is resolved per call, never
+    # frozen at import, so a `<PREFIX>_BASE_URL` override set before a call is honoured (P66).
+    upstream: str
     path: str
     # Map validated input -> query params for the upstream GET.
     query_builder: Callable[[BaseModel], dict[str, str]] = field(default=lambda m: {})
@@ -94,6 +88,10 @@ class ToolSpec:
     # Documentation only — ``scripts/gen_artifacts.py`` renders it so generated catalogues show the
     # real shape instead of the unparameterized ``path``. Never used to build a request.
     path_template: str | None = None
+
+    @property
+    def base_url(self) -> str:
+        return load_settings().url(self.upstream)
 
     @property
     def display_path(self) -> str:
@@ -149,7 +147,7 @@ TOOLS: dict[str, ToolSpec] = {
         ),
         input_model=GetNseInput,
         output_model=NseResponse,
-        base_url=MADRISK_BASE_URL,
+        upstream="madrisk-credit",
         path="/api/v1/nse",
         query_builder=_nse_query,
     ),
@@ -165,7 +163,7 @@ TOOLS: dict[str, ToolSpec] = {
         ),
         input_model=GetExposureProductsInput,
         output_model=ExposureProductsResponse,
-        base_url=MADRISK_BASE_URL,
+        upstream="madrisk-credit",
         path="/api/v1/exposure/products",
         query_builder=_nse_query,
     ),
@@ -182,7 +180,7 @@ TOOLS: dict[str, ToolSpec] = {
         ),
         input_model=ListCounterpartiesInput,
         output_model=CounterpartiesResponse,
-        base_url=MADRISK_BASE_URL,
+        upstream="madrisk-credit",
         path="/api/v1/counterparties",
         query_builder=_counterparties_query,
     ),
@@ -201,7 +199,7 @@ TOOLS: dict[str, ToolSpec] = {
         ),
         input_model=GetIntradayInput,
         output_model=IntradayResponse,
-        base_url=MADRISK_BASE_URL,
+        upstream="madrisk-credit",
         path="/api/v1/exposure/intraday",
         query_builder=_nse_query,
     ),
@@ -222,7 +220,7 @@ TOOLS: dict[str, ToolSpec] = {
         ),
         input_model=GetUtilizationOverviewInput,
         output_model=UtilizationOverviewResponse,
-        base_url=MADRISK_BASE_URL,
+        upstream="madrisk-credit",
         path="/api/v1/utilization",
         query_builder=_overview_query,
     ),
@@ -236,7 +234,7 @@ TOOLS: dict[str, ToolSpec] = {
             "aggregates (use marina.get_hvar / marina.get_gsst)."
         ),
         input_model=ListScenariosInput, output_model=ScenariosResponse,
-        base_url=STRESS_BASE_URL, path="/api/v1/scenarios", query_builder=_generic_query,
+        upstream="stress-analyzer", path="/api/v1/scenarios", query_builder=_generic_query,
     ),
     "stress.get_scenario": ToolSpec(
         name="stress.get_scenario", domain="stress", source_system="stress-analyzer",
@@ -249,7 +247,7 @@ TOOLS: dict[str, ToolSpec] = {
             "Do NOT use for: current (un-stressed) NSE (use credit_risk.get_nse) or capital/RWA (use marina.*)."
         ),
         input_model=GetScenarioInput, output_model=StressResultsResponse,
-        base_url=STRESS_BASE_URL, path="/api/v1/results", query_builder=_generic_query,
+        upstream="stress-analyzer", path="/api/v1/results", query_builder=_generic_query,
     ),
     # ---- limmon -------------------------------------------------------------
     "limits.get_status": ToolSpec(
@@ -262,7 +260,7 @@ TOOLS: dict[str, ToolSpec] = {
             "Do NOT use for: stress exposure/NSE (use credit_risk.get_nse) or capital (use marina.*)."
         ),
         input_model=GetLimitStatusInput, output_model=LimitStatusResponse,
-        base_url=LIMMON_BASE_URL, path="/api/v1/limits", query_builder=_generic_query,
+        upstream="limmon", path="/api/v1/limits", query_builder=_generic_query,
     ),
     "limits.get_breaches": ToolSpec(
         name="limits.get_breaches", domain="limits", source_system="lms",
@@ -273,7 +271,7 @@ TOOLS: dict[str, ToolSpec] = {
             "Do NOT use for: one counterparty's full hierarchy (use limits.get_status)."
         ),
         input_model=GetBreachesInput, output_model=BreachesResponse,
-        base_url=LIMMON_BASE_URL, path="/api/v1/breaches", query_builder=_generic_query,
+        upstream="limmon", path="/api/v1/breaches", query_builder=_generic_query,
     ),
     "limits.get_limit_audit": ToolSpec(
         name="limits.get_limit_audit", domain="limits", source_system="lms",
@@ -286,7 +284,7 @@ TOOLS: dict[str, ToolSpec] = {
             "Do NOT use for: the current limit hierarchy/breach status (use limits.get_status)."
         ),
         input_model=GetLimitAuditInput, output_model=LimitAuditResponse,
-        base_url=LIMMON_BASE_URL, path="/api/v1/limit-audit", query_builder=_generic_query,
+        upstream="limmon", path="/api/v1/limit-audit", query_builder=_generic_query,
     ),
     # ---- marina ----------------------------------------------------------
     "marina.get_capital": ToolSpec(
@@ -300,7 +298,7 @@ TOOLS: dict[str, ToolSpec] = {
             "marina.get_hvar / marina.get_gsst)."
         ),
         input_model=GetCapitalInput, output_model=CapitalRatiosResponse,
-        base_url=MARINA_BASE_URL, path="/api/v1/capital-ratios", query_builder=_generic_query,
+        upstream="marina", path="/api/v1/capital-ratios", query_builder=_generic_query,
     ),
     "marina.get_hvar": ToolSpec(
         name="marina.get_hvar", domain="marina", source_system="marina",
@@ -310,7 +308,7 @@ TOOLS: dict[str, ToolSpec] = {
             "Do NOT use for: forward stress P&L (use marina.get_gsst) or credit NSE (use credit_risk.get_nse)."
         ),
         input_model=GetHvarInput, output_model=HvarResponse,
-        base_url=MARINA_BASE_URL, path="/api/v1/hvar", query_builder=_generic_query,
+        upstream="marina", path="/api/v1/hvar", query_builder=_generic_query,
     ),
     "marina.get_gsst": ToolSpec(
         name="marina.get_gsst", domain="marina", source_system="marina",
@@ -321,7 +319,7 @@ TOOLS: dict[str, ToolSpec] = {
             "Do NOT use for: scenario definitions or counterparty stressed NSE (use stress.get_scenario)."
         ),
         input_model=GetGsstInput, output_model=GsstResponse,
-        base_url=MARINA_BASE_URL, path="/api/v1/gsst", query_builder=_generic_query,
+        upstream="marina", path="/api/v1/gsst", query_builder=_generic_query,
     ),
     "marina.get_rwa": ToolSpec(
         name="marina.get_rwa", domain="marina", source_system="marina",
@@ -333,7 +331,7 @@ TOOLS: dict[str, ToolSpec] = {
             "Do NOT use for: capital ratios (use marina.get_capital) or stress exposure (use stress.get_scenario)."
         ),
         input_model=GetRwaInput, output_model=RwaResponse,
-        base_url=MARINA_BASE_URL, path="/api/v1/rwa", query_builder=_generic_query,
+        upstream="marina", path="/api/v1/rwa", query_builder=_generic_query,
     ),
     "marina.get_desk_rwa": ToolSpec(
         name="marina.get_desk_rwa", domain="marina", source_system="marina",
@@ -346,7 +344,7 @@ TOOLS: dict[str, ToolSpec] = {
             "ratios (use marina.get_capital)."
         ),
         input_model=GetDeskRwaInput, output_model=DeskRwaResponse,
-        base_url=MARINA_BASE_URL, path="/api/v1/rwa/desks", query_builder=_generic_query,
+        upstream="marina", path="/api/v1/rwa/desks", query_builder=_generic_query,
     ),
     "marina.run_query": ToolSpec(
         name="marina.run_query", domain="marina", source_system="marina",
@@ -359,7 +357,7 @@ TOOLS: dict[str, ToolSpec] = {
             "roll-ups. Do NOT use for: single-record detail (use the specific marina.* tool)."
         ),
         input_model=RunQueryInput, output_model=MarinaQueryResponse,
-        base_url=MARINA_BASE_URL, path="/api/v1/query", query_builder=_generic_query,
+        upstream="marina", path="/api/v1/query", query_builder=_generic_query,
     ),
     "marina.get_fx_rates": ToolSpec(
         name="marina.get_fx_rates", domain="marina", source_system="marina",
@@ -371,7 +369,7 @@ TOOLS: dict[str, ToolSpec] = {
             "Do NOT use for: exposure/limit/RWA figures (use the relevant data tool)."
         ),
         input_model=GetFxRatesInput, output_model=FxRatesResponse,
-        base_url=MARINA_BASE_URL, path="/api/v1/fx/rates", query_builder=_generic_query,
+        upstream="marina", path="/api/v1/fx/rates", query_builder=_generic_query,
     ),
     # ---- work-management -------------------------------------------------
     "work.get_issues": ToolSpec(
@@ -384,7 +382,7 @@ TOOLS: dict[str, ToolSpec] = {
             "Do NOT use for: risk/financial data (use the risk tools)."
         ),
         input_model=GetIssuesInput, output_model=IssuesResponse,
-        base_url=WORK_BASE_URL, path="/api/v1/issues", query_builder=_generic_query,
+        upstream="work-management", path="/api/v1/issues", query_builder=_generic_query,
     ),
     "work.get_releases": ToolSpec(
         name="work.get_releases", domain="work", source_system="work-management",
@@ -395,7 +393,7 @@ TOOLS: dict[str, ToolSpec] = {
             "Do NOT use for: ticket status Q&A (use work.get_issues)."
         ),
         input_model=GetReleasesInput, output_model=ReleasesResponse,
-        base_url=WORK_BASE_URL, path="/api/v1/releases", query_builder=_generic_query,
+        upstream="work-management", path="/api/v1/releases", query_builder=_generic_query,
     ),
     "work.list_documents": ToolSpec(
         name="work.list_documents", domain="work", source_system="work-management",
@@ -408,7 +406,7 @@ TOOLS: dict[str, ToolSpec] = {
             "status (use work.get_issues)."
         ),
         input_model=ListDocumentsInput, output_model=DocumentsResponse,
-        base_url=WORK_BASE_URL, path="/api/v1/documents", query_builder=_generic_query,
+        upstream="work-management", path="/api/v1/documents", query_builder=_generic_query,
     ),
     "work.get_document": ToolSpec(
         name="work.get_document", domain="work", source_system="work-management",
@@ -421,7 +419,7 @@ TOOLS: dict[str, ToolSpec] = {
             "work.get_issues)."
         ),
         input_model=GetDocumentInput, output_model=DocumentDetailResponse,
-        base_url=WORK_BASE_URL, path="/api/v1/documents",
+        upstream="work-management", path="/api/v1/documents",
         path_builder=lambda m: f"/api/v1/documents/{m.doc_id}",
         path_template="/api/v1/documents/{doc_id}",
     ),
@@ -437,7 +435,7 @@ TOOLS: dict[str, ToolSpec] = {
             "Do NOT use for: actual figures (use the relevant data tool)."
         ),
         input_model=GetMetadataInput, output_model=MetadataResponse,
-        base_url=ATLAS_BASE_URL, path="/api/v1/metadata", query_builder=_generic_query,
+        upstream="atlas-lineage", path="/api/v1/metadata", query_builder=_generic_query,
     ),
 }
 

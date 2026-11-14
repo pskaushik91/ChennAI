@@ -8,14 +8,11 @@ reconstruction on every non-USD money row. Manifest-driven for S15/S16. Requires
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-for svc in ["madrisk-credit", "limmon", "marina"]:
-    sys.path.insert(0, str(ROOT / "services" / svc))
 
 import limmon_app.main as limmon_main  # noqa: E402
 import madrisk_app.main as madrisk_main  # noqa: E402

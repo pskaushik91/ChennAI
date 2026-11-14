@@ -22,10 +22,10 @@ from chennai_platform.shared.errors import (
     UpstreamUnavailableError,
     ValidationError,
 )
+from chennai_platform.shared.settings import load_settings
 from pydantic import ValidationError as PydanticValidationError
 
 from .registry import TOOLS, agent_can_call
-from .settings import UPSTREAM_TIMEOUT_SECONDS
 
 logger = get_logger("mcp-gateway")
 
@@ -85,7 +85,7 @@ async def execute_tool(
 
         headers[FAULT_HEADER] = fault
     try:
-        async with httpx.AsyncClient(timeout=UPSTREAM_TIMEOUT_SECONDS) as client:
+        async with httpx.AsyncClient(timeout=load_settings().timeouts.gateway_upstream) as client:
             resp = await client.get(url, params=params, headers=headers)
     except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout, httpx.TransportError) as e:
         _audit(agent, tool_name, "upstream_unavailable", started, cid)

@@ -40,8 +40,9 @@ component**, and only then (§9).
 |---|---|---|
 | [platform/](platform/CLAUDE.md) | The shared `chennai_platform` package: **contracts** (the canonical schemas — the most depended-on component), shared utilities + the one LLM client, observability, security | Any shape crosses a component boundary; anything touches config, logging, secrets or the LLM client |
 | `config/models.toml` |  Model names + selection policy, committed and reviewable (keys/endpoints stay in `.env`) | Changing which model any agent runs on |
+| `config/services.toml` | Every local process's port, host, start target and health path, plus timeouts and local DB paths (P66); env vars override | Changing a port, a timeout, or how `make dev-up` starts a process |
 | [data/](data/CLAUDE.md) | The canonical entity/ID model and the fictional seed generators + expectations manifest | An ID, date constant, scale target or seed invariant is in play |
-| [services/](services/CLAUDE.md) | The six REST source-system simulators (ports 8101–8106) | Changing a simulator's routes, data or envelope |
+| [services/](services/CLAUDE.md) | The six REST source-system simulators (ports in `config/services.toml`) | Changing a simulator's routes, data or envelope |
 | [knowledge/](knowledge/CLAUDE.md) | Atlatica — libSQL-graph ingestion and the retrieval service (8200) | Touching the knowledge graph, entity resolution or lineage |
 | [mcp/](mcp/CLAUDE.md) | The shared gateway (8300) — the only agent-facing adapter to the REST systems | Adding, renaming or rescoping a tool; either transport |
 | [agents/](agents/CLAUDE.md) | The orchestrator, the six specialists, and the shared agent runtime | Touching the runtime, a specialist, routing, or narration prompts |
@@ -135,7 +136,8 @@ can, per **P56**), type checking (`make typecheck-ui` — the TypeScript side; n
 installed yet), and the smallest relevant test set —
 contract tests whenever a public REST, MCP, agent-result, or knowledge-retrieval schema changes, and
 `make gen` when the tool registry, an agent's tool scope, or a service route changes (the contract
-suite fails on stale generated artifacts). Start affected services, verify health/readiness, and
+suite fails on stale generated artifacts). `make test-structure` guards the coding standards across
+every tree (**P65**); its allowlist only ever shrinks. Start affected services, verify health/readiness, and
 exercise changed APIs through their public interface; never validate a source system by reading
 SQLite directly.
 
@@ -160,7 +162,8 @@ changing one, grep for the ID and update everything that cites it.
 Canonical constants are defined once, next to what owns them: dates, IDs, and the seed scale spec in
 [data/](data/CLAUDE.md) (calendar constants in `platform/chennai_platform/shared/calendar.py`);
 utilization thresholds in [agents/](agents/CLAUDE.md); the response envelope, correlation-ID header,
-and data-quality states in [platform/](platform/CLAUDE.md); ports in [README.md](README.md).
+and data-quality states in [platform/](platform/CLAUDE.md); every process port, host, timeout and
+local path in `config/services.toml` (read by `chennai_platform.shared.settings`, P66).
 
 ## 8. Phase 5+ backlog (recorded, not scheduled)
 

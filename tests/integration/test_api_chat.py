@@ -8,19 +8,13 @@ Requires gateway (8300) + madrisk-credit (8101) running with seeds loaded.
 from __future__ import annotations
 
 import json
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "interfaces" / "api"))
+from api_app.main import _STATE, app
+from fastapi.testclient import TestClient
 
-from api_app.main import _STATE, app  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
-
-from agents._runtime import GatewayToolClient, RegistryResolver  # noqa: E402
-from agents.load import load_agent_module  # noqa: E402
+from agents._runtime import GatewayToolClient, RegistryResolver
+from agents.load import load_agent_module
 
 
 def _tc(cid, name, args):
