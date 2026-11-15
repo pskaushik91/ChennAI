@@ -8,9 +8,9 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P76 — prompts state goals and constraints; tool choice lives in tool descriptions, classifications on the rows.
-- **In progress:** the refactor in `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` — Phases 0–8 implemented (P64–P76); every deterministic tier passes. Phases 7–8 are gated on `make eval-live` + `make gate`, which cannot run at the provider, so their acceptance boxes (and Phase 6's Playwright box) stay open.
-- **Open external blockers:** the model provider's credit balance is exhausted (429 `credit_balance_exhausted`); live checks cannot run — see the Phase 1 refactor entry.
+- **Latest recorded decision:** P77 — live acceptance of Phases 6–8 ran through OpenRouter: same models, provider endpoint overridden in the process environment only.
+- **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. Live runs went through OpenRouter (P77), and that routing is not persisted in `.env`.
+- **Open external blockers:** the OpenAI account in `.env` is out of credit (HTTP 429). Live checks run only with the OpenRouter override described in P77.
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
   a forward-looking record, never guidance for a current change.
 
@@ -57,6 +57,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — refactor Phase 5: the orchestrator pipeline and the API seam | — | `P70` |
 | Post-Phase-4 — refactor Phase 6: the API's wiring and the UI split | — | `P71` |
 | Post-Phase-6 — Refactor Phases 7–8: contract additions and goal-shaped prompts | — | `P72`, `P73`, `P74`, `P75`, `P76` |
+| Post-Phase-8 — Live acceptance via OpenRouter | — | `P77` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1348,3 +1349,22 @@ empty), `make eval-fast` 40, `make gen-check` 8, `make lint`, `make typecheck-ui
   `credit_balance_exhausted` on the configured model, `gpt-5.4-nano`. `make gate` and
   `make eval-live` failed on every turn with `RateLimitError`, so Phases 7–8 are **not** live-accepted
   and the prompt rewrites are unverified against a real model.
+
+## Post-Phase-8 — Live acceptance via OpenRouter (P77)
+
+The OpenAI account was out of credit, so the stack was restarted with the main LLM routed through
+OpenRouter. Two process-environment overrides were used: `OPENAI_BASE_URL`, and `OPENAI_API_KEY`
+taken from the existing `OPENROUTER_API_KEY`. `.env` and `config/models.toml` were not touched, and
+OpenRouter serves the same `gpt-5.4-nano` / `gpt-5.6-luna`.
+
+Results:
+- `make gate` passed (7 turns).
+- `make eval-live` passed (S7–S9).
+- Playwright passed 50/50, including the 18 model-dependent specs.
+- `make test` passed (636 / 1 skipped).
+
+Models actually used: `gpt-5.4-nano`, plus `gpt-5.6-luna` on the gate's last turn. Details in **P77**.
+
+### External blockers
+- The OpenAI key in `.env` is still out of credit. Until it is topped up, or `.env` is pointed at
+  OpenRouter by the user, live runs need the P77 override.

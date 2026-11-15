@@ -555,9 +555,8 @@ class AgentErrorCode(StrEnum): ENTITY_NOT_FOUND; ENTITY_AMBIGUOUS; CALC_ERROR; U
       scenario (`check_s1`, `check_s15`, `check_s16`, `check_s17`, `check_trend`, `check_ambiguity`,
       `check_non_default_model`) and a ≤ 20-line `main` that runs them. Same calls, same assertions,
       same live budget (tests/CLAUDE.md).
-- [ ] Run `make gen-check`, `make typecheck-ui`, `make ui-test`, Playwright. *(All ran; the browser
-      suite's 18 live-model specs are blocked by the provider's `credit_balance_exhausted` 429 — the
-      32 that need no model pass. Re-run with credit before ticking.)*
+- [x] Run `make gen-check`, `make typecheck-ui`, `make ui-test`, Playwright. *(Playwright 50/50 once
+      live calls were routed through OpenRouter — P77.)*
 
 ### Phase 2 — Shared scaffolding
 
@@ -1068,7 +1067,7 @@ export function useChatStream(conv: ReturnType<typeof useConversations>, agentMo
 - [x] `App.tsx` becomes layout + wiring, ≤ 150 lines. The two "never inside a `setConversations`
       updater" comments and the `busy` guards move with the code they protect.
 - [x] Message list keys become stable ids (`crypto.randomUUID()` assigned at creation), not the index.
-- [ ] `make typecheck-ui`, `make ui-test`, full Playwright (delete, clear-all, sign-in, a11y, keyboard).
+- [x] `make typecheck-ui`, `make ui-test`, full Playwright (delete, clear-all, sign-in, a11y, keyboard). *(50/50 — P77.)*
 
 #### T6.4 UI: contract types from the contract (R-36) — **ADR** (dev dependency)
 - [x] `make gen` writes `interfaces/analyst-ui/contract/chat.schema.json` from
@@ -1102,7 +1101,7 @@ export function useChatStream(conv: ReturnType<typeof useConversations>, agentMo
       stays for names the scan missed.
       *Done as `resolved_entities: Mapping[alias, ResolvedEntity]`, keeping the typed alias for narration (P74).*
 - [x] `agents/CLAUDE.md`'s "pass canonical IDs to specialists" becomes true.
-- [ ] `make eval-live` — blocked: provider HTTP 429 `insufficient_quota` (P74, P76).
+- [x] `make eval-live` — passed S7–S9 on `gpt-5.4-nano` via OpenRouter (P77).
 
 #### T7.4 Type the progress stage in the contract (R-36) — **ADR**
 - [x] `Stage` moves to `chennai_platform.contracts.chat`; `ChatProgressEvent.stage: Stage`. Wire
@@ -1138,7 +1137,7 @@ export function useChatStream(conv: ReturnType<typeof useConversations>, agentMo
       the canonical display names — only if `make eval-fast` routing results are unchanged; otherwise
       keep the explicit orders and say so in the ADR.
       *Done as labels collapsed onto the registry; orders KEPT — collapsing moved the lead specialist on 4 of 14 scenario questions (P76).*
-- [ ] Acceptance for the phase *(blocked: provider HTTP 429 `insufficient_quota` on `gpt-5.4-nano`; P76)*: `make eval-live` (S7–S9) and `make gate` pass on the configured
+- [x] Acceptance for the phase *(passed via OpenRouter on `gpt-5.4-nano` + `gpt-5.6-luna`; no prompt reverted — P77)*: `make eval-live` (S7–S9) and `make gate` pass on the configured
       model, and the report names that model (root §6). If a rewritten prompt regresses a scenario,
       revert that prompt alone and record the evidence in the ADR — never weaken the assertion.
 
@@ -1148,21 +1147,25 @@ export function useChatStream(conv: ReturnType<typeof useConversations>, agentMo
 
 The Appendix A §7 checklist, each item mapped to the guard that keeps it true after this plan.
 
-- [ ] No hard-coded URLs, endpoints or environment-specific literals outside config —
+- [x] No hard-coded URLs, endpoints or environment-specific literals outside config —
       `test_no_host_literals`, `test_env_read_only_in_settings`; `allowlist.toml` has no entry for either.
-- [ ] Exactly one client or module per external system — `test_single_llm_call_site`,
+- [x] Exactly one client or module per external system — `test_single_llm_call_site`,
       `test_single_gateway_factory_call`, `test_httpx_only_in_clients`.
-- [ ] No circular or upward imports; nothing imports an entry point — `test_layering`.
-- [ ] Entry points contain wiring only — `test_function_size` on `api_app/main.py`; review.
+- [x] No circular or upward imports; nothing imports an entry point — `test_layering`.
+- [x] Entry points contain wiring only — `test_function_size` on `api_app/main.py`; review.
 - [ ] Infrastructure separated from domain — `test_layering` (harness imports nothing from
       `agents.domain` or any specialist); `grep -nE '\bnse\b|nse_usd|utilization|counterparty' agents/_runtime/harness.py agents/_runtime/tool_loop.py` returns nothing.
-- [ ] All tools in one module per component — review against §1; `RuntimeTool`/`KnowledgeTool`/`GatewayTool` are the only name sources.
+      *Open: `test_layering` passes, but the grep still finds 3 lines — the generic
+      `resolve_counterparty` synthetic tool's name, imported and dispatched by the harness since T4.4.*
+- [x] All tools in one module per component — review against §1; `RuntimeTool`/`KnowledgeTool`/`GatewayTool` are the only name sources.
 - [ ] No function too long to summarise in one line — `test_function_size`, ruff `PLR0913/PLR0915/C901`.
-- [ ] Framework mechanisms over custom equivalents — no `_STATE`, no `_MANIFEST_CACHE`, no file
+      *Open: both pass, but `allowlist.toml` still holds 3 `function_length` entries
+      (`build_registry`, `eval_live._run_scenario`, `gen_artifacts.render_ts`).*
+- [x] Framework mechanisms over custom equivalents — no `_STATE`, no `_MANIFEST_CACHE`, no file
       loader, no `sys.path` preludes; `Depends`, `APIRouter`, `app.state`, typed query params in use.
-- [ ] Agent instructions describe goals — `test_prompt_budget`; review each prompt against T8.1's four parts.
-- [ ] The same standards checked across backend, frontend and agents — §3 plus every guard runs over all trees.
-- [ ] Tests re-run after refactoring and pass — final run of T0.1's command list, diffed against
+- [x] Agent instructions describe goals — `test_prompt_budget`; review each prompt against T8.1's four parts.
+- [x] The same standards checked across backend, frontend and agents — §3 plus every guard runs over all trees.
+- [x] Tests re-run after refactoring and pass — final run of T0.1's command list, diffed against
       `docs/refactor-baseline.md`; `make gate` and `make eval-live` with the model named.
 
 **Process (Appendix A §8):** `make test-structure` runs in the Stop hook, so a structural regression

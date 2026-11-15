@@ -163,6 +163,13 @@ def resolve_counterparty(resolver: RegistryResolver, arguments: Mapping[str, Any
     return Resolution(payload, inv, None)
 
 
+def resolved_entities_note(resolved: Mapping[str, ResolvedEntity]) -> str:
+    """The system-message line naming the entities the orchestrator resolved in code (T7.3, P74)."""
+    pairs = "; ".join(f"'{alias}' = {e.counterparty_id} ({e.display_name})" for alias, e in resolved.items())
+    return (f"RESOLVED ENTITIES (resolved in code from the question — use these canonical IDs "
+            f"directly; call {RuntimeTool.RESOLVE} only for a name not listed here): {pairs}.")
+
+
 def resolve_tool() -> RuntimeToolDef:
     return RuntimeToolDef(
         name=RuntimeTool.RESOLVE,

@@ -29,7 +29,14 @@ from .narration import Grounding, fallback_narrative, narrate
 from .results import build_standard_result
 from .spec import AgentSpec, BuiltResult
 from .tool_loop import LoopSpec, ToolCall, run_tool_loop
-from .tools import RuntimeTool, real_name, resolve_counterparty, resolve_tool, to_openai_tools
+from .tools import (
+    RuntimeTool,
+    real_name,
+    resolve_counterparty,
+    resolve_tool,
+    resolved_entities_note,
+    to_openai_tools,
+)
 
 logger = get_logger("agent-runtime")
 
@@ -46,7 +53,7 @@ class _Turn:
 async def run_agent(spec: AgentSpec, request: TurnRequest, ctx: RunContext,
                     guard: ToolFirstGuard | None = None) -> AgentResult:
     # Entities the orchestrator already resolved in code count as this turn's resolutions, so
-    # narration knows the alias and the display name are one counterparty (T7.3). They never touch
+    # narration knows the alias and the display name are one entity (T7.3). They never touch
     # the guard: a resolution is identity, not grounded data.
     turn = _Turn(guard=guard or ToolFirstGuard(), resolutions=dict(request.resolved_entities))
     model = ctx.model_for(spec.name, request)
@@ -63,7 +70,7 @@ def _build_messages(spec: AgentSpec, request: TurnRequest) -> list[dict]:
     # comparison questions would silently collapse to a single point.
     system = f"{spec.system_prompt}\n\nREPORTING DATES: {snapshot_dates_sentence()}"
     if request.resolved_entities:
-        system += "\n\n" + _resolved_note(request)
+        system += "\n\n" + resolved_entities_note(request.resolved_entities)
     if request.memory_context:
         system += (
             "\n\nCONVERSATION MEMORY (continuity only — never a substitute for a tool call; still "
@@ -72,13 +79,6 @@ def _build_messages(spec: AgentSpec, request: TurnRequest) -> list[dict]:
     return [{"role": "system", "content": system},
             *({"role": t.role, "content": t.content} for t in request.history),
             {"role": "user", "content": request.question}]
-
-
-def _resolved_note(request: TurnRequest) -> str:
-    pairs = "; ".join(f"'{alias}' = {e.counterparty_id} ({e.display_name})"
-                      for alias, e in request.resolved_entities.items())
-    return (f"RESOLVED ENTITIES (resolved in code from the question — use these canonical IDs "
-            f"directly; call {RuntimeTool.RESOLVE} only for a name not listed here): {pairs}.")
 
 
 async def _run_data_loop(spec: AgentSpec, ctx: RunContext, model: str, messages: list[dict],
