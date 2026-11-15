@@ -6,6 +6,9 @@ from .loader import (
     Resolution,
     default_lineage_anchor,
     load_registry,
+    lookup_keys,
+    normalize_name,
 )
 
-__all__ = ["REGISTRY_PATH", "Registry", "Resolution", "default_lineage_anchor", "load_registry"]
+__all__ = ["REGISTRY_PATH", "Registry", "Resolution", "default_lineage_anchor", "load_registry",
+           "lookup_keys", "normalize_name"]

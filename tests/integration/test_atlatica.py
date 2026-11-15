@@ -20,6 +20,7 @@ import atlas_app.main as atlas_main  # noqa: E402
 from atlas_app import db as atlas_db  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from data.canonical import load_registry  # noqa: E402
 from knowledge.atlatica.graph_store import NODE_COLUMNS, connect  # noqa: E402
 from knowledge.atlatica.ingestion import ingest as ing  # noqa: E402
 from knowledge.atlatica.retrieval import store as ret_store  # noqa: E402
@@ -108,6 +109,41 @@ def test_resolve_outcomes(retrieval_client):
     assert a["status"] == "AMBIGUOUS" and len(a["candidates"]) >= 2
     n = client.get("/api/v1/entities/resolve", params={"name": "Nonesuch Bank"}).json()
     assert n["status"] == "NOT_FOUND"
+
+
+def test_a_printed_name_resolves_without_its_demo_marker(retrieval_client):
+    """P79: the name the app prints, with or without "(demo)", is the entity."""
+    client, _, _ = retrieval_client
+    for name in ("Golden State Securities", "Golden State Securities (demo)",
+                 "Northwind Manufacturing", "northwind manufacturing (DEMO)"):
+        r = client.get("/api/v1/entities/resolve", params={"name": name}).json()
+        assert r["status"] == "RESOLVED", f"{name!r} -> {r['status']}"
+    shared = client.get("/api/v1/entities/resolve", params={"name": "Acme Holdings"}).json()
+    assert shared["status"] == "AMBIGUOUS" and len(shared["candidates"]) == 2
+
+
+def test_retrieval_and_the_registry_resolver_agree_on_every_name(retrieval_client):
+    """P21 says the two resolution paths agree; P79 makes that true and this keeps it true.
+
+    Every string that can identify a counterparty — its ID in either case, its display name and
+    each alias, with and without the "(demo)" marker — must get the same outcome from the registry
+    resolver (the ``resolve_counterparty`` runtime tool) and from Atlatica retrieval.
+    """
+    client, _, _ = retrieval_client
+    registry = load_registry()
+    disagreements = []
+    for cp in registry.counterparties:
+        cid, display = cp["counterparty_id"], cp["display_name"]
+        named = (display, *cp["aliases"])
+        for name in (cid, cid.lower(), *named, *(n.removesuffix(" (demo)") for n in named)):
+            ours = registry.resolve(name)
+            theirs = client.get("/api/v1/entities/resolve", params={"name": name}).json()
+            their_id = (theirs["entity"] or {}).get("counterparty_id")
+            their_candidates = sorted(c["counterparty_id"] for c in theirs["candidates"])
+            if (ours.status.upper(), ours.counterparty_id, sorted(ours.candidates or [])) != (
+                    theirs["status"], their_id, their_candidates):
+                disagreements.append((name, ours.status, theirs["status"]))
+    assert not disagreements, f"registry vs Atlatica: {disagreements[:10]}"
 
 
 def test_nse_lineage_chain(retrieval_client):

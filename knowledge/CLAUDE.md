@@ -26,6 +26,8 @@ nothing outside `knowledge/` may open it.
   retrieval can cite provenance. If the export lacks a field, the node lacks it — explicitly.
 - **Resolution outcomes are explicit:** `RESOLVED | AMBIGUOUS | NOT_FOUND`. **`AMBIGUOUS` returns all
   candidates and never auto-picks** (failure scenario F2). Ambiguity is a result state, not an error.
+  What matches an Entity is not decided here: `retrieval/store.py::resolve_entity` uses
+  [data/](../data/CLAUDE.md)'s `lookup_keys`, so retrieval and the agents' resolver agree (P79).
 - **Lexical retrieval is the deterministic baseline; semantic is additive.** RAGi embeddings and
   similarity ranking (P26) layer *on top of* normalized exact + alias + token-overlap matching, which
   stays the fallback whenever embeddings are unconfigured or unavailable. Ranking stays explainable —

@@ -111,7 +111,8 @@ test-structure:
 eval-fast:
 	EVAL_FAIL_ON_SKIP=1 PYTHONPATH=$(CURDIR) $(PY) -m pytest \
 	  tests/evaluation/test_grading_unit.py tests/evaluation/test_routing.py \
-	  tests/evaluation/test_unresolved_entity.py -q -rs
+	  tests/evaluation/test_unresolved_entity.py \
+	  tests/evaluation/test_display_name_resolution.py -q -rs
 
 eval:
 	PYTHONPATH=$(CURDIR) $(PY) -m pytest tests/evaluation -q -rs

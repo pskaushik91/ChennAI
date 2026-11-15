@@ -1,14 +1,16 @@
 """Registry loader + alias resolution + ID-format validators.
 
 The registry is the referential backbone: every cross-system record must use these IDs.
-Alias resolution returns one of: resolved (single id), ambiguous (>=2 candidates,
-never auto-picked), or not-found.
+Name resolution returns one of: resolved (single id), ambiguous (>=2 candidates,
+never auto-picked), or not-found. `lookup_keys` is the one statement of which strings identify a
+counterparty; Atlatica retrieval matches against the same function (P79).
 """
 
 from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -30,6 +32,29 @@ _DEFAULT_LINEAGE_ANCHOR = "ATTR-NSE"
 def default_lineage_anchor() -> str:
     """The canonical attribute ID of the reported metric (NSE)."""
     return _DEFAULT_LINEAGE_ANCHOR
+
+
+# Every fictional display name ends in this marker (build.py). It labels the data as invented; it
+# is not part of the name a user types, so resolution matches with and without it (P79).
+_DEMO_MARKER_RE = re.compile(r"\s*\(demo\)\s*$", re.IGNORECASE)
+
+
+def normalize_name(text: str) -> str:
+    """Case- and whitespace-insensitive form used to compare names."""
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def lookup_keys(counterparty_id: str, display_name: str, aliases: Iterable[str]) -> frozenset[str]:
+    """Every normalized string that identifies one counterparty (P79).
+
+    The ONE statement of what resolves to an entity: its ID, its display name and each alias —
+    every one of them with and without a trailing "(demo)" marker. The registry resolver and
+    Atlatica retrieval both match against it, which is what makes the two resolution paths agree
+    (P21) by construction.
+    """
+    names = (counterparty_id, display_name, *aliases)
+    keys = {normalize_name(form) for name in names for form in (name, _DEMO_MARKER_RE.sub("", name))}
+    return frozenset(keys - {""})
 
 
 @dataclass
@@ -61,20 +86,13 @@ class Registry:
         self.snapshot_dates: list[str] = self.calendar.get("snapshot_dates", [self.anchor_as_of_date])
 
         self._by_id = {cp["counterparty_id"]: cp for cp in self.counterparties}
-        # alias (normalized) -> set of counterparty ids
+        # lookup key (normalized id / display name / alias) -> counterparty ids, in registry order
         self._alias_map: dict[str, list[str]] = {}
         for cp in self.counterparties:
-            for alias in cp.get("aliases", []):
-                key = self._norm(alias)
-                self._alias_map.setdefault(key, [])
-                if cp["counterparty_id"] not in self._alias_map[key]:
-                    self._alias_map[key].append(cp["counterparty_id"])
+            for key in lookup_keys(cp["counterparty_id"], cp["display_name"], cp.get("aliases", [])):
+                self._alias_map.setdefault(key, []).append(cp["counterparty_id"])
 
     # ---- lookup ----
-    @staticmethod
-    def _norm(text: str) -> str:
-        return re.sub(r"\s+", " ", text).strip().lower()
-
     def counterparty(self, counterparty_id: str) -> Optional[dict]:
         return self._by_id.get(counterparty_id)
 
@@ -94,15 +112,14 @@ class Registry:
         return 2
 
     def resolve(self, name_or_id: str) -> Resolution:
-        """Resolve a canonical ID or a business alias to a counterparty.
+        """Resolve a canonical ID, a display name or a business alias to a counterparty.
 
-        Exact ID match wins; otherwise the alias map is consulted. Two or more
-        candidates -> ambiguous (never auto-resolved).
+        Exact ID match wins; otherwise the name is matched against every counterparty's
+        ``lookup_keys``. Two or more candidates -> ambiguous (never auto-resolved).
         """
         if name_or_id in self._by_id:
             return Resolution(status="resolved", counterparty_id=name_or_id)
-        key = self._norm(name_or_id)
-        ids = self._alias_map.get(key)
+        ids = self._alias_map.get(normalize_name(name_or_id))
         if not ids:
             return Resolution(status="not_found")
         if len(ids) == 1:

@@ -8,7 +8,7 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P78 — the main LLM provider is OpenRouter, set in `.env` at the user's request.
+- **Latest recorded decision:** P79 — a counterparty resolves by its display name, with or without "(demo)"; both resolvers share one matching rule.
 - **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. The main LLM now goes through OpenRouter, set in `.env` (P78).
 - **Open external blockers:** none. Live checks run on OpenRouter from `.env` (P78).
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
@@ -59,6 +59,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-6 — Refactor Phases 7–8: contract additions and goal-shaped prompts | — | `P72`, `P73`, `P74`, `P75`, `P76` |
 | Post-Phase-8 — Live acceptance via OpenRouter | — | `P77` |
 | Post-Phase-8 — OpenRouter is the configured provider | — | `P78` |
+| Post-Phase-8 — Display names resolve; one matching rule for both resolvers | — | `P79` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1376,6 +1377,26 @@ At the user's request, `.env` now points the main LLM at OpenRouter: `OPENAI_BAS
 `OPENAI_API_KEY` replaced by the OpenRouter key. Model names are unchanged, and no value was
 printed or committed. Verified: a plain `make dev-up` then `make gate` passed (7 turns) on
 `gpt-5.4-nano`, plus `gpt-5.6-luna` on the last turn. Details in **P78**.
+
+### External blockers
+- None.
+
+## Post-Phase-8 — Display names resolve; one matching rule for both resolvers (P79)
+
+Two name-resolution defects found while capturing demo answers had one cause: the registry resolver
+behind `resolve_counterparty` indexed only aliases and the exact ID, while Atlatica's
+`/entities/resolve` also matched the display name, and neither dropped the "(demo)" marker. A
+follow-up turn, whose only handle on the counterparty is the display name in conversation memory,
+therefore ended in "I couldn't identify a counterparty". `data/canonical/loader.py::lookup_keys` now
+states which strings identify a counterparty and both resolvers match against it; shared names and
+"Meridian" stay ambiguous (F2). No seed, registry or graph change. Verified with the stack up:
+`make lint` clean, `make test-structure` 21 passed, `make test` 654 passed / 1 skipped / 0 failed,
+`make eval-fast` 54 passed (its 40 plus the 14 new cases, added to the target), `make gen-check`
+current. The resolver fix alone made the reported follow-up answer (6 of 6 live conversations), but
+in 3 of those the model tried an invented ID first, which cost the audit a `PARTIALLY_GROUNDED`; so
+`memory/store.py` now lists each counterparty as `display name [ID]`, after which 5 of 5 live
+follow-ups went straight to `COR_017_NYC` and audited `GROUNDED`. 25 live turns after the fixes, on
+`gpt-5.4-nano`; F2 clarification intact. The browser UI was not driven. Details in **P79**.
 
 ### External blockers
 - None.

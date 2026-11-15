@@ -53,6 +53,26 @@ def test_most_recent_counterparty_comes_first(mem):
     assert ctx.index("Deutsche Bank AG (demo)") < ctx.index("Goldman Sachs Intl (demo)")
 
 
+def test_each_counterparty_is_recalled_with_its_canonical_id(mem):
+    """P79: a follow-up names nobody, so this line is the specialist's only handle on the entity.
+    A display name alone made the model invent an ID before resolving; the ID must be there."""
+    mem.add_turn("c1", "user", "Goldman NSE?", entities=CP)
+    mem.add_turn("c1", "user", "And Deutsche Bank?", entities=CP2)
+    ctx = mem.context("c1")
+    assert "Deutsche Bank AG (demo) [DB_002_FRA]" in ctx
+    assert "Goldman Sachs Intl (demo) [GS_001_NYC]" in ctx
+
+
+def test_two_counterparties_sharing_a_display_name_are_both_recalled(mem):
+    """Six seeded display names are shared by two entities; only the ID tells them apart."""
+    mem.add_turn("c1", "user", "the first Acme", entities=[
+        {"counterparty_id": "ACME_019_NYC", "display_name": "Acme Holdings (demo)"}])
+    mem.add_turn("c1", "user", "the other Acme", entities=[
+        {"counterparty_id": "ACME_031_HKG", "display_name": "Acme Holdings (demo)"}])
+    ctx = mem.context("c1")
+    assert ctx.index("[ACME_031_HKG]") < ctx.index("[ACME_019_NYC]")
+
+
 def test_conversations_are_fully_isolated(mem):
     mem.add_turn("c1", "user", "Goldman", entities=CP,
                  facts=[{"key": "user_name", "value": "Priya"}])

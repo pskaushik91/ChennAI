@@ -21,7 +21,9 @@ empty.
 - **`edges`**(id, conversation_id, src, dst, rel ∈ {has_turn, mentions, knows}).
 - `context()` walks from the conversation node with a depth-bounded **recursive CTE**, gathers the
   reachable entity/fact nodes, and formats a compact summary — the user's name, interests, and the
-  most-recently mentioned counterparties, which is what lets "it"/"that counterparty" resolve.
+  most-recently mentioned counterparties, which is what lets "it"/"that counterparty" resolve. Each
+  counterparty is listed as `display name [canonical ID]` (P79): the ID is what a tool takes, and
+  with the name alone a model on a follow-up turn invented one.
 
 ## Binding rules
 - **Stay a pure store.** Extraction and entity-linking are the API's job (deterministic linking

@@ -5,8 +5,9 @@ service datastore, so layering rule 2 holds. Originally the Phase-1 stand-in for
 retrieval API; since Phase 2 both paths coexist deliberately (decision **P21**): the
 orchestrator confirms ambiguous aliases through the Atlatica retrieval service and falls back
 to this resolver when retrieval is unreachable, while the synthetic `resolve_counterparty`
-runtime tool uses this resolver directly (fast, deterministic, same canonical data — so the two
-always agree).
+runtime tool uses this resolver directly (fast, deterministic). The two agree because both match
+a name against `data.canonical.lookup_keys` — ID, display name with or without "(demo)", alias
+(**P79**; before it this resolver ignored display names and the paths disagreed).
 
 Resolution never fabricates: ambiguous names return candidates and are never auto-picked.
 """

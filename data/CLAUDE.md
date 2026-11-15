@@ -28,6 +28,11 @@ and manifest `snapshot_dates`. Money numeric in USD; formatted only at the respo
 fictional demo entities such as `GS_001_NYC` — no figure is tied to a real institution. At least one
 deliberately ambiguous alias with two candidates exists for failure scenario F2.
 
+**Name resolution (P79):** `canonical/loader.py::lookup_keys` is the one statement of which strings
+identify a counterparty — its ID, its display name and each alias, with and without a trailing
+"(demo)" marker, compared case- and whitespace-insensitively. `Registry.resolve` and Atlatica's
+`/entities/resolve` both match against it. A name two entities share is `ambiguous`, never picked.
+
 ### Seed generation
 - **Deterministic.** Fixed random seed; regeneration is byte-identical run-to-run. The determinism
   test generates twice and diffs.

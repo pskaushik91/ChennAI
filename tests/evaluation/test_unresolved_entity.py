@@ -27,10 +27,10 @@ from tests._helpers import answer_via, orchestrate_via
 
 pytestmark = pytest.mark.anyio
 
-# The display name, NOT the alias. Per D10 the seeds are fictional entities whose aliases are the
-# familiar business names, and only the alias resolves: "Goldman Sachs" -> GS_001_NYC, while
-# "Golden State Securities" is NOT_FOUND. That asymmetry is what exposed the defect.
-UNRESOLVABLE = "Golden State Securities"
+# A name no counterparty carries. The defect was first exposed by a display name ("Golden State
+# Securities"), which only resolved by alias at the time; since P79 display names resolve, so the
+# fixture is a name that is unknown outright. The behaviour under test is unchanged.
+UNRESOLVABLE = "Nonesuch Bank"
 
 _CANNED = {
     "credit_risk.get_nse": envelope(
@@ -93,7 +93,7 @@ async def test_the_limitation_stays_friendly_and_actionable():
 async def test_recovery_after_a_failed_resolution_still_succeeds():
     """The fix must not punish an agent that recovers.
 
-    ``nse-stress`` answers an unresolvable display name by listing counterparties and continuing.
+    ``nse-stress`` answers an unresolvable name by listing counterparties and continuing.
     That path grounds data, so it must still be OK with claims — the new branch runs only when
     nothing was grounded at all.
     """

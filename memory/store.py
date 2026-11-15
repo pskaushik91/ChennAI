@@ -150,7 +150,9 @@ class ConversationMemory:
             if kind == "fact":
                 facts[key] = label
             elif kind == "entity":
-                entities.append((int(seq or 0), label or key))
+                # Name AND canonical ID (P79). The ID is what a tool takes; with the name alone a
+                # model on a follow-up turn invented one before resolving.
+                entities.append((int(seq or 0), f"{label} [{key}]" if label and label != key else key))
 
         lines: list[str] = []
         if facts.get("user_name"):
@@ -171,7 +173,8 @@ class ConversationMemory:
             if len(recent) >= max_entities:
                 break
         if recent:
-            lines.append(f"- Counterparties discussed so far (most recent first): {', '.join(recent)}.")
+            lines.append("- Counterparties discussed so far (most recent first, canonical ID in "
+                         f"brackets): {', '.join(recent)}.")
         return "\n".join(lines)
 
     # ---- deletes ----
