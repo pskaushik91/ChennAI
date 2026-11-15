@@ -7,16 +7,17 @@ code cannot — whether the tool arguments reflect what the user asked.
 
 from .checks import code_checks
 from .evaluator import (
-    EVALUATOR_TIMEOUT_SECONDS,
     MAX_PROMPT_CHARS,
+    EvaluatorDeps,
     evaluate_grounding,
     not_applicable_verdict,
 )
-from .roster import build_roster, render
+from .roster import Roster, build_roster, render
 
 __all__ = [
-    "EVALUATOR_TIMEOUT_SECONDS",
+    "EvaluatorDeps",
     "MAX_PROMPT_CHARS",
+    "Roster",
     "build_roster",
     "code_checks",
     "evaluate_grounding",

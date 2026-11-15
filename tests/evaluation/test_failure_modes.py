@@ -28,6 +28,7 @@ from agents._runtime import RegistryResolver, ToolFirstGuard  # noqa: E402
 from agents._runtime.gateway import ToolInvocation  # noqa: E402
 from agents.load import load_agent_module  # noqa: E402
 from agents.orchestrator.orchestrator import _detect_ambiguous, _detect_conflicts  # noqa: E402
+from tests._helpers import answer_via  # noqa: E402
 
 MANIFEST = ROOT / "data" / "seeds" / "_out" / "manifest.json"
 pytestmark = [
@@ -132,7 +133,7 @@ async def test_guard_blocks_synthesis_without_tool_result():
             return ToolInvocation(tool="x", ok=False, error_code="UPSTREAM_UNAVAILABLE")
 
     mod = load_agent_module("nse-stress")
-    result = await mod.answer(question="What is Goldman utilization?", history=None, llm=NoToolLLM(),
+    result = await answer_via(mod, question="What is Goldman utilization?", history=None, llm=NoToolLLM(),
                         model="none", correlation_id="c", gateway=DeadGateway(),
                         resolver=RegistryResolver(), guard=ToolFirstGuard())
     # No tool result recorded -> no grounded claims (conversational OK, never a fabricated figure).

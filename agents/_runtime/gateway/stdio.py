@@ -1,17 +1,4 @@
-"""Gateway clients for agents — the only data path to source systems.
-
-Two transports (decision P24), selected by ``GATEWAY_TRANSPORT`` (default ``http``):
-
-- ``http``  — the Phase-1/2 JSON tool surface on port 8300 (kept for tests).
-- ``stdio`` — a real MCP (JSON-RPC over stdio) client holding one **persistent** session per
-  agent identity (``GATEWAY_AGENT``), preserving the scope guard, namespacing, envelopes,
-  and structured errors bit-for-bit (both transports share the gateway's ``execute_tool``
-  core). The correlation ID travels per call in the request's ``_meta``, the stdio analogue
-  of HTTP's ``X-Correlation-ID`` header.
-
-Both clients expose the same interface (``list_tools``/``invoke``), so the agent
-runtime, grounding guard, and provenance handling are transport-agnostic.
-"""
+"""stdio transport: a real MCP client holding one persistent session per agent identity (P24, P47)."""
 
 from __future__ import annotations
 
@@ -20,91 +7,15 @@ import contextlib
 import json
 import os
 import sys
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
-import httpx
 from chennai_platform.contracts import ErrorCode
-from chennai_platform.shared.settings import load_settings
+from chennai_platform.shared.settings import REPO_ROOT, load_settings
+from mcp.client.stdio import stdio_client
 
+from mcp import ClientSession, StdioServerParameters
 
-@dataclass
-class ToolInvocation:
-    """Outcome of one gateway tool call.
-
-    ``arguments`` and ``duration_ms`` (P58) are stamped by the caller in ``loop.py`` once, after
-    the call returns — not inside the two transport clients, which would duplicate the logic.
-    """
-
-    tool: str
-    ok: bool
-    data: dict[str, Any] | None = None
-    error_code: str | None = None
-    error_message: str | None = None
-    arguments: dict[str, Any] | None = None
-    duration_ms: float | None = None
-
-
-class GatewayToolClient:
-    """Thin wrapper over the gateway's discovery + execution HTTP endpoints."""
-
-    def __init__(self, base_url: str | None = None, timeout: float | None = None) -> None:
-        # Settings are read here, at construction, never at import (P66).
-        settings = load_settings()
-        self.base_url = (base_url or settings.url("mcp-gateway")).rstrip("/")
-        self.timeout = timeout if timeout is not None else settings.timeouts.gateway_http
-
-    async def list_tools(self, agent: str | None = None) -> list[dict[str, Any]]:
-        params = {"agent": agent} if agent else {}
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            resp = await client.get(f"{self.base_url}/tools", params=params)
-            resp.raise_for_status()
-            return resp.json()["tools"]
-
-    async def invoke(
-        self,
-        tool_name: str,
-        arguments: dict[str, Any],
-        agent: str | None,
-        correlation_id: str,
-    ) -> ToolInvocation:
-        payload = {"agent": agent, "arguments": arguments, "correlation_id": correlation_id}
-        try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                resp = await client.post(
-                    f"{self.base_url}/tools/{tool_name}/invoke",
-                    json=payload,
-                    headers={"X-Correlation-ID": correlation_id},
-                )
-        except httpx.HTTPError as e:
-            return ToolInvocation(
-                tool=tool_name, ok=False, error_code=ErrorCode.UPSTREAM_UNAVAILABLE.value,
-                error_message=f"gateway unreachable: {type(e).__name__}",
-            )
-        body = _safe_json(resp)
-        if resp.status_code == 200 and "data" in body:
-            return ToolInvocation(tool=tool_name, ok=True, data=body["data"])
-        err = body.get("error", {}) if isinstance(body, dict) else {}
-        return ToolInvocation(
-            tool=tool_name,
-            ok=False,
-            error_code=err.get("code", ErrorCode.UPSTREAM_UNAVAILABLE.value),
-            error_message=err.get("message", f"HTTP {resp.status_code}"),
-        )
-
-    async def aclose(self) -> None:
-        """No-op: this client opens a short-lived httpx client per call.
-
-        Present so callers (the API lifespan) can shut either transport down identically.
-        """
-
-
-def _safe_json(resp: httpx.Response) -> dict:
-    try:
-        return resp.json()
-    except ValueError:
-        return {}
+from .types import ToolDescriptor, ToolInvocation
 
 
 class _StdioSession:
@@ -141,7 +52,7 @@ class StdioGatewayToolClient:
 
     def __init__(self, timeout: float | None = None) -> None:
         self.timeout = timeout if timeout is not None else load_settings().timeouts.gateway_stdio
-        self._root = Path(__file__).resolve().parents[2]
+        self._root = REPO_ROOT
         self._gateway_dir = self._root / "mcp" / "shared-gateway"
         # Never module-level: sessions, futures, locks and tasks all bind to the event loop that
         # created them (the trap documented at orchestrator.py for MAX_CONCURRENT_SPECIALISTS).
@@ -150,8 +61,6 @@ class StdioGatewayToolClient:
         self._loop: asyncio.AbstractEventLoop | None = None
 
     def _server_params(self, agent: str | None):
-        from mcp import StdioServerParameters
-
         env = dict(os.environ)  # noqa: TID251 — the child inherits the whole environment, not a read
         env["PYTHONPATH"] = str(self._root) + os.pathsep + env.get("PYTHONPATH", "")
         if agent:
@@ -170,10 +79,6 @@ class StdioGatewayToolClient:
 
     async def _own(self, agent: str | None, sess: _StdioSession) -> None:
         """Own one session's context managers start to finish. Never raises to the task."""
-        from mcp.client.stdio import stdio_client
-
-        from mcp import ClientSession
-
         try:
             async with stdio_client(self._server_params(agent)) as (read_stream, write_stream):
                 async with ClientSession(read_stream, write_stream) as session:
@@ -245,7 +150,7 @@ class StdioGatewayToolClient:
                 with contextlib.suppress(BaseException):
                     await sess.task
 
-    async def list_tools(self, agent: str | None = None) -> list[dict[str, Any]]:
+    async def list_tools(self, agent: str | None = None) -> list[ToolDescriptor]:
         sess, session = await self._acquire(agent)
         if sess.tools is None:
             try:
@@ -288,16 +193,10 @@ class StdioGatewayToolClient:
             if getattr(item, "type", None) == "text":
                 text = item.text
                 break
-        body = _parse_json_text(text)
+        body = _json_object(text)
         if result.isError:
-            err = body.get("error", {}) if isinstance(body, dict) else {}
-            code = err.get("code")
-            if code is None:
-                # The MCP SDK pre-validates arguments against the declared input schema and
-                # rejects with its own text before our handler runs — same semantics as the
-                # gateway's own input validation.
-                code = (ErrorCode.VALIDATION_ERROR.value if "validation error" in text.lower()
-                        else ErrorCode.UPSTREAM_UNAVAILABLE.value)
+            err = body.get("error", {}) if isinstance(body.get("error"), dict) else {}
+            code = err.get("code") or _sdk_error_code(text)
             return ToolInvocation(
                 tool=tool_name, ok=False,
                 error_code=code,
@@ -311,24 +210,21 @@ class StdioGatewayToolClient:
         )
 
 
-def _parse_json_text(text: str) -> dict:
-    """Parse a JSON object out of MCP text content (errors arrive as 'Error executing…: {json}')."""
-    if not text:
-        return {}
+def _json_object(text: str) -> dict:
+    """The tool result's JSON object; ``{}`` for anything else. The server sends bare JSON (T4.5)."""
     try:
-        return json.loads(text)
+        body = json.loads(text) if text else {}
     except ValueError:
-        start = text.find("{")
-        if start >= 0:
-            try:
-                return json.loads(text[start:])
-            except ValueError:
-                return {}
         return {}
+    return body if isinstance(body, dict) else {}
 
 
-def make_gateway_client() -> "GatewayToolClient | StdioGatewayToolClient":
-    """Transport-selected gateway client (P24): GATEWAY_TRANSPORT=stdio|http (default http)."""
-    if load_settings().gateway_transport == "stdio":
-        return StdioGatewayToolClient()
-    return GatewayToolClient()
+def _sdk_error_code(text: str) -> str:
+    """The code for an error the MCP SDK raised itself, before the gateway's handler ran.
+
+    The SDK pre-validates arguments against the declared input schema and rejects with its own
+    prose ("Input validation error: …") — the same meaning as the gateway's own input validation.
+    Anything else the SDK reports (a crash inside the server) is the gateway being unavailable.
+    """
+    return (ErrorCode.VALIDATION_ERROR.value if "validation error" in text.lower()
+            else ErrorCode.UPSTREAM_UNAVAILABLE.value)

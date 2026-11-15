@@ -20,7 +20,8 @@ from chennai_platform.contracts import (
     ToolCallRecord,
 )
 
-from agents.evaluator import evaluate_grounding, not_applicable_verdict
+from agents.evaluator import not_applicable_verdict
+from tests._helpers import evaluate
 
 pytestmark = pytest.mark.anyio
 
@@ -66,7 +67,7 @@ async def test_valid_json_becomes_a_verdict():
         '"reason":"Tools were called with the counterparty from the question.",'
         '"clarification_suggested":null}'
     )
-    v = await evaluate_grounding(question="NSE for CP-0001?", result=_grounded_result(),
+    v = await evaluate(question="NSE for CP-0001?", result=_grounded_result(),
                                  llm=llm, model="test-model")
     assert v.status == EvaluationStatus.GROUNDED
     assert v.tool_call_made is True
@@ -82,7 +83,7 @@ async def test_tool_call_made_comes_from_the_ledger_not_the_model():
     llm = _ScriptedLLM('{"arguments_match_question":true,"detail":"d","reason":"r"}')
     result = _grounded_result()
     result.tool_calls = []
-    v = await evaluate_grounding(question="q", result=result, llm=llm, model="m")
+    v = await evaluate(question="q", result=result, llm=llm, model="m")
     assert v.tool_call_made is False
     # An answer with claims but no recorded call cannot be reported as grounded.
     assert v.status == EvaluationStatus.UNGROUNDED
@@ -90,7 +91,7 @@ async def test_tool_call_made_comes_from_the_ledger_not_the_model():
 
 async def test_malformed_json_still_returns_the_code_computed_checks():
     """P60: the checks are code-computed, so a broken model costs the opinion, not the audit."""
-    v = await evaluate_grounding(question="q", result=_grounded_result(),
+    v = await evaluate(question="q", result=_grounded_result(),
                                  llm=_ScriptedLLM("not json at all"), model="m")
     assert v.status == EvaluationStatus.GROUNDED  # every code check still passed
     assert [c.name for c in v.checks] == ["tool_called", "claim_provenance",
@@ -101,7 +102,7 @@ async def test_malformed_json_still_returns_the_code_computed_checks():
 
 async def test_provider_error_leaks_only_the_exception_type():
     secret = "Bearer sk-or-v1-supersecret leaked in the provider body"
-    v = await evaluate_grounding(question="q", result=_grounded_result(),
+    v = await evaluate(question="q", result=_grounded_result(),
                                  llm=_ScriptedLLM(exc=RuntimeError(secret)), model="m")
     assert "RuntimeError" in v.reason
     assert "sk-or-v1" not in v.reason and secret not in v.reason
@@ -109,11 +110,9 @@ async def test_provider_error_leaks_only_the_exception_type():
 
 
 async def test_timeout_keeps_the_code_checks(monkeypatch):
-    import agents.evaluator.evaluator as ev
 
-    monkeypatch.setattr(ev, "EVALUATOR_TIMEOUT_SECONDS", 0.05)
-    v = await ev.evaluate_grounding(question="q", result=_grounded_result(),
-                                    llm=_ScriptedLLM(hang=True), model="m")
+    v = await evaluate(question="q", result=_grounded_result(), llm=_ScriptedLLM(hang=True),
+                       model="m", timeout=0.05)
     assert "TimeoutError" in v.reason
     assert any(c.name == "tool_called" and c.passed for c in v.checks)
 
@@ -122,12 +121,12 @@ async def test_cancellation_is_reraised_never_turned_into_a_verdict():
     """A client hanging up must not be reported to anyone as a completed check."""
     llm = _ScriptedLLM(exc=asyncio.CancelledError())
     with pytest.raises(asyncio.CancelledError):
-        await evaluate_grounding(question="q", result=_grounded_result(), llm=llm, model="m")
+        await evaluate(question="q", result=_grounded_result(), llm=llm, model="m")
 
 
 async def test_prompt_carries_context_and_arguments_but_no_tool_results():
     llm = _ScriptedLLM('{"arguments_match_question":true,"detail":"d","reason":"r"}')
-    await evaluate_grounding(
+    await evaluate(
         question="and last month?", result=_grounded_result(), llm=llm, model="m",
         history=[{"role": "user", "content": "NSE for Zenith Capital?"}],
         memory_context="user is watching Zenith Capital",
@@ -165,7 +164,7 @@ async def test_tool_call_made_reads_from_the_ledger_on_the_failure_path():
     the ledger is the authority on whether a tool ran."""
     result = _grounded_result()
     result.tool_calls = []
-    v = await evaluate_grounding(question="q", result=result,
+    v = await evaluate(question="q", result=result,
                                  llm=_ScriptedLLM(exc=RuntimeError("down")), model="m")
     assert v.tool_call_made is False
 
@@ -175,13 +174,15 @@ async def test_a_broken_prompt_build_still_fails_soft():
     """Prompt construction used to sit outside the try, so a malformed roster raised straight
     through the orchestrator into the API's blanket handler — replacing a correct, already-computed
     answer with INTERNAL_ERROR. The advisory check must never be able to destroy the answer."""
+    from agents.evaluator import Roster
+
     class _Exploding(dict):
-        def get(self, *a, **kw):
+        def items(self):
             raise ValueError("roster is corrupt")
 
-    # Must be non-empty: `render()` returns early on a falsy roster and never calls .get().
-    corrupt = _Exploding(agents={"nse-stress": "x"})
-    v = await evaluate_grounding(
+    # Must be non-empty: `render()` returns early on an empty roster and never iterates it.
+    corrupt = Roster(purposes=_Exploding({"nse-stress": "x"}), scopes={})
+    v = await evaluate(
         question="q", result=_grounded_result(),
         llm=_ScriptedLLM('{"arguments_match_question":true,"detail":"d","reason":"r"}'),
         model="m", roster=corrupt,
@@ -201,7 +202,7 @@ async def test_the_prompt_carries_the_ledger_and_roster_but_not_the_answer():
     llm = _ScriptedLLM('{"arguments_match_question":true,"detail":"d","reason":"r"}')
     result = _grounded_result()
     result.narrative = "SENTINEL_NARRATIVE " * 50
-    await evaluate_grounding(question="NSE for CP-0001?", result=result, llm=llm, model="m",
+    await evaluate(question="NSE for CP-0001?", result=result, llm=llm, model="m",
                              roster=build_roster())
     sent = llm.calls[0]["messages"][1]["content"]
 
@@ -232,7 +233,10 @@ async def test_the_prompt_stays_small_enough_to_be_fast():
                      ("limmon", "lineage.get_metadata"), ("limmon", "calculate"),
                      ("orchestrator", "atlatica.search"), ("orchestrator", "atlatica.concept")]
     ]
-    msg = ev._build_user_message("Compare NSE with limit breaches", result, build_roster(),
-                                 [{"role": "user", "content": "y" * 500}], "z" * 500)
+    from agents._runtime import TurnRequest
+
+    msg = ev._build_user_message(
+        TurnRequest.build("Compare NSE with limit breaches", [{"role": "user", "content": "y" * 500}],
+                          "z" * 500), result, build_roster())
     total = len(ev._SYSTEM) + len(msg)
     assert total < ev.MAX_PROMPT_CHARS, f"evaluator prompt grew to {total} chars"

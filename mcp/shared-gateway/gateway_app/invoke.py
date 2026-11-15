@@ -12,20 +12,21 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 import httpx
-from chennai_platform.contracts.errors import ErrorCode
 from chennai_platform.observability import get_logger
-from chennai_platform.shared import CORRELATION_HEADER
 from chennai_platform.shared.errors import (
     MalformedUpstreamError,
     NotFoundError,
     ScopeError,
     UpstreamUnavailableError,
     ValidationError,
+    error_body,
 )
+from chennai_platform.shared.http import async_client, correlation_headers, parse_error, safe_json
 from chennai_platform.shared.settings import load_settings
+from pydantic import BaseModel
 from pydantic import ValidationError as PydanticValidationError
 
-from .registry import TOOLS, agent_can_call
+from .registry import TOOLS, ToolSpec, agent_can_call
 
 logger = get_logger("mcp-gateway")
 
@@ -49,74 +50,89 @@ async def execute_tool(
 
     Raises ChennAIError subclasses for gateway-side failures (unknown tool, scope denied,
     bad input, upstream unreachable, malformed upstream); returns a ToolOutcome otherwise.
+    Each step writes exactly one audit record when it ends the call (T2.4).
     """
-    started = time.monotonic()
-    cid = correlation_id
+    call = _Call(tool_name, agent, correlation_id, time.monotonic())
+    spec = _lookup(call)
+    parsed = _parse_input(call, spec, arguments)
+    resp = await _call_upstream(call, spec, parsed, fault)
+    return _to_outcome(call, spec, resp)
 
-    spec = TOOLS.get(tool_name)
+
+@dataclass(frozen=True)
+class _Call:
+    """Who is calling what, for the audit record every step may write."""
+
+    tool: str
+    agent: Optional[str]
+    cid: str
+    started: float
+
+    def audit(self, outcome: str) -> None:
+        _audit(self.agent, self.tool, outcome, self.started, self.cid)
+
+
+def _lookup(call: _Call) -> ToolSpec:
+    """The registered tool, if the caller's scope allows it (accidental misuse, not security)."""
+    spec = TOOLS.get(call.tool)
     if spec is None:
-        _audit(agent, tool_name, "unknown_tool", started, cid)
-        raise NotFoundError(f"Unknown tool '{tool_name}'.", details={"tool": tool_name})
-
-    # Scope guard (accidental out-of-scope use; not a security control).
-    if not agent_can_call(agent, spec):
-        _audit(agent, tool_name, "scope_denied", started, cid)
+        call.audit("unknown_tool")
+        raise NotFoundError(f"Unknown tool '{call.tool}'.", details={"tool": call.tool})
+    if not agent_can_call(call.agent, spec):
+        call.audit("scope_denied")
         raise ScopeError(
-            f"Agent '{agent}' is not permitted to call '{tool_name}'.",
-            details={"agent": agent, "tool": tool_name, "domain": spec.domain},
+            f"Agent '{call.agent}' is not permitted to call '{call.tool}'.",
+            details={"agent": call.agent, "tool": call.tool, "domain": spec.domain},
         )
+    return spec
 
-    # Validate typed input.
+
+def _parse_input(call: _Call, spec: ToolSpec, arguments: dict[str, Any]) -> BaseModel:
     try:
-        parsed = spec.input_model.model_validate(arguments)
+        return spec.input_model.model_validate(arguments)
     except PydanticValidationError as e:
-        _audit(agent, tool_name, "bad_input", started, cid)
+        call.audit("bad_input")
         raise ValidationError(
-            f"Invalid arguments for '{tool_name}'.", details={"errors": e.errors(include_url=False)}
+            f"Invalid arguments for '{call.tool}'.", details={"errors": e.errors(include_url=False)}
         ) from e
 
-    path = spec.path_builder(parsed) if spec.path_builder else spec.path
-    url = spec.base_url + path
-    params = spec.query_builder(parsed)
-    headers = {CORRELATION_HEADER: cid}
-    # Forward the debug fault header to the upstream so F1/F4 can be driven end-to-end.
-    if fault:
-        from chennai_platform.contracts.faults import FAULT_HEADER
 
-        headers[FAULT_HEADER] = fault
+async def _call_upstream(call: _Call, spec: ToolSpec, parsed: BaseModel,
+                         fault: Optional[str]) -> httpx.Response:
+    path = spec.path_builder(parsed) if spec.path_builder else spec.path
+    # The debug fault header is forwarded so F1/F4 can be driven end-to-end.
+    headers = correlation_headers(call.cid, fault)
     try:
-        async with httpx.AsyncClient(timeout=load_settings().timeouts.gateway_upstream) as client:
-            resp = await client.get(url, params=params, headers=headers)
-    except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout, httpx.TransportError) as e:
-        _audit(agent, tool_name, "upstream_unavailable", started, cid)
+        async with async_client(load_settings().timeouts.gateway_upstream) as client:
+            return await client.get(spec.base_url + path, params=spec.query_builder(parsed),
+                                    headers=headers)
+    except httpx.TransportError as e:  # ConnectError, ConnectTimeout, ReadTimeout, ...
+        call.audit("upstream_unavailable")
         raise UpstreamUnavailableError(
             f"Source system '{spec.source_system}' is unavailable.",
-            details={"tool": tool_name, "source_system": spec.source_system, "reason": type(e).__name__},
+            details={"tool": call.tool, "source_system": spec.source_system,
+                     "reason": type(e).__name__},
         ) from e
 
+
+def _to_outcome(call: _Call, spec: ToolSpec, resp: httpx.Response) -> ToolOutcome:
     if resp.status_code >= 400:
         # Propagate the upstream structured error faithfully.
-        payload = _safe_json(resp)
-        code, message = _extract_error(payload, resp.status_code)
-        _audit(agent, tool_name, f"upstream_error:{code}", started, cid)
-        return ToolOutcome(
-            status_code=resp.status_code,
-            body={"error": {"code": code, "message": message, "correlation_id": cid,
-                            "details": {"tool": tool_name}}},
-        )
-
-    # Validate upstream response against the contract model.
+        code, message = parse_error(safe_json(resp), resp.status_code)
+        call.audit(f"upstream_error:{code}")
+        return ToolOutcome(status_code=resp.status_code,
+                           body=error_body(code, message, call.cid, {"tool": call.tool}))
+    # Validate the upstream response against the contract model.
     try:
         validated = spec.output_model.model_validate(resp.json())
     except (PydanticValidationError, ValueError) as e:
-        _audit(agent, tool_name, "malformed_upstream", started, cid)
+        call.audit("malformed_upstream")
         raise MalformedUpstreamError(
             f"Source system '{spec.source_system}' returned a schema-invalid response.",
-            details={"tool": tool_name, "source_system": spec.source_system},
+            details={"tool": call.tool, "source_system": spec.source_system},
         ) from e
-
-    _audit(agent, tool_name, "ok", started, cid)
-    return ToolOutcome(status_code=200, body={"tool": tool_name, "data": validated.model_dump()})
+    call.audit("ok")
+    return ToolOutcome(status_code=200, body={"tool": call.tool, "data": validated.model_dump()})
 
 
 def _audit(caller: Optional[str], tool: str, outcome: str, started: float, cid: str) -> None:
@@ -125,18 +141,3 @@ def _audit(caller: Optional[str], tool: str, outcome: str, started: float, cid: 
         "audit caller=%s tool=%s outcome=%s duration_ms=%s",
         caller or "-", tool, outcome, duration_ms, extra={"correlation_id": cid},
     )
-
-
-def _safe_json(resp: httpx.Response) -> dict:
-    try:
-        return resp.json()
-    except ValueError:
-        return {}
-
-
-def _extract_error(payload: dict, status_code: int) -> tuple[str, str]:
-    err = payload.get("error") if isinstance(payload, dict) else None
-    if isinstance(err, dict) and "code" in err:
-        return str(err.get("code")), str(err.get("message", "upstream error"))
-    default = ErrorCode.NOT_FOUND.value if status_code == 404 else ErrorCode.UPSTREAM_UNAVAILABLE.value
-    return default, f"Upstream returned HTTP {status_code}."

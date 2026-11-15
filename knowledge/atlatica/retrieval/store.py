@@ -12,12 +12,10 @@ from __future__ import annotations
 
 import json
 import math
-from typing import Any, Callable, Optional
+from typing import Any, Optional
 
+from knowledge.atlatica.embedding import Embedder  # noqa: F401 (re-exported; injectable in tests)
 from knowledge.atlatica.graph_store import connect, graph_ready  # noqa: F401 (re-exported)
-
-# embedder(texts) -> vectors; injectable so tests stay deterministic (no network).
-Embedder = Optional[Callable[[list[str]], list[list[float]]]]
 
 _SEMANTIC_MIN_SCORE = 0.35  # cosine floor below which a semantic hit is noise
 

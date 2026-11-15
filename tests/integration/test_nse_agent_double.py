@@ -16,6 +16,7 @@ import pytest
 from chennai_platform.contracts import AgentStatus
 
 from agents.load import load_agent_module
+from tests._helpers import answer_via
 
 pytestmark = pytest.mark.anyio
 _REGISTRY = __import__("pathlib").Path(__file__).resolve().parents[2] / "data" / "canonical" / "registry.json"
@@ -68,7 +69,7 @@ async def test_nse_agent_warning_flow_grounded():
                                         {"counterparty_id": "GS_001_NYC", "as_of_date": "2026-07-01"})]),
         _message(content="I have the data."),
     ])
-    result = await nse_agent.answer(
+    result = await answer_via(nse_agent, 
         question="Is our Goldman Sachs stress exposure within limits?",
         history=None, llm=llm, model="scripted", correlation_id="test-cid-1",
     )
@@ -89,7 +90,7 @@ async def test_nse_agent_lists_counterparties_grounded():
         _message(tool_calls=[_tool_call("c1", "credit_risk.list_counterparties", {"limit": 100})]),
         _message(content="Here is the list."),
     ])
-    result = await nse_agent.answer(
+    result = await answer_via(nse_agent, 
         question="Can you list the counterparties you have data about?",
         history=None, llm=llm, model="scripted", correlation_id="test-cid-list",
     )
@@ -109,7 +110,7 @@ async def test_nse_agent_utilization_overview_grounds_full_table():
                                         {"as_of_date": "2026-07-01"})]),
         _message(content="Here is the table."),
     ])
-    result = await nse_agent.answer(
+    result = await answer_via(nse_agent, 
         question="Give me all counterparties with their utilization as a table.",
         history=None, llm=llm, model="scripted", correlation_id="test-cid-overview",
     )
@@ -126,7 +127,7 @@ async def test_nse_agent_conversational_reply_makes_no_data_claims():
     # A greeting: the model replies naturally with no tool calls. Grounding is preserved because
     # NO data claims / provenance are produced — the runtime never fabricates figures.
     llm = ScriptedLLM([_message(content="Hi! I can help with NSE utilization, limits, and more.")])
-    result = await nse_agent.answer(
+    result = await answer_via(nse_agent, 
         question="Hi", history=None, llm=llm, model="scripted", correlation_id="test-cid-hi",
     )
     assert result.status == AgentStatus.OK
@@ -141,7 +142,7 @@ async def test_nse_agent_failed_tool_gives_friendly_nudge():
         _message(tool_calls=[_tool_call("c1", "credit_risk.get_nse", {"counterparty_id": "NOPE_000_XXX"})]),
         _message(content="Let me check."),
     ])
-    result = await nse_agent.answer(
+    result = await answer_via(nse_agent, 
         question="What is NOPE_000_XXX utilization?", history=None, llm=llm, model="scripted",
         correlation_id="test-cid-nudge",
     )

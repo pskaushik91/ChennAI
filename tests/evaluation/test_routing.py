@@ -22,10 +22,11 @@ from scenarios import SCENARIOS
 from agents._runtime import RegistryResolver
 from agents.load import load_agent_module
 from agents.orchestrator.orchestrator import classify, run_orchestrator
+from agents.roster import specialist_names
 
 pytestmark = pytest.mark.anyio
 
-_ALL_AGENTS = ["nse-stress", "limmon", "jira", "capital-rwa", "gsst-hvar", "release-notes"]
+_ALL_AGENTS = specialist_names()
 
 # Canned upstream results for every tool the three cross-domain scenarios touch. Values are
 # plausible but arbitrary: this tier grades routing, attribution and scope, not figures. Grading

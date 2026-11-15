@@ -7,25 +7,23 @@ as structured claims for the LLM to narrate.
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Optional
 
-from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
+from chennai_platform.contracts import AgentStatus, Claim, DataQuality
 from chennai_platform.shared import format_pct, format_usd_billions
 from chennai_platform.shared.formatting import format_fx_money
 
-# Import the shared runtime (the repo root is an import root: pytest.ini / PYTHONPATH).
 from agents._runtime import (
-    AgentSpec,
-    GatewayToolClient,
-    RegistryResolver,
+    BuiltResult,
     ToolFirstGuard,
-    fx_rate_claims,
-    make_gateway_client,
-    money_claim_text,
+    ToolInvocation,
+    failure_result,
+    specialist_entry,
 )
-from agents._runtime.gateway import ToolInvocation
-from agents._runtime.loop import run_agent
+from agents._runtime.harness import AgentSpec
+from agents.domain.claims import fx_rate_claims, money_claim_text
 from agents.domain.labels import source_label
+from agents.domain.persona import credit_risk_spec
 from agents.domain.thresholds import (
     BREACH_UTILIZATION_PCT,
     WARNING_UTILIZATION_PCT,
@@ -103,92 +101,72 @@ SYSTEM_PROMPT = (
 )
 
 
-def _build_result(
-    guard: ToolFirstGuard, invocations: list[ToolInvocation], correlation_id: str
-) -> tuple[AgentStatus, list[Claim], list[str], list[str]]:
-    data = guard.get(NSE_TOOL)
-    list_data = guard.get(LIST_TOOL)
-    overview = guard.get(OVERVIEW_TOOL)
-    stress = guard.get(STRESS_TOOL)
+def _build_result(guard: ToolFirstGuard, invocations: list[ToolInvocation], spec: AgentSpec) -> BuiltResult:
+    """nse-stress's own assembly: one answer shape wins (overview > listing > stress-only > NSE).
 
-    # Phase 4 (WS3): ancillary grounded claims — intraday snapshots + FX mid-rates — prepended
-    # to whatever the main answer is (or standing alone if that's all that was fetched).
-    extra_claims = _intraday_claims(guard.get(INTRADAY_TOOL)) + fx_rate_claims_or_empty(guard.get(FX_TOOL))
-
-    if data is None and list_data is None and overview is None and stress is None and not extra_claims:
-        # No grounded data claim can be made this turn.
-        failed = [i for i in invocations if not i.ok]
-        if failed:
-            # A data tool was attempted but failed (e.g. unknown counterparty / upstream down).
-            # Report it honestly, then nudge toward what IS available — never fabricate.
-            last = failed[-1]
-            limitation = (
-                f"I couldn't pull that from {last.tool} (source: {source_label('madrisk-credit')}) — "
-                f"{last.error_code}. "
-                + CAPABILITY_NUDGE
-            )
-            return AgentStatus.FAILED, [], [], [limitation]
-        # No data tool was needed (greeting / capability / off-topic). Hand back a conversational
-        # OK with no claims; the runtime uses the model's natural reply. Grounding is preserved
-        # because no data claim / provenance is produced.
-        return AgentStatus.OK, [], [], []
+    It does not use the per-round ``build_standard_result``: the precedence above, the single-pass
+    ancillary claims and the product match to the latest NSE result are this agent's behaviour, and
+    the per-round builder would reorder or repeat them on a trend turn. It shares that builder's
+    failure branch (``failure_result``), so a failed tool is attributed like everyone else's (BUG-5).
+    """
+    data, list_data = guard.get(NSE_TOOL), guard.get(LIST_TOOL)
+    overview, stress = guard.get(OVERVIEW_TOOL), guard.get(STRESS_TOOL)
+    # Phase 4 (WS3): ancillary grounded claims — intraday snapshots + FX mid-rates — prepended to
+    # whatever the main answer is (or standing alone if that's all that was fetched).
+    extra = _intraday_claims(guard.get(INTRADAY_TOOL)) + fx_rate_claims_or_empty(guard.get(FX_TOOL))
+    primary = (data, list_data, overview, stress)
+    if all(x is None for x in primary):
+        if extra:
+            return BuiltResult(AgentStatus.OK, extra)
+        # Nothing grounded: a failed tool or resolution is reported honestly (never fabricated);
+        # otherwise no data tool was needed and the runtime uses the model's natural reply.
+        return failure_result(invocations, spec) or BuiltResult(AgentStatus.OK)
 
     stress_claims, stress_warnings = _stress_claims(stress) if stress is not None else ([], [])
+    if overview is not None:      # bulk overview / table across counterparties
+        main, warnings = _overview_claims(overview), []
+    elif data is None and list_data is not None:   # "which counterparties do you have data on?"
+        main, warnings = [_list_claim(list_data)], []
+    elif data is None:            # stress-only: base-vs-stressed with no single-NSE lookup
+        main, warnings = [], []
+    else:
+        main, warnings = _nse_round_claims(guard)
+    return BuiltResult(AgentStatus.OK, extra + main + stress_claims, warnings + stress_warnings)
 
-    # Only ancillary intraday/FX claims were grounded this turn.
-    if data is None and list_data is None and overview is None and stress is None:
-        return AgentStatus.OK, extra_claims, [], []
 
-    # Bulk overview / table across counterparties (+ any stress claims).
-    if overview is not None:
-        st, claims, warns, lims = _build_overview_result(overview)
-        return st, extra_claims + claims + stress_claims, warns + stress_warnings, lims
-
-    # Listing-only answer (e.g. "which counterparties do you have data on?").
-    if data is None and list_data is not None:
-        st, claims, warns, lims = _build_list_result(list_data)
-        return st, extra_claims + claims + stress_claims, warns + stress_warnings, lims
-
-    # Stress-only answer (base-vs-stressed with no single-NSE lookup this turn).
-    if data is None and stress is not None:
-        return AgentStatus.OK, extra_claims + stress_claims, stress_warnings, []
-
-    # A trend turn calls this tool once per reporting date (P41); build claims for EVERY result
-    # so each date is separately grounded and attributable, not just the last one fetched.
-    nse_results = guard.get_all(NSE_TOOL) or [data]
+def _nse_round_claims(guard: ToolFirstGuard) -> tuple[list[Claim], list[str]]:
+    """NSE claims for EVERY result (a trend turn calls once per reporting date, P41), the warning
+    banner from the latest one, and the product breakdown if it matches that counterparty."""
+    nse_results = guard.get_all(NSE_TOOL)
     data = nse_results[-1]  # the current state drives the warning banner + product matching
     multi_date = len({d["as_of_date"] for d in nse_results}) > 1
-
     claims: list[Claim] = []
     for d in nse_results:
         claims.extend(_nse_claims(d, label_dates=multi_date))
+    claims.extend(_product_claims(guard.get(PRODUCTS_TOOL), data["counterparty_id"]))
+    return claims, _utilization_warnings(float(data["utilization_pct"]))
 
-    util = float(data["utilization_pct"])
+
+def _utilization_warnings(util: float) -> list[str]:
     flag = utilization_flag(util)
-    warnings: list[str] = []
     if flag == "WARNING":
-        warnings.append(
-            f"Utilization {format_pct(util)} exceeds the {int(WARNING_UTILIZATION_PCT)}% warning threshold "
-            f"(but is at or below {int(BREACH_UTILIZATION_PCT)}%): WARNING, not a breach."
-        )
-    elif flag == "BREACH":
-        warnings.append(
-            f"Utilization {format_pct(util)} exceeds the {int(BREACH_UTILIZATION_PCT)}% limit: BREACH."
-        )
+        return [f"Utilization {format_pct(util)} exceeds the {int(WARNING_UTILIZATION_PCT)}% warning threshold "
+                f"(but is at or below {int(BREACH_UTILIZATION_PCT)}%): WARNING, not a breach."]
+    if flag == "BREACH":
+        return [f"Utilization {format_pct(util)} exceeds the {int(BREACH_UTILIZATION_PCT)}% limit: BREACH."]
+    return []
 
-    # Optional product breakdown if the loop fetched it.
-    prod = guard.get(PRODUCTS_TOOL)
-    if prod and prod.get("counterparty_id") == data["counterparty_id"]:
-        for p in prod.get("products", []):
-            claims.append(
-                Claim(
-                    text=f"{p['product_name']} exposure is {format_usd_billions(float(p['exposure_usd']))}.",
-                    value=float(p["exposure_usd"]), unit="USD", source_system=prod["source_system"],
-                    tool=PRODUCTS_TOOL, as_of_date=prod["as_of_date"], data_quality=DataQuality(prod["data_quality"]),
-                )
-            )
 
-    return AgentStatus.OK, extra_claims + claims + stress_claims, warnings + stress_warnings, []
+def _product_claims(prod: Optional[dict], counterparty_id: str) -> list[Claim]:
+    """The product breakdown, only when the loop fetched it for the same counterparty."""
+    if not prod or prod.get("counterparty_id") != counterparty_id:
+        return []
+    return [
+        Claim(text=f"{p['product_name']} exposure is {format_usd_billions(float(p['exposure_usd']))}.",
+              value=float(p["exposure_usd"]), unit="USD", source_system=prod["source_system"],
+              tool=PRODUCTS_TOOL, as_of_date=prod["as_of_date"], data_quality=DataQuality(prod["data_quality"]))
+        for p in prod.get("products", [])
+    ]
 
 
 def _nse_claims(data: dict, label_dates: bool = False) -> list[Claim]:
@@ -277,100 +255,47 @@ def _stress_claims(stress: dict) -> tuple[list[Claim], list[str]]:
     return claims, []
 
 
-def _build_list_result(
-    list_data: dict,
-) -> tuple[AgentStatus, list[Claim], list[str], list[str]]:
-    dq = DataQuality(list_data["data_quality"])
-    src = list_data["source_system"]
-    as_of = list_data["as_of_date"]
+def _list_claim(list_data: dict) -> Claim:
     items = list_data.get("items", [])
     total = list_data.get("total", len(items))
     names = "; ".join(f"{i['display_name']} [{i['counterparty_id']}]" for i in items)
-    claim = Claim(
-        text=(
-            f"MadRisk Credit holds exposure data for {total} counterparties"
-            + (f" (showing {len(items)}): {names}." if items else ".")
-        ),
-        value=float(total),
-        unit="count",
-        source_system=src,
-        tool=LIST_TOOL,
-        as_of_date=as_of,
-        data_quality=dq,
+    return Claim(
+        text=(f"MadRisk Credit holds exposure data for {total} counterparties"
+              + (f" (showing {len(items)}): {names}." if items else ".")),
+        value=float(total), unit="count", source_system=list_data["source_system"], tool=LIST_TOOL,
+        as_of_date=list_data["as_of_date"], data_quality=DataQuality(list_data["data_quality"]),
     )
-    return AgentStatus.OK, [claim], [], []
 
 
-def _build_overview_result(
-    overview: dict,
-) -> tuple[AgentStatus, list[Claim], list[str], list[str]]:
-    dq = DataQuality(overview["data_quality"])
-    src = overview["source_system"]
-    as_of = overview["as_of_date"]
-    items = overview.get("items", [])
-
-    # One grounded claim per counterparty (provenance for the complete dataset). The LLM computes
-    # any ranking/aggregate/count/filter from the full data during narration; per-row flags are
-    # code-computed here (grounding rule), and severity is derived from these values in the API.
+def _overview_claims(overview: dict) -> list[Claim]:
+    """One grounded claim per counterparty (provenance for the complete dataset). The LLM computes
+    any ranking/aggregate/count/filter from the full data during narration; per-row flags are
+    code-computed here (grounding rule), and severity is derived from these values in the API."""
+    dq, src, as_of = DataQuality(overview["data_quality"]), overview["source_system"], overview["as_of_date"]
     claims: list[Claim] = []
-    for it in items:
+    for it in overview.get("items", []):
         util = float(it["utilization_pct"])
-        flag = utilization_flag(util)
         entity = it.get("entity_type", "")
-        claims.append(
-            Claim(
-                text=(
-                    f"{it['display_name']} [{it['counterparty_id']}]"
-                    + (f" ({entity})" if entity else "")
-                    + f" utilization {format_pct(util)} ({flag}); "
-                    f"NSE {format_usd_billions(float(it['nse_usd']))}, "
-                    f"limit {format_usd_billions(float(it['limit_usd']))}, "
-                    f"collateral {format_usd_billions(float(it['collateral_usd']))}."
-                ),
-                value=util,
-                unit="%",
-                source_system=src,
-                tool=OVERVIEW_TOOL,
-                as_of_date=as_of,
-                data_quality=dq,
-            )
-        )
-    return AgentStatus.OK, claims, [], []
+        claims.append(Claim(
+            text=(f"{it['display_name']} [{it['counterparty_id']}]"
+                  + (f" ({entity})" if entity else "")
+                  + f" utilization {format_pct(util)} ({utilization_flag(util)}); "
+                  f"NSE {format_usd_billions(float(it['nse_usd']))}, "
+                  f"limit {format_usd_billions(float(it['limit_usd']))}, "
+                  f"collateral {format_usd_billions(float(it['collateral_usd']))}."),
+            value=util, unit="%", source_system=src, tool=OVERVIEW_TOOL, as_of_date=as_of, data_quality=dq,
+        ))
+    return claims
 
 
-def build_spec() -> AgentSpec:
-    return AgentSpec(
-        name=AGENT_NAME,
-        system_prompt=SYSTEM_PROMPT,
-        gateway_tool_names=[NSE_TOOL, PRODUCTS_TOOL, LIST_TOOL, OVERVIEW_TOOL,
-                            STRESS_TOOL, STRESS_LIST_TOOL, INTRADAY_TOOL, FX_TOOL,
-                            GatewayTool.METADATA],
-        result_builder=_build_result,
-        capability_message=CAPABILITY_MESSAGE,
-    )
+SPEC = credit_risk_spec(
+    name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
+    gateway_tool_names=(NSE_TOOL, PRODUCTS_TOOL, LIST_TOOL, OVERVIEW_TOOL, STRESS_TOOL,
+                        STRESS_LIST_TOOL, INTRADAY_TOOL, FX_TOOL, GatewayTool.METADATA),
+    data_tools=(NSE_TOOL, PRODUCTS_TOOL, LIST_TOOL, OVERVIEW_TOOL, STRESS_TOOL, INTRADAY_TOOL, FX_TOOL),
+    result_builder=_build_result, nudge=CAPABILITY_NUDGE,
+    source_display=source_label("madrisk-credit"),
+    capability_message=CAPABILITY_MESSAGE,
+)
 
-
-async def answer(
-    question: str,
-    history: Optional[list[dict]],
-    llm: Any,
-    model: str,
-    correlation_id: str,
-    gateway: Optional[GatewayToolClient] = None,
-    resolver: Optional[RegistryResolver] = None,
-    guard: Optional[ToolFirstGuard] = None,
-    memory_context: Optional[str] = None,
-) -> AgentResult:
-    """Answer an NSE/stress question end-to-end via the tool-first loop."""
-    return await run_agent(
-        spec=build_spec(),
-        question=question,
-        history=history,
-        llm=llm,
-        model=model,
-        gateway=gateway or make_gateway_client(),
-        resolver=resolver or RegistryResolver(),
-        correlation_id=correlation_id,
-        guard=guard,
-        memory_context=memory_context,
-    )
+answer, build_spec = specialist_entry(SPEC)

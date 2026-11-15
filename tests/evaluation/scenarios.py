@@ -39,7 +39,7 @@ class Scenario:
 
 
 # Questions are worded to hit exactly the intended specialists through the deterministic keyword
-# table (`orchestrator._ROUTES`) — e.g. S8 deliberately avoids "stressed", which is an nse-stress
+# table (`agents.roster` keywords) — e.g. S8 deliberately avoids "stressed", which is an nse-stress
 # keyword and would pull a third, irrelevant specialist into a capital/market-risk question.
 SCENARIOS: dict[str, Scenario] = {
     "S7": Scenario(

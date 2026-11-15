@@ -18,7 +18,7 @@ import asyncio
 import json
 import re
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Any, Optional
 
 from chennai_platform.contracts import (
     ChatProgressEvent,
@@ -27,25 +27,27 @@ from chennai_platform.contracts import (
     ConversationDeleteResponse,
     DataQuality,
     ErrorState,
-    HealthResponse,
     ModelsResponse,
     ProvenanceItem,
-    ReadyResponse,
 )
 from chennai_platform.contracts.agent_result import AgentResult, AgentStatus
 from chennai_platform.observability import get_logger
 from chennai_platform.shared import CORRELATION_HEADER, new_correlation_id
 from chennai_platform.shared.config import allowed_models, load_config
+from chennai_platform.shared.errors import error_body
 from chennai_platform.shared.llm import (
+    CallOptions,
+    chat_complete,
     get_async_llm_client,
     get_evaluator_client,
-    model_call_kwargs,
+    parse_json_reply,
 )
+from chennai_platform.shared.service import install_common
 from chennai_platform.shared.settings import load_settings
 from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel
 
 from agents._runtime import RegistryResolver, make_gateway_client
 from agents._runtime.retrieval_client import RetrievalClient
@@ -53,6 +55,7 @@ from agents.domain.thresholds import severity_for
 from agents.evaluator import build_roster
 from agents.load import load_agent_module, preload_all
 from agents.orchestrator.orchestrator import run_orchestrator
+from agents.roster import model_selectable_agents
 from memory import ConversationMemory
 
 logger = get_logger("chennai-api")
@@ -104,34 +107,40 @@ _PERSONAL_CUE = re.compile(
 )
 
 
+class UserFacts(BaseModel):
+    """The fact-extraction reply. Fields stay ``Any``: each is type-checked where it is used."""
+
+    user_name: Any = None
+    interests: Any = None
+    note: Any = None
+
+
 async def _extract_facts(llm, model: str, message: str) -> list[dict]:
     """Light LLM fact extraction (hybrid KG). Best-effort; never blocks the answer on failure."""
     if not _PERSONAL_CUE.search(message):
         return []  # no personal cue -> skip the extraction call entirely
     try:
-        resp = await llm.chat.completions.create(
-            model=model,
-            temperature=0,
-            response_format={"type": "json_object"},
-            messages=[
-                {"role": "system", "content": _FACT_SYSTEM},
-                {"role": "user", "content": message[:1000]},
-            ],
-            # NB: this call uses the configured default model and deliberately ignores
-            # agent_models -- fact extraction is not an agent (P50).
-            **model_call_kwargs(model),
-        )
-        data = json.loads(resp.choices[0].message.content or "{}")
-    except Exception:
+        # NB: this call uses the configured default model and deliberately ignores agent_models --
+        # fact extraction is not an agent (P50).
+        reply = await chat_complete(llm, model=model, options=CallOptions(json_mode=True), messages=[
+            {"role": "system", "content": _FACT_SYSTEM},
+            {"role": "user", "content": message[:1000]},
+        ])
+    except Exception as e:
+        # BUG-12: memory degrades silently otherwise. Type only — a provider error can echo input.
+        logger.info("fact extraction failed: %s", type(e).__name__)
+        return []
+    data = parse_json_reply(reply, UserFacts)
+    if data is None:
         return []
     facts: list[dict] = []
-    if isinstance(data.get("user_name"), str) and data["user_name"].strip():
-        facts.append({"key": "user_name", "value": data["user_name"].strip()})
-    for interest in data.get("interests") or []:
+    if isinstance(data.user_name, str) and data.user_name.strip():
+        facts.append({"key": "user_name", "value": data.user_name.strip()})
+    for interest in data.interests or []:
         if isinstance(interest, str) and interest.strip():
             facts.append({"key": f"interest:{interest.strip().lower()}", "value": interest.strip()})
-    if isinstance(data.get("note"), str) and data["note"].strip():
-        facts.append({"key": f"note:{data['note'].strip()[:40]}", "value": data["note"].strip()})
+    if isinstance(data.note, str) and data.note.strip():
+        facts.append({"key": f"note:{data.note.strip()[:40]}", "value": data.note.strip()})
     return facts
 
 
@@ -236,7 +245,7 @@ def _facts_markdown(result: AgentResult) -> str:
 
 
 # Agents whose model may be overridden per request (orchestrator + the six specialists, P29).
-_MODEL_AGENTS = {"orchestrator", "nse-stress", "limmon", "jira", "capital-rwa", "gsst-hvar", "release-notes"}
+_MODEL_AGENTS = model_selectable_agents()
 
 
 class _AgentModelsError(ValueError):
@@ -264,12 +273,8 @@ def _error_response(code: str, message: str, cid: str, status_code: int = 422) -
     A `str` path parameter never trips RequestValidationError, so the conversation-delete route has
     to produce this shape itself or it would silently break the platform-wide error contract.
     """
-    return JSONResponse(
-        status_code=status_code,
-        content={"error": {"code": code, "message": message,
-                           "correlation_id": cid, "details": None}},
-        headers={CORRELATION_HEADER: cid},
-    )
+    return JSONResponse(status_code=status_code, content=error_body(code, message, cid),
+                        headers={CORRELATION_HEADER: cid})
 
 
 def _agent_models_error_response(exc: _AgentModelsError, cid: str) -> JSONResponse:
@@ -309,6 +314,22 @@ async def _lifespan(app: FastAPI):
                 logger.info("memory shutdown incomplete", exc_info=False)
 
 
+def _ready_checks() -> dict:
+    """The API's three readiness probes; a probe that raises reports False (install_common).
+
+    The gateway probe still builds a client per call — BUG-2, fixed in T6.1, not here.
+    """
+    async def gateway() -> bool:
+        await make_gateway_client().list_tools("nse-stress")
+        return True
+
+    return {
+        "agent_loaded": lambda: bool(load_agent_module("nse-stress")),
+        "config": lambda: bool(load_config()),
+        "gateway": gateway,
+    }
+
+
 def create_app() -> FastAPI:
     # BUG-9 (T1.2): an empty [selectable].models is a startup error, never a silent default model.
     allowed_models()
@@ -321,27 +342,9 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    @app.middleware("http")
-    async def correlation_mw(request: Request, call_next):
-        cid = request.headers.get(CORRELATION_HEADER) or new_correlation_id()
-        request.state.correlation_id = cid
-        response = await call_next(request)
-        response.headers[CORRELATION_HEADER] = cid
-        return response
-
-    @app.exception_handler(RequestValidationError)
-    async def validation_handler(request: Request, exc: RequestValidationError):
-        cid = getattr(request.state, "correlation_id", new_correlation_id())
-        return JSONResponse(
-            status_code=422,
-            content={"error": {"code": "VALIDATION_ERROR", "message": "Invalid chat request.",
-                                "correlation_id": cid, "details": None}},
-            headers={CORRELATION_HEADER: cid},
-        )
-
-    @app.get("/health", response_model=HealthResponse)
-    async def health():
-        return HealthResponse(status="ok", service="chennai-api")
+    # The API keeps its own 422 message and a null ``details`` (T2.1: its body is unchanged).
+    install_common(app, "chennai-api", ready_checks=_ready_checks(),
+                   validation_message="Invalid chat request.", validation_details=False)
 
     @app.get("/api/v1/models", response_model=ModelsResponse)
     async def models():
@@ -358,30 +361,6 @@ def create_app() -> FastAPI:
             selectable=sorted(allowed_models()),
             evaluator_enabled=cfg.evaluator_enabled,
             evaluator_model=cfg.evaluator_model if cfg.evaluator_enabled else None,
-        )
-
-    @app.get("/ready", response_model=ReadyResponse)
-    async def ready():
-        checks = {"agent_loaded": False, "config": False, "gateway": False}
-        try:
-            load_agent_module("nse-stress")
-            checks["agent_loaded"] = True
-        except Exception:
-            pass
-        try:
-            load_config()
-            checks["config"] = True
-        except Exception:
-            pass
-        try:
-            await make_gateway_client().list_tools("nse-stress")
-            checks["gateway"] = True
-        except Exception:
-            pass
-        ok = all(checks.values())
-        return JSONResponse(
-            status_code=200 if ok else 503,
-            content=ReadyResponse(ready=ok, service="chennai-api", checks=checks).model_dump(),
         )
 
     async def _handle_chat(body: ChatRequest, cid: str, agent_models: dict[str, str],

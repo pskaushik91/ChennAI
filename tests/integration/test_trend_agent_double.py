@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 from chennai_platform.contracts import AgentStatus  # noqa: E402
 
 from agents.load import load_agent_module  # noqa: E402
+from tests._helpers import answer_via  # noqa: E402
 
 _MAN = json.loads((ROOT / "data" / "seeds" / "_out" / "manifest.json").read_text())
 SNAPSHOTS: list[str] = _MAN["snapshot_dates"]
@@ -65,7 +66,7 @@ async def _answer_over_dates(agent_name: str, tool: str, base_args: dict, questi
     calls = [_msg(tool_calls=[_tc(f"c{i}", tool, {**base_args, "as_of_date": d})])
              for i, d in enumerate(dates)]
     llm = ScriptedLLM(calls + [_msg(content="Here is the trend.")])
-    return await agent.answer(question=question, history=None, llm=llm, model="scripted",
+    return await answer_via(agent, question=question, history=None, llm=llm, model="scripted",
                         correlation_id=f"trend-{agent_name}")
 
 

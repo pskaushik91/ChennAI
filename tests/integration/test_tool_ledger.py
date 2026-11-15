@@ -11,10 +11,13 @@ from __future__ import annotations
 
 import pytest
 
+from agents._runtime import RunContext, TurnRequest
 from agents._runtime.gateway import ToolInvocation
 from agents._runtime.guard import ToolFirstGuard
+from agents._runtime.harness import _data_dispatch, _Turn
 from agents._runtime.ledger import records_for
-from agents._runtime.loop import _execute_tool_call
+from agents._runtime.narration import Grounding, narrate
+from agents._runtime.tool_loop import ToolCall
 
 pytestmark = pytest.mark.anyio
 
@@ -56,11 +59,17 @@ class _Resolver:
         return "Zenith Capital (demo)"
 
 
+async def _dispatch(name, args, gateway, resolver, turn):
+    ctx = RunContext(correlation_id="cid-1", llm=None, default_model="m", gateway=gateway,
+                     resolver=resolver)
+    await _data_dispatch(_Spec(), ctx, turn)(ToolCall(id="t", name=name, arguments=args,
+                                                       arguments_valid=True))
+
+
 async def _run(name, args, gateway, resolver):
-    invocations: list[ToolInvocation] = []
-    await _execute_tool_call(name, args, _Spec(), gateway, resolver, ToolFirstGuard(),
-                             invocations, "cid-1", {})
-    return invocations
+    turn = _Turn(guard=ToolFirstGuard())
+    await _dispatch(name, args, gateway, resolver, turn)
+    return turn.invocations
 
 
 async def test_gateway_call_records_its_arguments_and_duration():
@@ -95,13 +104,12 @@ async def test_a_failed_entity_resolution_is_still_recorded():
 
 
 async def test_calls_are_recorded_in_order_with_agent_attribution():
-    invocations: list[ToolInvocation] = []
+    turn = _Turn(guard=ToolFirstGuard())
     gw, rs = _Gateway(), _Resolver()
     for name, args in (("resolve_counterparty", {"name": "Zenith"}),
                        ("credit_risk.get_nse", {"counterparty_id": "CP-0001"})):
-        await _execute_tool_call(name, args, _Spec(), gw, rs, ToolFirstGuard(), invocations,
-                                 "cid-1", {})
-    records = records_for("nse-stress", invocations)
+        await _dispatch(name, args, gw, rs, turn)
+    records = records_for("nse-stress", turn.invocations)
     assert [r.tool for r in records] == ["resolve_counterparty", "credit_risk.get_nse"]
     assert {r.agent for r in records} == {"nse-stress"}
     assert [r.kind for r in records] == ["runtime", "gateway"]
@@ -111,8 +119,6 @@ async def test_narration_records_each_calculate_call():
     """The aggregate an answer quotes is computed in the narration sub-loop, which recorded
     nothing at all before P58."""
     from types import SimpleNamespace
-
-    from agents._runtime.loop import _narrate
 
     class _CalcLLM:
         def __init__(self):
@@ -131,10 +137,13 @@ async def test_narration_records_each_calculate_call():
             return SimpleNamespace(choices=[SimpleNamespace(
                 message=SimpleNamespace(content="Total is $1.", tool_calls=None))])
 
-    spec = SimpleNamespace(narration_system="s")
+    spec = SimpleNamespace(narration_system="s", row_list_keys=("items",), calculator_field_hint="")
     invocations: list[ToolInvocation] = []
-    text = await _narrate(_CalcLLM(), "m", spec, "total?", {"rows": [{"usd": 1.0}]},
-                          None, None, None, invocations)
+    ctx = RunContext(correlation_id="c", llm=_CalcLLM(), default_model="m", gateway=None,
+                     resolver=None)
+    text = await narrate(spec, TurnRequest("total?"), ctx, "m",
+                         Grounding(data={"rows": [{"usd": 1.0}]}, resolutions={}, warnings=()),
+                         invocations)
     assert text == "Total is $1."
     assert [i.tool for i in invocations] == ["calculate"]
     assert invocations[0].arguments == {"expression": "sum(rows.usd)"}

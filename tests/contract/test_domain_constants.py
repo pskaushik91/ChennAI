@@ -6,8 +6,8 @@ import pytest
 from chennai_platform.contracts import AgentErrorCode
 from gateway_app.registry import TOOLS
 
-from agents._runtime.loop import AgentSpec
 from agents.domain.labels import SOURCE_LABELS, source_label
+from agents.domain.persona import NARRATION_SYSTEM
 from agents.domain.thresholds import bands_sentence, severity_for, utilization_flag
 from agents.domain.tool_names import (
     DOMAIN_SOURCE,
@@ -33,8 +33,8 @@ def test_severity_is_the_worst_flag_and_none_when_empty() -> None:
 
 
 def test_bands_sentence_is_the_narration_prompts_own_wording() -> None:
-    """Pinned so T4.4 can render the narration prompt from it without changing a byte."""
-    assert bands_sentence() in AgentSpec.narration_system
+    """Since T4.4 the narration prompt is rendered from it; the prompt snapshot pins the bytes."""
+    assert bands_sentence() in NARRATION_SYSTEM
 
 
 def test_gateway_tool_enum_equals_the_registry() -> None:

@@ -73,6 +73,10 @@ class Settings:
     atlatica_graph_db: Path
     seed_out_dir: Path
     cors_origins: tuple[str, ...]
+    # stdio MCP gateway process identity (T2.4): the caller the scope guard checks (None = unscoped
+    # discovery/tests), and the correlation-ID fallback for a single-turn process.
+    gateway_agent: str | None = None
+    gateway_correlation_id: str | None = None
 
     def url(self, name: str) -> str:
         """Base URL of process ``name``: ``<ENV_PREFIX>_BASE_URL`` wins, else host:port from config."""
@@ -153,6 +157,8 @@ def load_settings() -> Settings:
         atlatica_graph_db=_repo_path("ATLATICA_GRAPH_DB", paths["atlatica_graph_db"]),
         seed_out_dir=REPO_ROOT / paths["seed_out_dir"],
         cors_origins=_cors_origins(processes),
+        gateway_agent=_env("GATEWAY_AGENT"),
+        gateway_correlation_id=_env("GATEWAY_CORRELATION_ID"),
     )
 
 

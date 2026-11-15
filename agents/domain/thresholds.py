@@ -34,8 +34,8 @@ def severity_for(pcts: Iterable[float]) -> UtilizationFlag | None:
 def bands_sentence() -> str:
     """The bands as prompt prose — byte-identical to the clause in the default narration prompt.
 
-    Not wired into a prompt yet: the prompts stay literal until T4.4 / T8.2 move them, and the
-    prompt snapshots (tests/integration/test_prompt_snapshots.py) prove the swap changes nothing.
+    Rendered into ``persona.NARRATION_SYSTEM`` since T4.4; the prompt snapshots
+    (tests/integration/test_prompt_snapshots.py) prove the swap changed nothing.
     """
     w, b = int(WARNING_UTILIZATION_PCT), int(BREACH_UTILIZATION_PCT)
     return (f"OK = utilization_pct <= {w}; WARNING = utilization_pct > {w} and "

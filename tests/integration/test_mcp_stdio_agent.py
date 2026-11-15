@@ -14,6 +14,7 @@ from chennai_platform.contracts import AgentStatus
 
 from agents._runtime.gateway import GatewayToolClient, StdioGatewayToolClient
 from agents.load import load_agent_module
+from tests._helpers import answer_via
 
 
 def _stack_up() -> bool:
@@ -63,7 +64,7 @@ def _s1_script():
 
 
 async def _run(gateway):
-    return await nse_agent.answer(
+    return await answer_via(nse_agent, 
         question="Is our Goldman Sachs stress exposure within limits?",
         history=None, llm=_s1_script(), model="scripted",
         correlation_id="stdio-agent-parity", gateway=gateway,

@@ -10,13 +10,20 @@ Orchestrator-scoped by design (specialists stay narrow/data-only). Backed by the
 the orchestrator already holds; None-safe — if retrieval is unreachable the tool result reports the
 limitation so the model degrades honestly instead of guessing.
 
-Mirrors the synthetic-runtime-tool pattern in agents/_runtime/loop.py (_RESOLVE_TOOL / _CALCULATOR_TOOL
+Mirrors the synthetic-runtime-tool pattern in agents/_runtime/tools.py (resolve_tool / calculator_tool
 descriptors + a dispatch helper).
 """
 
 from __future__ import annotations
 
 from typing import Any, Optional
+
+from chennai_platform.contracts import (
+    ConceptDetailResponse,
+    ConceptSearchResponse,
+    LineageTraversalResponse,
+    VarianceResponse,
+)
 
 from agents._runtime.retrieval_client import RetrievalClient
 from agents.domain.tool_names import KnowledgeTool
@@ -105,47 +112,39 @@ KNOWLEDGE_TOOLS: list[dict] = [
 ]
 
 
-def _trim_search(payload: dict) -> dict:
-    items = [
-        {"concept_id": i.get("concept_id"), "kind": i.get("kind"), "name": i.get("name"),
-         "definition": i.get("definition")}
-        for i in (payload.get("items") or [])[:5]
-    ]
-    return {"available": True, "status": payload.get("status"), "items": items,
-            "as_of_date": payload.get("as_of_date")}
+def _trim_search(payload: ConceptSearchResponse) -> dict:
+    items = [{"concept_id": i.concept_id, "kind": i.kind, "name": i.name, "definition": i.definition}
+             for i in payload.items[:5]]
+    return {"available": True, "status": payload.status, "items": items,
+            "as_of_date": payload.as_of_date}
 
 
-def _trim_concept(payload: dict) -> dict:
+def _trim_concept(payload: ConceptDetailResponse) -> dict:
     return {
         "available": True,
-        "concept_id": payload.get("concept_id"), "name": payload.get("name"),
-        "kind": payload.get("kind"), "definition": payload.get("definition"),
-        "domain": payload.get("domain"), "owner": payload.get("owner"),
-        "data_quality": payload.get("attribute_data_quality"),
-        "physical_names": payload.get("physical_names") or [],
-        "as_of_date": payload.get("as_of_date"),
+        "concept_id": payload.concept_id, "name": payload.name,
+        "kind": payload.kind, "definition": payload.definition,
+        "domain": payload.domain, "owner": payload.owner,
+        "data_quality": payload.attribute_data_quality,
+        "physical_names": payload.physical_names,
+        "as_of_date": payload.as_of_date,
     }
 
 
-def _trim_lineage(payload: dict) -> dict:
-    edges = [
-        {"from": e.get("from_node"), "to": e.get("to_node"), "relationship": e.get("relationship"),
-         "transformation": e.get("transformation")}
-        for e in (payload.get("edges") or [])
-    ]
-    return {"available": True, "concept_id": payload.get("concept_id"),
-            "direction": payload.get("direction"), "edges": edges,
-            "as_of_date": payload.get("as_of_date")}
+def _trim_lineage(payload: LineageTraversalResponse) -> dict:
+    edges = [{"from": e.from_node, "to": e.to_node, "relationship": e.relationship,
+              "transformation": e.transformation}
+             for e in payload.edges]
+    return {"available": True, "concept_id": payload.concept_id,
+            "direction": payload.direction, "edges": edges,
+            "as_of_date": payload.as_of_date}
 
 
-def _trim_variance(payload: dict) -> dict:
-    items = [
-        {"concept_id": i.get("concept_id"), "name": i.get("name"), "flag": i.get("flag"),
-         "detail": i.get("detail")}
-        for i in (payload.get("items") or [])
-    ]
-    return {"available": True, "total": payload.get("total", len(items)), "items": items,
-            "as_of_date": payload.get("as_of_date")}
+def _trim_variance(payload: VarianceResponse) -> dict:
+    items = [{"concept_id": i.concept_id, "name": i.name, "flag": i.flag, "detail": i.detail}
+             for i in payload.items]
+    return {"available": True, "total": payload.total, "items": items,
+            "as_of_date": payload.as_of_date}
 
 
 _UNAVAILABLE = {

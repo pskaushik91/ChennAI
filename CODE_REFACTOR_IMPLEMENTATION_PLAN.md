@@ -540,7 +540,7 @@ class AgentErrorCode(StrEnum): ENTITY_NOT_FOUND; ENTITY_AMBIGUOUS; CALC_ERROR; U
       start `api` → wait → start `ui` (`kind = npm`, probed on its own `host`). Only the per-process
       rows come from the CLI; the ordering and the two side steps stay in the script.
 - [x] `dev_down.sh` reads its port list from the same CLI. No port literal remains in either script.
-- [ ] *(Half done: `endpoints.generated.ts` is generated and wired; `roster.generated.ts` is deferred to
+- [x] *(Finished in T3.1 / P68: `roster.generated.ts` is generated and wired.)* *(Half done: `endpoints.generated.ts` is generated and wired; `roster.generated.ts` is deferred to
       T3.1, whose `agents/roster.py` is its only non-duplicating source — P66.)*
       `make gen` writes `endpoints.generated.ts` (`API_BASE_DEFAULT`, `UI_PORT`, `UI_ORIGIN`) and
       `roster.generated.ts` (`MODEL_AGENTS`, `AGENT_LABELS`) — the latter is wired in T3.1.
@@ -576,15 +576,15 @@ def error_body(code: ErrorCode | str, message: str, correlation_id: str,
                details: dict | None = None) -> dict          # the ONLY place the envelope dict is built
 def correlation_id_of(request: Request) -> str
 ```
-- [ ] Test first (parametrised over all nine apps): a request with an out-of-range or missing query
+- [x] Test first (parametrised over all nine apps): a request with an out-of-range or missing query
       parameter returns 422 with `{"error": {"code": "VALIDATION_ERROR", "correlation_id": …}}` and
       echoes `X-Correlation-ID`. Fails today on the six simulators, the gateway and retrieval.
-- [ ] `install_common` registers the `RequestValidationError` handler; simulators pass
+- [x] `install_common` registers the `RequestValidationError` handler; simulators pass
       `fault_injection=True`; the gateway, retrieval and API pass `False`.
-- [ ] Delete the four hand-written copies and madrisk's `_envelope_kwargs` / `_validate_date`.
-- [ ] `ChennAIError.to_error_response` and `invoke.py:104` build through `error_body`.
-- [ ] The API keeps its message `"Invalid chat request."` via `validation_message`.
-- [ ] Run `make test-contract`, `tests/evaluation/test_failure_modes.py` (F1/F4 use the fault hook).
+- [x] Delete the four hand-written copies and madrisk's `_envelope_kwargs` / `_validate_date`.
+- [x] `ChennAIError.to_error_response` and `invoke.py:104` build through `error_body`.
+- [x] The API keeps its message `"Invalid chat request."` via `validation_message`.
+- [x] Run `make test-contract`, `tests/evaluation/test_failure_modes.py` (F1/F4 use the fault hook).
 
 #### T2.2 One HTTP helper (R-16, R-36 part)
 **Files:** create `shared/http.py`, `tests/contract/test_http_helper.py`; modify
@@ -598,62 +598,64 @@ def safe_json(resp: httpx.Response) -> dict                  # {} on non-JSON
 def correlation_headers(correlation_id: str, fault: str | None = None) -> dict[str, str]
 def parse_error(body: dict, status_code: int) -> tuple[str, str]     # (code, message)
 ```
-- [ ] Both `_safe_json` copies and `invoke._extract_error` are deleted in favour of these.
-- [ ] `RetrievalClient` methods return the typed models from `chennai_platform.contracts.retrieval`
+- [x] Both `_safe_json` copies and `invoke._extract_error` are deleted in favour of these.
+- [x] `RetrievalClient` methods return the typed models from `chennai_platform.contracts.retrieval`
       (`EntityResolveResponse`, `ConceptSearchResponse`, `LineageTraversalResponse`,
       `ConceptDetailResponse`, `VarianceResponse`) or `None`; a schema-invalid body is `None` plus a
       logged `MALFORMED_UPSTREAM`. Callers in `orchestrator.py` and `knowledge_tools.py` switch from
       `.get("items")` to attributes.
-- [ ] **Breaks:** `monkeypatch.setattr(rc.httpx, "AsyncClient", …)` (`test_retrieval_client.py:49`)
+- [x] **Breaks:** `monkeypatch.setattr(rc.httpx, "AsyncClient", …)` (`test_retrieval_client.py:49`)
       → patch `chennai_platform.shared.http.async_client`. `FakeRetrieval` and its `Down` subclass
       in `tests/integration/test_orchestrator_atlatica_enrichment.py:35-60,108` return dicts → build
       the contract models instead (add `tests/_helpers.py::retrieval_models(...)`).
 
 #### T2.3 Simulators: framework dependencies instead of copy-paste (R-20, R-37, R-09, BUG-8)
 **Files:** modify six `services/*/{db,main,seed_loader}.py`, `services/CLAUDE.md`.
-- [ ] Each `db.py` gains `def get_conn() -> Iterator[sqlite3.Connection]` (open, `yield`, close);
+- [x] *(Done as an `async def` generator — a sync one runs in a worker thread and sqlite3 refuses
+      the cross-thread connection; see P67.)* Each `db.py` gains `def get_conn() -> Iterator[sqlite3.Connection]` (open, `yield`, close);
       every route takes `conn: sqlite3.Connection = Depends(db.get_conn)`. All 37 `try/finally` blocks go.
-- [ ] Date parameters become `as_of_date: IsoDate = None`, where `shared/service.py` defines
+- [x] Date parameters become `as_of_date: IsoDate = None`, where `shared/service.py` defines
       `ISO_DATE_PATTERN = r"^\d{4}-\d{2}-\d{2}$"` and
       `IsoDate = Annotated[str | None, Query(pattern=ISO_DATE_PATTERN)]`. Keep the type `str` with a
       pattern — **not** `datetime.date`, which accepts a different set of inputs than today's regex.
       Delete the three `_ISO_DATE_RE`. With T2.1 in place a bad value is a canonical
       `VALIDATION_ERROR` whose `details.errors` names the parameter; only the message text changes.
       Update any test that pins the old message (`grep -rn "must be ISO\|ISO date" tests`).
-- [ ] limmon's `severity` keeps its case-insensitive behaviour: leave it a `str` validated in the
+- [x] limmon's `severity` keeps its case-insensitive behaviour: leave it a `str` validated in the
       route (a `Literal` would reject the lowercase values accepted today).
-- [ ] Replace each `"1970-01-01"` fallback with `raise UpstreamUnavailableError(f"{SOURCE_SYSTEM} has
+- [x] Replace each `"1970-01-01"` fallback with `raise UpstreamUnavailableError(f"{SOURCE_SYSTEM} has
       no loaded data.")`. Test: an empty database returns 503 `UPSTREAM_UNAVAILABLE`, never a dated envelope.
-- [ ] Move route groups into `APIRouter`s where a `create_app` exceeds 60 lines (madrisk, marina,
+- [x] Move route groups into `APIRouter`s where a `create_app` exceeds 60 lines (madrisk, marina,
       atlas-lineage, work-management), leaving `create_app` as wiring.
-- [ ] `connect` / `db_ready` stay per service by design (see §8). `make gen` (routes are re-read).
-- [ ] Run `make seeds && make test-contract`, then `make dev-up && make test`.
+- [x] `connect` / `db_ready` stay per service by design (see §8). `make gen` (routes are re-read).
+- [x] Run `make seeds && make test-contract`, then `make dev-up && make test`.
 
 #### T2.4 Gateway: decompose `execute_tool`; no import-time identity (R-31, R-34, R-02)
 **Files:** modify `gateway_app/{invoke,stdio_server,settings}.py`, `mcp/CLAUDE.md`.
-- [ ] `execute_tool` (79 lines) becomes four named steps, each raising the same `ChennAIError` and
+- [x] `execute_tool` (79 lines) becomes four named steps, each raising the same `ChennAIError` and
       writing the same audit record as today: `_lookup(tool_name, agent) -> ToolSpec` (unknown tool,
       scope) → `_parse_input(spec, arguments) -> BaseModel` → `_call_upstream(spec, parsed, headers)
       -> httpx.Response` → `_to_outcome(spec, resp, correlation_id) -> ToolOutcome`.
-- [ ] `stdio_server.py`: the module-level `AGENT = os.environ.get(...)` and `server` globals become
+- [x] `stdio_server.py`: the module-level `AGENT = os.environ.get(...)` and `server` globals become
       `build_server(agent: str | None) -> Server`; `main()` reads the agent identity and the
       correlation-ID fallback from `load_settings()` and calls it. The two logging/regex loops at
       import move into `main()` / `build_server`.
-- [ ] `gateway_app/settings.py` shrinks to a function `upstream_urls(settings) -> Mapping[str, str]`;
+- [x] *(Already done in P66: the file is deleted and `ToolSpec.base_url` resolves per call.)*
+      `gateway_app/settings.py` shrinks to a function `upstream_urls(settings) -> Mapping[str, str]`;
       `registry.py` resolves `ToolSpec.base_url` lazily (store `source_system`, look the URL up at
       call time) so the registry no longer captures URLs at import.
-- [ ] Run `tests/contract/test_mcp_stdio.py`, `tests/integration/test_gateway*.py`,
+- [x] Run `tests/contract/test_mcp_stdio.py`, `tests/integration/test_gateway*.py`,
       `test_mcp_stdio_agent.py`; `make gen-check` (the generator imports the registry).
 
 #### T2.5 Knowledge: one embedder module; decompose ingestion (R-28, R-31, BUG-12)
 **Files:** create `knowledge/atlatica/embedding.py`; modify `knowledge/atlatica/{ingestion/ingest,retrieval/main,retrieval/store}.py`.
-- [ ] `embedding.py` owns `Embedder` and `default_embedder()`; ingestion and retrieval both import
+- [x] `embedding.py` owns `Embedder` and `default_embedder()`; ingestion and retrieval both import
       it, and retrieval no longer imports the ingestion CLI module.
-- [ ] `default_embedder` logs the exception type once when it falls back to lexical-only (BUG-12).
-- [ ] `ingest.transform` (87 lines) splits by node family (`_attribute_nodes`, `_entity_nodes`,
+- [x] `default_embedder` logs the exception type once when it falls back to lexical-only (BUG-12).
+- [x] `ingest.transform` (87 lines) splits by node family (`_attribute_nodes`, `_entity_nodes`,
       `_lineage_nodes`, `_enriched_nodes`); `put_node`'s 12 parameters become one `NodeRow` dataclass
       whose fields are `graph_store.NODE_COLUMNS`.
-- [ ] Run `tests/integration/test_atlatica.py` (round-trip: delta ≡ full rebuild) and
+- [x] Run `tests/integration/test_atlatica.py` (round-trip: delta ≡ full rebuild) and
       `test_retrieval_client.py`.
 
 ### Phase 3 — Agent roster and importable specialists
@@ -680,14 +682,14 @@ nse-stress; `_AGENT_PURPOSE`: nse-stress, limmon, capital-rwa, gsst-hvar, jira, 
 `_ALL_AGENTS` and the UI: nse-stress, limmon, jira, capital-rwa, gsst-hvar, release-notes). All three
 are kept as explicit data in this one file — collapsing them changes routing precedence and prompt
 text, so it is deferred to T8.2. A test asserts each order is a permutation of `ROSTER`.
-- [ ] Tests: `classify()` returns the same list as before for every question in
+- [x] Tests: `classify()` returns the same list as before for every question in
       `tests/evaluation/scenarios.py`; `AGENT_SCOPES` keys equal `model_selectable_agents()`;
       T0.5's router, manifest and evaluator-roster snapshots are unchanged.
-- [ ] `_ROUTES`, `_ALL_AGENTS`, `_AGENT_PURPOSE`, `_MODEL_AGENTS`, `AGENT_NAMES`, `_AGENT_FILES` are
+- [x] `_ROUTES`, `_ALL_AGENTS`, `_AGENT_PURPOSE`, `_MODEL_AGENTS`, `AGENT_NAMES`, `_AGENT_FILES` are
       deleted. `evaluator/roster.py` imports `agents.roster` — the cycle (R-22) is gone, and its
       function-level imports move to module top.
-- [ ] `gen_artifacts.py` emits `roster.generated.ts`; `types.ts` and `ModelPane.tsx` import from it.
-- [ ] **Breaks:** `orchestrator._ROUTES` (one test); `from agents.orchestrator.orchestrator import
+- [x] `gen_artifacts.py` emits `roster.generated.ts`; `types.ts` and `ModelPane.tsx` import from it.
+- [x] **Breaks:** `orchestrator._ROUTES` (one test); `from agents.orchestrator.orchestrator import
       classify` keeps working until T5.1.
 
 #### T3.2 Make specialists importable; retire the file loader (R-27) — **ADR**
@@ -695,13 +697,13 @@ text, so it is deferred to T8.2. A test asserts each order is a permutation of `
 `agents/{nse_stress,capital_rwa,gsst_hvar,release_notes}`; add `__init__.py` to all six; modify
 `agents/load.py`, `agents/__init__.py`, `scripts/gen_artifacts.py`, root `CLAUDE.md` §2 text,
 `agents/CLAUDE.md` headings, `.claude/agents/*.md` path globs.
-- [ ] Agent **names** (wire tokens: `"nse-stress"`) do not change; only directories do.
+- [x] Agent **names** (wire tokens: `"nse-stress"`) do not change; only directories do.
       `AgentInfo.module` is e.g. `"agents.nse_stress.agent"`.
-- [ ] `load_agent_module(name)` becomes `importlib.import_module(info(name).module)`; the cache, lock
+- [x] `load_agent_module(name)` becomes `importlib.import_module(info(name).module)`; the cache, lock
       and `preload_all` bodies are deleted (Python's import system is the cache). Keep the two
       function names as the seam — nine tests import `load_agent_module`.
-- [ ] Test: `test_every_roster_module_imports_and_builds_a_spec`.
-- [ ] `make gen`; run `make test`, `make eval-fast`.
+- [x] Test: `test_every_roster_module_imports_and_builds_a_spec`.
+- [x] `make gen`; run `make test`, `make eval-fast`.
 
 ### Phase 4 — The harness
 
@@ -731,7 +733,7 @@ class RunContext:
     settings: Settings = field(default_factory=load_settings)
     def model_for(self, agent: str, request: TurnRequest) -> str
 ```
-- [ ] Nothing consumes it yet; T4.4, T4.6 and T5.5 switch signatures over. Tests: `model_for`
+- [x] Nothing consumes it yet; T4.4, T4.6 and T5.5 switch signatures over. Tests: `model_for`
       falls back to `default_model`; the dataclass is frozen.
 
 #### T4.2 One LLM call site (R-14, R-10, BUG-12)
@@ -750,16 +752,16 @@ async def chat_complete(client: Any, *, model: str, messages: list[dict],
 def parse_json_reply(message: Any, schema: type[T]) -> T | None     # Pydantic-validated; None on any failure
 def assistant_message_dict(message: Any) -> dict                    # replaces both _assistant_msg_to_dict copies
 ```
-- [ ] Tests: kwargs for a listed model are forwarded (move the assertions of
+- [x] *(Unit assertions added in `test_chat_complete.py`; the Luna file's end-to-end cases were left in place — P69.)* Tests: kwargs for a listed model are forwarded (move the assertions of
       `test_model_selection_luna.py` here and keep one end-to-end case there); `tools=None` sends no
       `tool_choice`; `json_mode=True` sends `response_format={"type": "json_object"}`.
-- [ ] **Review-focus 5:** `test_cancellation_propagates` — a fake client whose `create` awaits
+- [x] **Review-focus 5:** `test_cancellation_propagates` — a fake client whose `create` awaits
       forever is cancelled; `chat_complete` raises `CancelledError`.
-- [ ] `llm_route`, `_extract_facts` and the evaluator parse replies with `parse_json_reply` into
+- [x] `llm_route`, `_extract_facts` and the evaluator parse replies with `parse_json_reply` into
       `RouteDecision`, `UserFacts`, `ArgumentsVerdict` (Pydantic models defined beside each caller).
-- [ ] Every fail-soft `except Exception` on an LLM call logs the exception **type** with the
+- [x] Every fail-soft `except Exception` on an LLM call logs the exception **type** with the
       correlation ID before falling back (BUG-12).
-- [ ] Test doubles need no change: they implement `chat.completions.create`, which the wrapper calls.
+- [x] Test doubles need no change: they implement `chat.completions.create`, which the wrapper calls.
 
 #### T4.3 One tool loop (R-30)
 **Files:** create `agents/_runtime/tool_loop.py`, `tests/integration/test_tool_loop.py`.
@@ -783,12 +785,12 @@ class LoopSpec:
 
 async def run_tool_loop(llm: ChatLLM, *, model: str, messages: list[dict], spec: LoopSpec) -> LoopOutcome
 ```
-- [ ] **Review-focus 4** tests: (a) unparseable arguments → `dispatch` still called once with
+- [x] **Review-focus 4** tests: (a) unparseable arguments → `dispatch` still called once with
       `arguments == {}` and `arguments_valid is False`; (b) calls are dispatched strictly in the order
       the model returned them, sequentially (P45); (c) `max_iters` reached with
       `finalize_on_exhaustion=True` makes exactly one more tool-less call; (d) with `False`, returns
       `exhausted=True` and the last text.
-- [ ] Ledger recording stays in each `dispatch` (the code that makes the call writes the record —
+- [x] Ledger recording stays in each `dispatch` (the code that makes the call writes the record —
       agents/CLAUDE.md rule 3); the loop itself records nothing.
 
 #### T4.4 Split the harness; move domain out (R-26, R-29, R-32) — **ADR**
@@ -833,16 +835,16 @@ async def narrate(spec: AgentSpec, request: TurnRequest, ctx: RunContext, model:
                   grounding: Grounding, invocations: list[ToolInvocation]) -> str
 ```
 Every signature above stays within T0.4's six-parameter limit.
-- [ ] `run_agent` reads as five named steps, each its own function of ≤ 40 lines:
+- [x] `run_agent` reads as five named steps, each its own function of ≤ 40 lines:
       `_build_messages` → `_run_data_loop` → `_assemble` → `_narrative_for` → `_to_result`.
-- [ ] `agents/domain/persona.py` owns `NARRATION_SYSTEM` (bands rendered via `bands_sentence()`),
+- [x] `agents/domain/persona.py` owns `NARRATION_SYSTEM` (bands rendered via `bands_sentence()`),
       `CALCULATOR_FIELD_HINT`, `DEFAULT_CAPABILITY_MESSAGE`; `agents/domain/claims.py` receives
       `fx_rate_claims`, `document_claims`, `money_claim_text`, `hierarchy_status_rollup` from `results.py`.
-- [ ] `ledger.RUNTIME_TOOLS` and `evaluator/checks.RESOLUTION_TOOLS` derive from `RuntimeTool` /
+- [x] `ledger.RUNTIME_TOOLS` and `evaluator/checks.RESOLUTION_TOOLS` derive from `RuntimeTool` /
       `KnowledgeTool` (T1.3).
-- [ ] **Prompt text is byte-identical** in this task: T0.5's snapshots must pass without being
+- [x] **Prompt text is byte-identical** in this task: T0.5's snapshots must pass without being
       regenerated, including the narration prompt now assembled from `bands_sentence()`.
-- [ ] **Breaks:** `from agents._runtime.loop import _extract_rows | _execute_tool_call | _narrate`,
+- [x] **Breaks:** `from agents._runtime.loop import _extract_rows | _execute_tool_call | _narrate`,
       `from agents._runtime import loop as runtime_loop`, `loop._narrate` patches (5 test sites).
 
 #### T4.5 Gateway client package; one instance per process (R-15, R-38)
@@ -864,37 +866,37 @@ class GatewayClient(Protocol):
 # __init__.py
 def make_gateway_client(settings: Settings) -> GatewayClient
 ```
-- [ ] **Review-focus 3:** parametrise one test over both transports — the same successful call and
+- [x] **Review-focus 3:** parametrise one test over both transports — the same successful call and
       the same `NOT_FOUND`, `VALIDATION_ERROR`, `SCOPE_ERROR` calls yield equal `ToolInvocation`s
       (ignoring `duration_ms`).
-- [ ] **Review-focus 2:** `test_stdio_client_survives_a_new_event_loop` — invoke in one
+- [x] **Review-focus 2:** `test_stdio_client_survives_a_new_event_loop` — invoke in one
       `asyncio.run`, then again in a second; both succeed and no child process is left running.
-- [ ] stdio error channel: read the installed `mcp` 1.28 server docs first. If a `call_tool` handler
+- [x] stdio error channel: read the installed `mcp` 1.28 server docs first. If a `call_tool` handler
       may return a result flagged `isError` with the structured JSON as its text, do that and delete
       `_parse_json_text`'s brace-scan; keep the `"validation error"` sniff only for the SDK's own
       pre-validation message, isolated in one named function. If not, leave the channel as is and
       record why in the ADR for T4.4.
-- [ ] Specialists and the orchestrator no longer default `gateway=None → make_gateway_client()`;
+- [x] *(Specialists done; the orchestrator's own default and the API's two calls stay until T5.5/T5.6 — P69.)* Specialists and the orchestrator no longer default `gateway=None → make_gateway_client()`;
       the client arrives on `RunContext`.
 
 #### T4.6 Thin specialists (R-19, R-33, BUG-5)
 **Files:** modify six `agents/*/agent.py`, `agents/_runtime/results.py`.
-- [ ] Each module exports `SPEC: AgentSpec` and `async def answer(request: TurnRequest, ctx:
+- [x] Each module exports `SPEC: AgentSpec` and `async def answer(request: TurnRequest, ctx:
       RunContext, guard: ToolFirstGuard | None = None) -> AgentResult` (one line: `run_agent(SPEC, …)`).
       `build_spec()` stays as `return SPEC` for `gen_artifacts.py` and the evaluator roster.
-- [ ] nse-stress: express `_build_result` as a `claim_builder` over `build_standard_result`. Split
+- [x] *(Deviation, P69: nse-stress keeps its own `result_builder` sharing `failure_result`; the per-round builder would change trend-turn output.)* nse-stress: express `_build_result` as a `claim_builder` over `build_standard_result`. Split
       the claim construction into `_nse_round_claims`, `_overview_claims`, `_list_claims`,
       `_stress_claims`, `_intraday_claims`, `_product_claims`, each ≤ 40 lines.
-- [ ] Test first (BUG-5): in nse-stress a failed `stress.get_scenario` yields a limitation naming
+- [x] Test first (BUG-5): in nse-stress a failed `stress.get_scenario` yields a limitation naming
       Stress Analyzer and a failed resolution yields the P53 wording; in limmon a failed
       `marina.get_fx_rates` names Marina Data. `build_standard_result` labels a failure with
       `tool_source_label(last.tool)` (T1.3) instead of the agent's fixed `source_display`.
-- [ ] Pin the unchanged cases too: a failed tool from the agent's own system still produces exactly
+- [x] Pin the unchanged cases too: a failed tool from the agent's own system still produces exactly
       today's sentence (`"LimMon"`, `"Marina Data"`, `"JIRA/Confluence"`, `"MadRisk Credit"`).
       `source_display` remains only for the resolution-failure sentence.
-- [ ] capital-rwa `_build_claims` (88 lines) splits per tool: `_capital_claims`, `_rwa_claims`,
+- [x] capital-rwa `_build_claims` (88 lines) splits per tool: `_capital_claims`, `_rwa_claims`,
       `_desk_rwa_claims`, `_query_claims`.
-- [ ] Run every `tests/integration/test_*agent*`, `test_trend_*`, `test_ws3_tools_double.py`,
+- [x] Run every `tests/integration/test_*agent*`, `test_trend_*`, `test_ws3_tools_double.py`,
       `test_limit_hierarchy_rollup.py`, `make eval`.
 
 #### T4.7 Evaluator on the same types (R-31, R-35, R-36)
@@ -911,15 +913,15 @@ async def evaluate_grounding(request: TurnRequest, result: AgentResult, deps: Ev
 CHECKS: tuple[Callable[[AgentResult], EvaluationCheck | None], ...]     # one function per check, in display order
 def code_checks(result: AgentResult) -> list[EvaluationCheck]            # [c for f in CHECKS if (c := f(result))]
 ```
-- [ ] `evaluate_grounding` (77 lines, 9 params) becomes `_ask_model(request, result, deps) ->
+- [x] `evaluate_grounding` (77 lines, 9 params) becomes `_ask_model(request, result, deps) ->
       ArgumentsVerdict` plus `_verdict(checks, opinion | None, deps.model) -> EvaluationVerdict`; the
       fail-soft `except` stays around `_ask_model` only, and `CancelledError` is still re-raised.
-- [ ] `code_checks` (85 lines) becomes five functions: `_tool_called`, `_entity_resolved`,
+- [x] `code_checks` (85 lines) becomes five functions: `_tool_called`, `_entity_resolved`,
       `_claim_provenance`, `_claims_trace_to_calls`, `_failures_acknowledged`. Same names, order and
       `detail` strings — the existing `test_evaluator_checks.py` assertions pass unchanged.
-- [ ] `deps.timeout` replaces the module constant; **Breaks:** `monkeypatch.setattr(ev,
+- [x] `deps.timeout` replaces the module constant; **Breaks:** `monkeypatch.setattr(ev,
       "EVALUATOR_TIMEOUT_SECONDS", 0.05)` (`test_evaluator.py:119`) → pass `timeout=0.05` in `EvaluatorDeps`.
-- [ ] The evaluator `_SYSTEM` prompt (1 969 characters) is unchanged here; it is shortened in T8.2.
+- [x] The evaluator `_SYSTEM` prompt (1 969 characters) is unchanged here; it is shortened in T8.2.
 
 ### Phase 5 — The orchestrator
 

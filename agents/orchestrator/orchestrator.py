@@ -30,7 +30,6 @@ Design (decisions P14–P16, Phase 3 P28/P29):
 from __future__ import annotations
 
 import asyncio
-import json
 import re
 from typing import Any, Callable, Optional
 
@@ -44,20 +43,24 @@ from chennai_platform.contracts import (
     ToolCallRecord,
 )
 from chennai_platform.observability import get_logger
-from chennai_platform.shared import ANCHOR_AS_OF_DATE, model_call_kwargs
+from chennai_platform.shared import ANCHOR_AS_OF_DATE
+from chennai_platform.shared.llm import CallOptions, chat_complete, parse_json_reply
 from chennai_platform.shared.settings import load_settings
+from pydantic import BaseModel
 
+from agents import roster
 from agents._runtime import (
     GatewayToolClient,
     RegistryResolver,
     make_gateway_client,
     material_findings_directive,
 )
-from agents._runtime.loop import FINAL_ANSWER_NUDGE
+from agents._runtime.context import RunContext, TurnRequest
 from agents._runtime.retrieval_client import RetrievalClient
+from agents._runtime.tool_loop import LoopSpec, ToolCall, run_tool_loop
 from agents.domain.labels import source_label
 from agents.domain.tool_names import GatewayTool, KnowledgeTool
-from agents.evaluator import evaluate_grounding, not_applicable_verdict
+from agents.evaluator import EvaluatorDeps, Roster, evaluate_grounding, not_applicable_verdict
 from agents.load import load_agent_module
 from agents.orchestrator import knowledge_tools
 
@@ -91,55 +94,36 @@ _ROUTER_HISTORY_TURNS = 4          # the router only needs enough to resolve "it
 _ROUTER_QUESTION_CHARS = 2000      # router input bound; the full question still reaches specialists
 _CONVERSATION_HISTORY_TURNS = 6    # a conversational reply sees a little more
 
-# Domain → specialist agent. Keyword sets are ordered; a turn may match several (cross-domain).
-_ROUTES: list[tuple[str, list[str]]] = [
-    ("limmon", ["limit", "breach", "sub-limit", "sublimit", "hierarchy", "expiry", "over limit",
-             "approving authority", "trading limit"]),
-    ("capital-rwa", ["rwa", "risk-weighted", "risk weighted", "capital", "cet1", "cet 1", "tier 1",
-                     "tier1", "basel", "capital ratio", "capital adequacy"]),
-    ("gsst-hvar", ["hvar", "gsst", "var ", "value-at-risk", "value at risk", "market risk",
-                   "stressed p&l", "stressed pnl", "historical peak"]),
-    ("release-notes", ["release note", "release notes", "changelog", "what shipped", "what's new",
-                       "whats new", "known issue", "in the release", "latest release"]),
-    ("jira", ["ticket", "jira", "epic", "sprint", "blocker", "blocking", "blocked", "backlog",
-              "story", "assignee"]),
-    ("nse-stress", ["nse", "net stress", "exposure", "utilization", "utilisation", "counterparty",
-                    "stress scenario", "stressed", "collateral", "within limits", "2008 replay",
-                    "rate shock", "300bps", "200bps"]),
-]
-
-_ALL_AGENTS = ["nse-stress", "limmon", "jira", "capital-rwa", "gsst-hvar", "release-notes"]
-
 def classify(question: str) -> list[str]:
-    """Deterministic keyword routing → ordered list of specialist agents (may be empty)."""
+    """Deterministic keyword routing → ordered list of specialist agents (may be empty).
+
+    Precedence is ``roster.ROUTE_ORDER``; keywords are each agent's ``AgentInfo.keywords``.
+    """
     q = question.lower()
     matched: list[str] = []
-    for agent, keywords in _ROUTES:
-        if any(kw in q for kw in keywords) and agent not in matched:
-            matched.append(agent)
+    for agent in roster.in_order(roster.ROUTE_ORDER):
+        if any(kw in q for kw in agent.keywords) and agent.name not in matched:
+            matched.append(agent.name)
     return matched
 
-
-# One-line purpose per specialist — the roster the orchestrator is aware of and routes to.
-_AGENT_PURPOSE = {
-    "nse-stress": "counterparty NSE exposure, utilization vs limits, stress-scenario impacts",
-    "limmon": "limit hierarchies, hard/soft limit breaches, expiries, approving authorities",
-    "capital-rwa": "RWA by category/movement, capital ratios (CET1/Tier 1), Basel metrics",
-    "gsst-hvar": "HVAR (value-at-risk) and GSST stressed P&L aggregates per portfolio",
-    "jira": "tickets, epics, sprints, blockers",
-    "release-notes": "release contents, changelogs, known issues",
-}
 
 _ROUTER_SYSTEM = (
     "You triage one user turn for a Counterparty Credit Risk assistant. Decide if it is CONVERSATIONAL "
     "(a greeting, small talk, thanks, 'who are you', a capability/what-can-you-do question, or the "
     "user stating something about themselves) or a DATA question that needs one or more specialists.\n"
     "Specialist agents:\n"
-    + "".join(f"- {name}: {purpose}\n" for name, purpose in _AGENT_PURPOSE.items())
+    + "".join(f"- {a.name}: {a.purpose}\n" for a in roster.in_order(roster.PROMPT_ORDER))
     + 'Reply with strict JSON. For conversational turns: {"kind": "conversational"}. '
     'For data turns: {"kind": "data", "agents": ["name", ...]} — 1 to 3 agents, most relevant first. '
     "Never invent agent names."
 )
+
+
+class RouteDecision(BaseModel):
+    """The router's JSON reply. Permissive on purpose: unknown agents are filtered below, not here."""
+
+    kind: Any = None
+    agents: list[Any] = []
 
 
 async def llm_route(question: str, history: Optional[list[dict]], llm: Any, model: str) -> Optional[dict]:
@@ -154,23 +138,24 @@ async def llm_route(question: str, history: Optional[list[dict]], llm: Any, mode
         for turn in (history or [])[-_ROUTER_HISTORY_TURNS:]:  # helps "it"/"that" follow-ups
             msgs.append({"role": turn.get("role", "user"), "content": turn.get("content", "")})
         msgs.append({"role": "user", "content": question[:_ROUTER_QUESTION_CHARS]})
-        resp = await llm.chat.completions.create(
-            model=model, temperature=0, response_format={"type": "json_object"}, messages=msgs,
-            **model_call_kwargs(model),
-        )
-        data = json.loads(resp.choices[0].message.content or "{}")
-        if data.get("kind") == "conversational":
+        reply = await chat_complete(llm, model=model, messages=msgs, options=CallOptions(json_mode=True))
+        decision = parse_json_reply(reply, RouteDecision)
+        if decision is None:
+            return None
+        if decision.kind == "conversational":
             return {"kind": "conversational"}
         agents, seen = [], set()
-        for a in data.get("agents", []):
-            if a in _ALL_AGENTS and a not in seen:
+        for a in decision.agents:
+            if a in roster.specialist_names() and a not in seen:
                 agents.append(a)
                 seen.add(a)
         if agents:
             return {"kind": "data", "agents": agents[:3]}
         return None
-    except Exception:
-        return None  # deterministic routing / safe fallback remains
+    except Exception as e:  # deterministic routing / safe fallback remains
+        # BUG-12: a silently degraded route is invisible without this line. Type only (P45).
+        logger.info("llm route failed: %s", type(e).__name__)
+        return None
 
 
 # ---- Conversational path (orchestrator is the face of ChennAI) --------------------------------
@@ -189,8 +174,8 @@ async def _capability_manifest(gateway: GatewayToolClient) -> str:
     if key in _MANIFEST_CACHE:
         return _MANIFEST_CACHE[key]
     lines: list[str] = ["Specialist agents I coordinate (I call them only when a turn needs data):"]
-    for name, purpose in _AGENT_PURPOSE.items():
-        lines.append(f"  - {name}: {purpose}")
+    for agent in roster.in_order(roster.PROMPT_ORDER):
+        lines.append(f"  - {agent.name}: {agent.purpose}")
     try:
         tools = await gateway.list_tools("orchestrator")
     except Exception:
@@ -248,9 +233,9 @@ async def _conversational_reply(
         messages.append({"role": turn.get("role", "user"), "content": turn.get("content", "")})
     messages.append({"role": "user", "content": question})
     try:
-        resp = await llm.chat.completions.create(model=model, temperature=0.3, messages=messages,
-                                                 **model_call_kwargs(model))
-        narrative = (resp.choices[0].message.content or "").strip()
+        reply = await chat_complete(llm, model=model, messages=messages,
+                                    options=CallOptions(temperature=0.3))
+        narrative = (reply.content or "").strip()
     except Exception as e:
         logger.info("conversational reply failed: %s", type(e).__name__,
                     extra={"correlation_id": correlation_id})
@@ -335,26 +320,26 @@ async def _lineage_context_reply(question: str, retrieval: Optional[RetrievalCli
                                      error_code=None if ok else AgentErrorCode.RETRIEVAL_NO_RESULT))
 
     search = await retrieval.search_concepts(question)
-    _rec(KnowledgeTool.SEARCH, {"query": question}, bool(search and search.get("items")))
+    _rec(KnowledgeTool.SEARCH, {"query": question}, bool(search and search.items))
     anchor = "ATTR-NSE"
-    if search and search.get("items"):
-        attr = next((m for m in search["items"] if m["kind"] == "Attribute"), None)
+    if search and search.items:
+        attr = next((m for m in search.items if m.kind == "Attribute"), None)
         if attr:
-            anchor = attr["concept_id"]
+            anchor = attr.concept_id
     lin = await retrieval.lineage(anchor, "upstream")
     _rec(KnowledgeTool.LINEAGE, {"concept_id": anchor, "direction": "upstream"},
-         bool(lin and lin.get("edges")))
-    if not lin or not lin.get("edges"):
+         bool(lin and lin.edges))
+    if not lin or not lin.edges:
         # These calls really executed. Falling through to normal routing must not erase them, or
         # the ledger under-reports on exactly the turns where a lookup came back with nothing.
         if out_ledger is not None:
             out_ledger.extend(ledger)
         return None
 
-    as_of = lin.get("as_of_date", "")
-    dq = DataQuality(lin.get("data_quality", "COMPLETE"))
+    as_of = lin.as_of_date
+    dq = DataQuality(lin.data_quality)
     # Ordered upstream chain (downstream → upstream), e.g. NSE ← MadRisk ← Netting ← FX Conversion ← FX Rates Feed.
-    chain = [lin["edges"][0]["from_node"]] + [e["to_node"] for e in lin["edges"]]
+    chain = [lin.edges[0].from_node] + [e.to_node for e in lin.edges]
     seen, ordered = set(), []
     for n in chain:
         if n not in seen:
@@ -370,22 +355,22 @@ async def _lineage_context_reply(question: str, retrieval: Optional[RetrievalCli
 
     # Best-effort: the desk and document Atlatica links to the FX/reporting context. The lexical
     # matcher keys on single terms, so search the anchor term "FX".
-    ctx = await retrieval.search_concepts("FX") or {}
-    _rec(KnowledgeTool.SEARCH, {"query": "FX"}, bool(ctx.get("items")))
-    items = ctx.get("items", [])
-    desk = next((m for m in items if m["kind"] == "Desk"), None)
-    doc = next((m for m in items if m["kind"] == "Document"
-                and any(w in ((m.get("definition") or "").lower())
+    ctx = await retrieval.search_concepts("FX")
+    items = ctx.items if ctx else []
+    _rec(KnowledgeTool.SEARCH, {"query": "FX"}, bool(items))
+    desk = next((m for m in items if m.kind == "Desk"), None)
+    doc = next((m for m in items if m.kind == "Document"
+                and any(w in (m.definition or "").lower()
                         for w in ("nse", "refresh", "runbook", "reporting"))),
-               next((m for m in items if m["kind"] == "Document"), None))
+               next((m for m in items if m.kind == "Document"), None))
     if desk:
         claims.append(Claim(
-            text=f"Owning desk (Atlatica): {desk['name']} [{desk['concept_id']}].",
+            text=f"Owning desk (Atlatica): {desk.name} [{desk.concept_id}].",
             value=None, unit=None, source_system="atlatica", tool=KnowledgeTool.SEARCH,
             as_of_date=as_of, data_quality=dq))
     if doc:
         claims.append(Claim(
-            text=f"Related document (Atlatica): {doc['name']} [{doc['concept_id']}].",
+            text=f"Related document (Atlatica): {doc.name} [{doc.concept_id}].",
             value=None, unit=None, source_system="atlatica", tool=KnowledgeTool.SEARCH,
             as_of_date=as_of, data_quality=dq))
 
@@ -418,10 +403,10 @@ async def _detect_ambiguous(question: str, resolver: RegistryResolver,
                 agent="orchestrator", tool=KnowledgeTool.RESOLVE_ENTITY, kind="knowledge",
                 arguments={"alias": alias}, ok=res is not None,
                 error_code=None if res is not None else AgentErrorCode.RETRIEVAL_NO_RESULT))
-        if res and res.get("status") == "AMBIGUOUS":
-            candidates = [{"counterparty_id": c["counterparty_id"], "display_name": c["display_name"]}
-                          for c in res.get("candidates", [])] or candidates
-        elif res and res.get("status") == "RESOLVED":
+        if res and res.status == "AMBIGUOUS":
+            candidates = [{"counterparty_id": c.counterparty_id, "display_name": c.display_name}
+                          for c in res.candidates] or candidates
+        elif res and res.status == "RESOLVED":
             return None  # retrieval disambiguated it
     return alias, candidates
 
@@ -500,81 +485,47 @@ _SYNTHESIS_SYSTEM = (
 _ENRICH_ITERS = 4
 
 
-def _assistant_msg_to_dict(msg: Any) -> dict:
-    """Normalize an OpenAI assistant message (with any tool calls) back into a messages-list dict."""
-    out: dict[str, Any] = {"role": "assistant", "content": msg.content or ""}
-    if getattr(msg, "tool_calls", None):
-        out["tool_calls"] = [
-            {"id": tc.id, "type": "function",
-             "function": {"name": tc.function.name, "arguments": tc.function.arguments}}
-            for tc in msg.tool_calls
-        ]
-    return out
-
-
 async def _run_enrichment_loop(
     llm: Any, model: str, messages: list[dict], retrieval: Optional[RetrievalClient],
     as_of_fallback: str, ledger: Optional[list[ToolCallRecord]] = None,
 ) -> tuple[Optional[str], list[Claim]]:
-    """Bounded tool-loop (mirrors the calculator sub-loop in _runtime/loop.py). Offers the Atlatica
+    """The shared bounded tool loop (``_runtime/tool_loop.py``, T4.3). Offers the Atlatica
     knowledge tools only when ``retrieval`` is present — so with retrieval absent this is exactly a
     single completion (no behaviour change). Returns ``(text, provenance_claims)``; text is None on
     any model/parse failure so the caller uses its deterministic fallback.
     """
     tools = knowledge_tools.KNOWLEDGE_TOOLS if retrieval is not None else None
     prov: list[Claim] = []
+
+    async def dispatch(call: ToolCall) -> dict:
+        result = await knowledge_tools.dispatch(call.name, call.arguments, retrieval)
+        if ledger is not None:
+            # Atlatica context can end up quoted in the answer, so the call that produced it
+            # belongs in the audit even though it never supplies a figure (P58). A name outside
+            # KNOWLEDGE_TOOLS is recorded AS ITSELF: defaulting it to "atlatica.search" would name a
+            # tool that was never called, which is the one thing the ledger must never do.
+            known = call.name in knowledge_tools.PROVENANCE_TOOL
+            ledger.append(ToolCallRecord(
+                agent="orchestrator",
+                tool=knowledge_tools.PROVENANCE_TOOL[call.name] if known else call.name,
+                kind="knowledge", arguments=dict(call.arguments), ok=bool(result.get("available")),
+                error_code=(None if result.get("available")
+                            else (AgentErrorCode.RETRIEVAL_NO_RESULT if known else AgentErrorCode.UNKNOWN_TOOL)),
+            ))
+        if result.get("available"):
+            claim = _atlatica_claim(call.name, result, as_of_fallback)
+            if claim is not None:
+                prov.append(claim)
+        return result
+
     try:
-        for _ in range(_ENRICH_ITERS):
-            kwargs: dict = {"model": model, "temperature": 0, "messages": messages,
-                            **model_call_kwargs(model)}
-            if tools:
-                kwargs.update(tools=tools, tool_choice="auto")
-            resp = await llm.chat.completions.create(**kwargs)
-            msg = resp.choices[0].message
-            tool_calls = getattr(msg, "tool_calls", None)
-            if not tool_calls:
-                return (msg.content or "").strip() or None, prov
-            messages.append(_assistant_msg_to_dict(msg))
-            for tc in tool_calls:
-                try:
-                    args = json.loads(tc.function.arguments or "{}")
-                except json.JSONDecodeError:
-                    args = {}
-                result = await knowledge_tools.dispatch(tc.function.name, args, retrieval)
-                if ledger is not None:
-                    # Atlatica context can end up quoted in the answer, so the call that produced
-                    # it belongs in the audit even though it never supplies a figure (P58).
-                    # A name outside KNOWLEDGE_TOOLS is recorded AS ITSELF: defaulting it to
-                    # "atlatica.search" would name a tool that was never called, which is the one
-                    # thing the ledger must never do.
-                    known = tc.function.name in knowledge_tools.PROVENANCE_TOOL
-                    ledger.append(ToolCallRecord(
-                        agent="orchestrator",
-                        tool=(knowledge_tools.PROVENANCE_TOOL[tc.function.name] if known
-                              else tc.function.name),
-                        kind="knowledge",
-                        arguments=dict(args),
-                        ok=bool(result.get("available")),
-                        error_code=(None if result.get("available")
-                                    else (AgentErrorCode.RETRIEVAL_NO_RESULT if known else AgentErrorCode.UNKNOWN_TOOL)),
-                    ))
-                if result.get("available"):
-                    claim = _atlatica_claim(tc.function.name, result, as_of_fallback)
-                    if claim is not None:
-                        prov.append(claim)
-                messages.append({
-                    "role": "tool", "tool_call_id": tc.id, "name": tc.function.name,
-                    "content": json.dumps(result, default=str),
-                })
-        # Exhausted enrichment iterations — ask once for the final answer, no more tools.
-        resp = await llm.chat.completions.create(
-            model=model, temperature=0,
-            messages=messages + [{"role": "user", "content": FINAL_ANSWER_NUDGE}],
-            **model_call_kwargs(model),
-        )
-        return (resp.choices[0].message.content or "").strip() or None, prov
-    except Exception:
+        outcome = await run_tool_loop(llm, model=model, messages=messages, spec=LoopSpec(
+            tools=tools, dispatch=dispatch, max_iters=_ENRICH_ITERS, finalize_on_exhaustion=True))
+    except Exception as e:
+        # BUG-12: an enrichment failure falls back to the deterministic narrative; say so in logs.
+        logger.info("enrichment failed: %s", type(e).__name__)
         return None, prov
+    return outcome.text or None, prov
 
 
 async def _synthesize(
@@ -758,7 +709,7 @@ async def run_orchestrator(
     guard_factory: Optional[GuardFactory] = None,
     evaluator_llm: Any = None,
     evaluator_model: Optional[str] = None,
-    evaluator_roster: Optional[dict] = None,
+    evaluator_roster: Optional[Roster] = None,
     evaluator_reasoning_effort: Optional[str] = None,
 ) -> AgentResult:
     """Run one turn, then attach the independent grounding verdict (P58).
@@ -791,9 +742,11 @@ async def run_orchestrator(
         except Exception:
             pass
     result.evaluation = await evaluate_grounding(
-        question=question, result=result, llm=evaluator_llm, model=evaluator_model,
-        roster=evaluator_roster, history=history, memory_context=memory_context,
-        correlation_id=correlation_id, reasoning_effort=evaluator_reasoning_effort,
+        TurnRequest.build(question, history, memory_context, agent_models), result,
+        EvaluatorDeps(llm=evaluator_llm, model=evaluator_model, roster=evaluator_roster,
+                      reasoning_effort=evaluator_reasoning_effort,
+                      timeout=load_settings().timeouts.evaluator),
+        correlation_id,
     )
     return result
 
@@ -874,6 +827,9 @@ async def _orchestrate(
     #
     #    Isolation: one specialist timing out or raising must not discard the others' completed
     #    work, so each is wrapped individually and degrades into an explicit limitation instead.
+    request = TurnRequest.build(question, history, memory_context, agent_models)
+    ctx = RunContext(correlation_id=correlation_id, llm=llm, default_model=model, gateway=gateway,
+                     resolver=resolver, retrieval=retrieval)
     sem = asyncio.Semaphore(MAX_CONCURRENT_SPECIALISTS)  # per-request: never bind a module-level
     #                                                      Semaphore, it would latch onto whichever
     #                                                      event loop touched it first.
@@ -883,10 +839,7 @@ async def _orchestrate(
             _emit("agent_started", name)  # inside the semaphore: report running, not queued
             result = await asyncio.wait_for(
                 load_agent_module(name).answer(
-                    question=question, history=history, llm=llm, model=_model_for(name),
-                    correlation_id=correlation_id, gateway=gateway, resolver=resolver,
-                    memory_context=memory_context,
-                    guard=guard_factory(name) if guard_factory is not None else None,
+                    request, ctx, guard=guard_factory(name) if guard_factory is not None else None,
                 ),
                 timeout=SPECIALIST_TIMEOUT_SECONDS,
             )

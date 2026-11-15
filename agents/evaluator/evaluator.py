@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import dataclass
 from typing import Any, Optional
 
 from chennai_platform.contracts import (
@@ -35,19 +36,15 @@ from chennai_platform.contracts import (
     EvaluationVerdict,
 )
 from chennai_platform.observability import get_logger
-from chennai_platform.shared import model_call_kwargs
-from chennai_platform.shared.settings import load_settings
+from chennai_platform.shared.llm import CallOptions, chat_complete, parse_json_reply
+from pydantic import BaseModel
+
+from agents._runtime.context import ChatLLM, TurnRequest
 
 from .checks import code_checks
-from .roster import render
+from .roster import Roster, render
 
 logger = get_logger("evaluator")
-
-#: The prompt is now ~1.5k characters, and measured latency is a few seconds. 45s existed to cover a
-#: 14k prompt that no longer exists; leaving it there would just delay a hung call.
-#: From config/services.toml (+ EVALUATOR_TIMEOUT_SECONDS) via load_settings() (P66); a module
-#: constant only until T4.7, because tests patch it.
-EVALUATOR_TIMEOUT_SECONDS = load_settings().timeouts.evaluator
 
 #: Guard against the 14k regression creeping back. Real turns measure ~4.0-4.6k (the system prompt
 #: is ~2.8k of that, the roster ~1.3k), and 13.7k is what took 96s and timed out. Asserted in tests,
@@ -122,110 +119,113 @@ def _status_from(checks: list[EvaluationCheck]) -> EvaluationStatus:
     return EvaluationStatus.PARTIALLY_GROUNDED
 
 
-def _build_user_message(
-    question: str, result: AgentResult, roster: Optional[dict],
-    history: Optional[list[dict]], memory_context: Optional[str],
-) -> str:
+@dataclass(frozen=True)
+class EvaluatorDeps:
+    """What one evaluation needs. ``timeout`` comes from ``Settings.timeouts.evaluator`` (P66) —
+    the prompt is ~1.5k characters and a few seconds; a longer bound would only delay a hung call."""
+
+    llm: ChatLLM
+    model: str
+    timeout: float
+    roster: Roster | None = None
+    reasoning_effort: str | None = None
+
+
+class ArgumentsVerdict(BaseModel):
+    """The model's JSON reply. Permissive: a missing field is defaulted below, not rejected here."""
+
+    arguments_match_question: Any = None
+    detail: Any = None
+    reason: Any = None
+    clarification_suggested: Any = None
+
+
+def _build_user_message(request: TurnRequest, result: AgentResult, roster: Roster | None) -> str:
     ledger = "\n".join(
         f"{i}. agent={tc.agent} tool={tc.tool} arguments={json.dumps(tc.arguments, default=str)} "
         f"outcome={'ok' if tc.ok else 'FAILED' + (f' ({tc.error_code})' if tc.error_code else '')}"
         for i, tc in enumerate(result.tool_calls, start=1)
     ) or "(no tool calls were recorded this turn)"
-
     consulted = ", ".join(
         f"{a.agent} [{a.status.value}]" for a in result.agents_consulted
     ) or "(none — answered by the orchestrator alone)"
-
     # A follow-up carries its subject from an earlier turn, not from this question. Without these
     # a correct follow-up reads as an ungrounded guess.
     recent = "\n".join(
-        f"{t.get('role', 'user')}: {str(t.get('content', ''))[:200]}" for t in (history or [])[-4:]
+        f"{t.role}: {t.content[:200]}" for t in request.history[-4:]
     ) or "(no earlier turns)"
-
     return (
-        f"USER QUESTION:\n{question}\n\n"
+        f"USER QUESTION:\n{request.question}\n\n"
         f"EARLIER TURNS:\n{recent}\n\n"
-        f"CONVERSATION MEMORY:\n{memory_context or '(none)'}\n\n"
+        f"CONVERSATION MEMORY:\n{request.memory_context or '(none)'}\n\n"
         f"{render(roster)}\n\n"
         f"SPECIALISTS CONSULTED THIS TURN: {consulted}\n\n"
         f"TOOL CALLS ACTUALLY MADE (recorded by the runtime, in order):\n{ledger}"
     )
 
 
-async def evaluate_grounding(
-    question: str,
-    result: AgentResult,
-    llm: Any,
-    model: str,
-    roster: Optional[dict] = None,
-    history: Optional[list[dict]] = None,
-    memory_context: Optional[str] = None,
-    correlation_id: str = "",
-    reasoning_effort: Optional[str] = None,
-) -> EvaluationVerdict:
+async def _ask_model(request: TurnRequest, result: AgentResult, deps: EvaluatorDeps) -> ArgumentsVerdict:
+    """The model's one judgement. Raises on any failure; ``evaluate_grounding`` turns that soft.
+
+    The prompt is built INSIDE the guarded call: a malformed roster must cost the opinion, never
+    replace an already-computed answer with INTERNAL_ERROR.
+    """
+    messages = [{"role": "system", "content": _SYSTEM},
+                {"role": "user", "content": _build_user_message(request, result, deps.roster)}]
+    # The provider's own extension, not part of the chat-completions API. Some endpoints make
+    # reasoning mandatory and slow by default; this keeps the call inside its budget.
+    extra = {"reasoning": {"effort": deps.reasoning_effort}} if deps.reasoning_effort else None
+    reply = await asyncio.wait_for(
+        chat_complete(deps.llm, model=deps.model, messages=messages,
+                      options=CallOptions(json_mode=True, extra_body=extra)),
+        timeout=deps.timeout,
+    )
+    # raise_errors keeps today's exception type in the fail-soft reason (JSONDecodeError for non-JSON).
+    return parse_json_reply(reply, ArgumentsVerdict, raise_errors=True)
+
+
+def _verdict(checks: list[EvaluationCheck], opinion: ArgumentsVerdict, result: AgentResult,
+             model: str) -> EvaluationVerdict:
+    matched = bool(opinion.arguments_match_question)
+    checks = [*checks, EvaluationCheck(
+        name="arguments_match_question", passed=matched,
+        detail=str(opinion.detail or "").strip() or "No detail given.",
+    )]
+    return EvaluationVerdict(
+        status=_status_from(checks[:-1]) if matched else EvaluationStatus.PARTIALLY_GROUNDED,
+        tool_call_made=bool(result.tool_calls),
+        reason=str(opinion.reason or "").strip() or "No reason given.",
+        checks=checks,
+        clarification_suggested=opinion.clarification_suggested or None,
+        # Stamped from configuration, never from the model's claim about itself.
+        model=model,
+    )
+
+
+def _unavailable(checks: list[EvaluationCheck], result: AgentResult, model: str,
+                 exc: Exception) -> EvaluationVerdict:
+    # Exception TYPE only (P45): a provider error body can echo request headers, and this string is
+    # rendered in the browser. The code checks still stand — they needed no model.
+    return EvaluationVerdict(
+        status=_status_from(checks), tool_call_made=bool(result.tool_calls),
+        reason=(f"The code-computed grounding checks below all ran. The independent model's "
+                f"opinion could not be obtained ({type(exc).__name__}); the answer itself is "
+                "unaffected."),
+        checks=checks, model=model,
+    )
+
+
+async def evaluate_grounding(request: TurnRequest, result: AgentResult, deps: EvaluatorDeps,
+                             correlation_id: str = "") -> EvaluationVerdict:
     """Judge one turn. Returns the code-computed checks whatever the model does, never raising."""
     checks = code_checks(result)
-    base_status = _status_from(checks)
-    tool_call_made = bool(result.tool_calls)
-
     try:
-        # Prompt construction is INSIDE the try. Outside it, a malformed roster would raise straight
-        # through `run_orchestrator` into the API's blanket handler, and a fully grounded answer
-        # that was already computed would be replaced by INTERNAL_ERROR — the advisory check
-        # destroying the very thing it was added to reassure people about.
-        messages = [
-            {"role": "system", "content": _SYSTEM},
-            {"role": "user", "content": _build_user_message(
-                question, result, roster, history, memory_context)},
-        ]
-        extra: dict = {}
-        if reasoning_effort:
-            # The provider's own extension, not part of the chat-completions API. Some endpoints
-            # make reasoning mandatory and slow by default; this keeps the call inside its budget.
-            extra["extra_body"] = {"reasoning": {"effort": reasoning_effort}}
-        resp = await asyncio.wait_for(
-            llm.chat.completions.create(
-                model=model, temperature=0, response_format={"type": "json_object"},
-                messages=messages,
-                # Binding for every create() site in the repo (platform/CLAUDE.md). A no-op for an
-                # unlisted model, which the evaluator's normally is.
-                **model_call_kwargs(model),
-                **extra,
-            ),
-            timeout=EVALUATOR_TIMEOUT_SECONDS,
-        )
-        data = json.loads(resp.choices[0].message.content or "{}")
-        matched = bool(data.get("arguments_match_question"))
-        checks.append(EvaluationCheck(
-            name="arguments_match_question",
-            passed=matched,
-            detail=str(data.get("detail") or "").strip() or "No detail given.",
-        ))
-        verdict = EvaluationVerdict(
-            status=base_status if matched else EvaluationStatus.PARTIALLY_GROUNDED,
-            tool_call_made=tool_call_made,
-            reason=str(data.get("reason") or "").strip() or "No reason given.",
-            checks=checks,
-            clarification_suggested=data.get("clarification_suggested") or None,
-            # Stamped from configuration, never from the model's claim about itself.
-            model=model,
-        )
-        logger.info("evaluation status=%s", verdict.status.value,
-                    extra={"correlation_id": correlation_id})
-        return verdict
+        opinion = await _ask_model(request, result, deps)
     except asyncio.CancelledError:
         raise  # the client hung up; never convert a cancellation into a fake verdict
     except Exception as e:
-        # Exception TYPE only (P45): a provider error body can echo request headers, and this
-        # string is rendered in the browser. The code checks still stand — they needed no model.
-        logger.info("evaluation partial: %s", type(e).__name__,
-                    extra={"correlation_id": correlation_id})
-        return EvaluationVerdict(
-            status=base_status,
-            tool_call_made=tool_call_made,
-            reason=(f"The code-computed grounding checks below all ran. The independent model's "
-                    f"opinion could not be obtained ({type(e).__name__}); the answer itself is "
-                    "unaffected."),
-            checks=checks,
-            model=model,
-        )
+        logger.info("evaluation partial: %s", type(e).__name__, extra={"correlation_id": correlation_id})
+        return _unavailable(checks, result, deps.model, e)
+    verdict = _verdict(checks, opinion, result, deps.model)
+    logger.info("evaluation status=%s", verdict.status.value, extra={"correlation_id": correlation_id})
+    return verdict

@@ -10,7 +10,6 @@ LLM_CALL_SITES = {"platform/chennai_platform/shared/llm.py", "scripts/live_model
 GATEWAY_FACTORY_CALLERS = {"agents/public.py"}
 HTTPX_CLIENTS = {
     "platform/chennai_platform/shared/http.py",
-    "agents/_runtime/gateway.py",            # today: both transports; T4.5 splits it into the package
     "agents/_runtime/gateway/http.py",
     "agents/_runtime/gateway/stdio.py",
     "agents/_runtime/retrieval_client.py",

@@ -11,68 +11,9 @@
 # ---- no_host_literals (21) --------------------------------------------------
 
 # ---- env_read_only_in_settings (16) -----------------------------------------
-[[env_read_only_in_settings]]
-path = "mcp/shared-gateway/gateway_app/stdio_server.py::2 site(s)"
-reason = "R-02: lines [49, 80]"
-remove_by = "T2.4"
-
-
-# ---- single_llm_call_site (4) ----------------------------------------------
-[[single_llm_call_site]]
-path = "agents/_runtime/loop.py::3 site(s)"
-reason = "R-14: lines [396, 430, 471]"
-remove_by = "T4.2"
-
-[[single_llm_call_site]]
-path = "agents/evaluator/evaluator.py::1 site(s)"
-reason = "R-14: lines [185]"
-remove_by = "T4.2"
-
-[[single_llm_call_site]]
-path = "agents/orchestrator/orchestrator.py::4 site(s)"
-reason = "R-14: lines [151, 250, 531, 569]"
-remove_by = "T4.2"
-
-[[single_llm_call_site]]
-path = "interfaces/api/api_app/main.py::1 site(s)"
-reason = "R-14: lines [110]"
-remove_by = "T4.2"
-
-
-# ---- single_gateway_factory_call (8) ---------------------------------------
-[[single_gateway_factory_call]]
-path = "agents/capital-rwa/agent.py::1 site(s)"
-reason = "R-15: lines [178]"
-remove_by = "T4.5"
-
-[[single_gateway_factory_call]]
-path = "agents/gsst-hvar/agent.py::1 site(s)"
-reason = "R-15: lines [126]"
-remove_by = "T4.5"
-
-[[single_gateway_factory_call]]
-path = "agents/jira/agent.py::1 site(s)"
-reason = "R-15: lines [92]"
-remove_by = "T4.5"
-
-[[single_gateway_factory_call]]
-path = "agents/limmon/agent.py::1 site(s)"
-reason = "R-15: lines [182]"
-remove_by = "T4.5"
-
-[[single_gateway_factory_call]]
-path = "agents/nse-stress/agent.py::1 site(s)"
-reason = "R-15: lines [373]"
-remove_by = "T4.5"
-
 [[single_gateway_factory_call]]
 path = "agents/orchestrator/orchestrator.py::1 site(s)"
 reason = "R-15: lines [814]"
-remove_by = "T4.5"
-
-[[single_gateway_factory_call]]
-path = "agents/release-notes/agent.py::1 site(s)"
-reason = "R-15: lines [97]"
 remove_by = "T4.5"
 
 [[single_gateway_factory_call]]
@@ -84,74 +25,6 @@ remove_by = "T4.5"
 # ---- httpx_only_in_clients (2) ---------------------------------------------
 
 # ---- no_duplicate_helpers (9) ----------------------------------------------
-[[no_duplicate_helpers]]
-path = "agents/_runtime/gateway.py::_safe_json"
-reason = "R-16: same body as mcp/shared-gateway/gateway_app/invoke.py::_safe_json"
-remove_by = "T2.2"
-
-[[no_duplicate_helpers]]
-path = "agents/_runtime/loop.py::_assistant_msg_to_dict"
-reason = "R-30: same body as agents/orchestrator/orchestrator.py::_assistant_msg_to_dict"
-remove_by = "T4.3"
-
-[[no_duplicate_helpers]]
-path = "agents/capital-rwa/agent.py::answer"
-reason = "R-33: same body as agents/gsst-hvar/agent.py::answer, agents/jira/agent.py::answer, agents/limmon/agent.py::answer, agents/release-notes/agent.py::answer"
-remove_by = "T4.6"
-
-[[no_duplicate_helpers]]
-path = "agents/gsst-hvar/agent.py::answer"
-reason = "R-33: same body as agents/capital-rwa/agent.py::answer, agents/jira/agent.py::answer, agents/limmon/agent.py::answer, agents/release-notes/agent.py::answer"
-remove_by = "T4.6"
-
-[[no_duplicate_helpers]]
-path = "agents/jira/agent.py::answer"
-reason = "R-33: same body as agents/capital-rwa/agent.py::answer, agents/gsst-hvar/agent.py::answer, agents/limmon/agent.py::answer, agents/release-notes/agent.py::answer"
-remove_by = "T4.6"
-
-[[no_duplicate_helpers]]
-path = "agents/limmon/agent.py::answer"
-reason = "R-33: same body as agents/capital-rwa/agent.py::answer, agents/gsst-hvar/agent.py::answer, agents/jira/agent.py::answer, agents/release-notes/agent.py::answer"
-remove_by = "T4.6"
-
-[[no_duplicate_helpers]]
-path = "agents/orchestrator/orchestrator.py::_assistant_msg_to_dict"
-reason = "R-30: same body as agents/_runtime/loop.py::_assistant_msg_to_dict"
-remove_by = "T4.3"
-
-[[no_duplicate_helpers]]
-path = "agents/release-notes/agent.py::answer"
-reason = "R-33: same body as agents/capital-rwa/agent.py::answer, agents/gsst-hvar/agent.py::answer, agents/jira/agent.py::answer, agents/limmon/agent.py::answer"
-remove_by = "T4.6"
-
-[[no_duplicate_helpers]]
-path = "mcp/shared-gateway/gateway_app/invoke.py::_safe_json"
-reason = "R-16: same body as agents/_runtime/gateway.py::_safe_json"
-remove_by = "T2.2"
-
-
-# ---- layering_upward (1) ---------------------------------------------------
-[[layering_upward]]
-path = "agents/evaluator/roster.py::agents.orchestrator.orchestrator"
-reason = "R-22: domain imports orchestration"
-remove_by = "T3.1"
-
-
-# ---- layering_entry_imported (0) -------------------------------------------
-
-# ---- layering_cycles (1) ---------------------------------------------------
-[[layering_cycles]]
-path = "agents.evaluator <-> agents.evaluator.evaluator <-> agents.evaluator.roster <-> agents.orchestrator.orchestrator"
-reason = "R-22: 4 modules import each other"
-remove_by = "T3.1"
-
-
-# ---- no_private_cross_imports (3) ------------------------------------------
-[[no_private_cross_imports]]
-path = "agents/evaluator/roster.py::agents.orchestrator.orchestrator._AGENT_PURPOSE"
-reason = "R-24: line 22: private name across modules"
-remove_by = "T3.1"
-
 [[no_private_cross_imports]]
 path = "interfaces/api/api_app/main.py::agents._runtime"
 reason = "R-24: line 49: outside agents/ reaches into agents._runtime"
@@ -164,83 +37,6 @@ remove_by = "T6.1"
 
 
 # ---- roster_single_source (7) ----------------------------------------------
-[[roster_single_source]]
-path = "agents/load.py"
-reason = "R-05: roster literal at lines [12]"
-remove_by = "T3.1"
-
-[[roster_single_source]]
-path = "agents/orchestrator/orchestrator.py"
-reason = "R-05: roster literal at lines [84, 100, 118]"
-remove_by = "T3.1"
-
-[[roster_single_source]]
-path = "interfaces/analyst-ui/src/components/ModelPane.tsx"
-reason = "R-05: names the specialist roster"
-remove_by = "T3.1"
-
-[[roster_single_source]]
-path = "interfaces/analyst-ui/src/types.ts"
-reason = "R-05: names the specialist roster"
-remove_by = "T3.1"
-
-[[roster_single_source]]
-path = "interfaces/api/api_app/main.py"
-reason = "R-05: roster literal at lines [242]"
-remove_by = "T3.1"
-
-[[roster_single_source]]
-path = "mcp/shared-gateway/gateway_app/registry.py"
-reason = "R-05: roster literal at lines [448]"
-remove_by = "T3.1"
-
-[[roster_single_source]]
-path = "scripts/gen_artifacts.py"
-reason = "R-05: roster literal at lines [59]"
-remove_by = "T3.1"
-
-
-# ---- function_length (25) ---------------------------------------------------
-[[function_length]]
-path = "agents/_runtime/loop.py::_execute_tool_call"
-reason = "R-31: 62 lines (max 60)"
-remove_by = "T4.4"
-
-[[function_length]]
-path = "agents/_runtime/loop.py::_narrate"
-reason = "R-31: 87 lines (max 60)"
-remove_by = "T4.4"
-
-[[function_length]]
-path = "agents/_runtime/loop.py::run_agent"
-reason = "R-31: 93 lines (max 60)"
-remove_by = "T4.4"
-
-[[function_length]]
-path = "agents/_runtime/results.py::build_standard_result"
-reason = "R-31: 67 lines (max 60)"
-remove_by = "T4.4"
-
-[[function_length]]
-path = "agents/capital-rwa/agent.py::_build_claims"
-reason = "R-31: 88 lines (max 60)"
-remove_by = "T4.6"
-
-[[function_length]]
-path = "agents/evaluator/checks.py::code_checks"
-reason = "R-31: 85 lines (max 60)"
-remove_by = "T4.7"
-
-[[function_length]]
-path = "agents/evaluator/evaluator.py::evaluate_grounding"
-reason = "R-31: 77 lines (max 60)"
-remove_by = "T4.7"
-
-[[function_length]]
-path = "agents/nse-stress/agent.py::_build_result"
-reason = "R-31: 85 lines (max 60)"
-remove_by = "T4.6"
-
 [[function_length]]
 path = "agents/orchestrator/orchestrator.py::_lineage_context_reply"
 reason = "R-31: 85 lines (max 60)"
@@ -250,11 +46,6 @@ remove_by = "T5.3"
 path = "agents/orchestrator/orchestrator.py::_orchestrate"
 reason = "R-31: 140 lines (max 60)"
 remove_by = "T5.5"
-
-[[function_length]]
-path = "agents/orchestrator/orchestrator.py::_run_enrichment_loop"
-reason = "R-31: 63 lines (max 60)"
-remove_by = "T4.3"
 
 [[function_length]]
 path = "data/canonical/build.py::build_registry"
@@ -267,21 +58,6 @@ reason = "R-31: 234 lines (max 60)"
 remove_by = "T6.1"
 
 [[function_length]]
-path = "knowledge/atlatica/ingestion/ingest.py::transform"
-reason = "R-31: 87 lines (max 60)"
-remove_by = "T2.5"
-
-[[function_length]]
-path = "knowledge/atlatica/retrieval/main.py::create_app"
-reason = "R-31: 128 lines (max 60)"
-remove_by = "T2.1"
-
-[[function_length]]
-path = "mcp/shared-gateway/gateway_app/invoke.py::execute_tool"
-reason = "R-31: 79 lines (max 60)"
-remove_by = "T2.4"
-
-[[function_length]]
 path = "scripts/eval_live.py::_run_scenario"
 reason = "R-31: 83 lines (max 60)"
 remove_by = "T1.4"
@@ -290,83 +66,6 @@ remove_by = "T1.4"
 path = "scripts/gen_artifacts.py::render_ts"
 reason = "R-31: 70 lines (max 60)"
 remove_by = "T1.4"
-
-[[function_length]]
-path = "services/atlas-lineage/atlas_app/main.py::create_app"
-reason = "R-31: 172 lines (max 60)"
-remove_by = "T2.3"
-
-[[function_length]]
-path = "services/limmon/limmon_app/main.py::create_app"
-reason = "R-31: 83 lines (max 60)"
-remove_by = "T2.3"
-
-[[function_length]]
-path = "services/madrisk-credit/madrisk_app/main.py::create_app"
-reason = "R-31: 256 lines (max 60)"
-remove_by = "T2.3"
-
-[[function_length]]
-path = "services/marina/marina_app/main.py::create_app"
-reason = "R-31: 211 lines (max 60)"
-remove_by = "T2.3"
-
-[[function_length]]
-path = "services/stress-analyzer/stress_app/main.py::create_app"
-reason = "R-31: 76 lines (max 60)"
-remove_by = "T2.3"
-
-[[function_length]]
-path = "services/work-management/work_app/main.py::create_app"
-reason = "R-31: 138 lines (max 60)"
-remove_by = "T2.3"
-
-
-# ---- function_width (15) ----------------------------------------------------
-[[function_width]]
-path = "agents/_runtime/loop.py::_execute_tool_call"
-reason = "R-31: 9 parameters (max 6)"
-remove_by = "T4.4"
-
-[[function_width]]
-path = "agents/_runtime/loop.py::_narrate"
-reason = "R-31: 9 parameters (max 6)"
-remove_by = "T4.4"
-
-[[function_width]]
-path = "agents/_runtime/loop.py::run_agent"
-reason = "R-31: 10 parameters (max 6)"
-remove_by = "T4.4"
-
-[[function_width]]
-path = "agents/capital-rwa/agent.py::answer"
-reason = "R-31: 9 parameters (max 6)"
-remove_by = "T4.6"
-
-[[function_width]]
-path = "agents/evaluator/evaluator.py::evaluate_grounding"
-reason = "R-31: 9 parameters (max 6)"
-remove_by = "T4.7"
-
-[[function_width]]
-path = "agents/gsst-hvar/agent.py::answer"
-reason = "R-31: 9 parameters (max 6)"
-remove_by = "T4.6"
-
-[[function_width]]
-path = "agents/jira/agent.py::answer"
-reason = "R-31: 9 parameters (max 6)"
-remove_by = "T4.6"
-
-[[function_width]]
-path = "agents/limmon/agent.py::answer"
-reason = "R-31: 9 parameters (max 6)"
-remove_by = "T4.6"
-
-[[function_width]]
-path = "agents/nse-stress/agent.py::answer"
-reason = "R-31: 9 parameters (max 6)"
-remove_by = "T4.6"
 
 [[function_width]]
 path = "agents/orchestrator/orchestrator.py::_conversational_reply"
@@ -388,25 +87,13 @@ path = "agents/orchestrator/orchestrator.py::run_orchestrator"
 reason = "R-31: 16 parameters (max 6)"
 remove_by = "T5.5"
 
-[[function_width]]
-path = "agents/release-notes/agent.py::answer"
-reason = "R-31: 9 parameters (max 6)"
-remove_by = "T4.6"
-
-[[function_width]]
-path = "knowledge/atlatica/ingestion/ingest.py::transform.put_node"
-reason = "R-31: 12 parameters (max 6)"
-remove_by = "T2.5"
-
-
-# ---- prompt_length (7) -----------------------------------------------------
 [[prompt_length]]
-path = "agents/_runtime/loop.py::AgentSpec.narration_system"
-reason = "R-40: 1831 characters (max 1500)"
+path = "agents/domain/persona.py::NARRATION_SYSTEM"
+reason = "R-40: moved from _runtime/loop.py::AgentSpec.narration_system by T4.4 (P69); 1729 statically-foldable characters (max 1500)"
 remove_by = "T8.2"
 
 [[prompt_length]]
-path = "agents/capital-rwa/agent.py::SYSTEM_PROMPT"
+path = "agents/capital_rwa/agent.py::SYSTEM_PROMPT"
 reason = "R-39: 1920 characters (max 1500)"
 remove_by = "T8.1"
 
@@ -421,7 +108,7 @@ reason = "R-39: 2143 characters (max 1500)"
 remove_by = "T8.1"
 
 [[prompt_length]]
-path = "agents/nse-stress/agent.py::SYSTEM_PROMPT"
+path = "agents/nse_stress/agent.py::SYSTEM_PROMPT"
 reason = "R-39: 3339 characters (max 1500)"
 remove_by = "T8.1"
 

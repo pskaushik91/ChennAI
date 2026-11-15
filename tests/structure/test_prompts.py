@@ -86,4 +86,5 @@ def test_prompt_scan_finds_the_prompts() -> None:
     """Every specialist prompt plus the orchestrator's and the evaluator's must be seen."""
     found = prompts()
     assert sum(k.endswith("::SYSTEM_PROMPT") for k in found) >= 6, sorted(found)
-    assert any(k.endswith("::AgentSpec.narration_system") for k in found), sorted(found)
+    # The default narration prompt moved out of the harness into the domain persona (T4.4).
+    assert "agents/domain/persona.py::NARRATION_SYSTEM" in found, sorted(found)

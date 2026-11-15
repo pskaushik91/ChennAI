@@ -2,17 +2,35 @@
 
 Used by the orchestrator for entity resolution (F2), concept/lineage context, and — via the
 LLM-callable knowledge tools (agents/orchestrator/knowledge_tools.py) — enrichment of grounded
-answers with definitions, lineage, data-quality, and AI-variance/anomaly context. Degrades
-gracefully: if retrieval is unreachable, calls return None so the caller can fall back to the
-canonical resolver (or report the limitation) without ever fabricating.
+answers with definitions, lineage, data-quality, and AI-variance/anomaly context.
+
+Every method returns the typed contract model from ``chennai_platform.contracts.retrieval`` or
+``None`` (T2.2). ``None`` covers an unreachable service, any non-200, and a body that fails schema
+validation — the last is logged as ``MALFORMED_UPSTREAM`` and never passed through (root rule 7).
+Callers then fall back to the canonical resolver or report the limitation; nothing is fabricated.
 """
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any, Optional, TypeVar
 
 import httpx
+from chennai_platform.contracts import (
+    ConceptDetailResponse,
+    ConceptSearchResponse,
+    EntityResolveResponse,
+    LineageTraversalResponse,
+    VarianceResponse,
+)
+from chennai_platform.contracts.errors import ErrorCode
+from chennai_platform.observability import get_logger
+from chennai_platform.shared import http
 from chennai_platform.shared.settings import load_settings
+from pydantic import BaseModel
+from pydantic import ValidationError as PydanticValidationError
+
+logger = get_logger("retrieval-client")
+M = TypeVar("M", bound=BaseModel)
 
 
 class RetrievalClient:
@@ -22,32 +40,35 @@ class RetrievalClient:
         self.base_url = (base_url or settings.url("atlatica-retrieval")).rstrip("/")
         self.timeout = timeout if timeout is not None else settings.timeouts.retrieval
 
-    async def _get(self, path: str, params: dict[str, Any]) -> Optional[dict]:
+    async def _get(self, path: str, params: dict[str, Any], model: type[M]) -> Optional[M]:
         try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
+            async with http.async_client(self.timeout) as client:
                 resp = await client.get(self.base_url + path, params=params)
-                if resp.status_code != 200:
-                    return None
-                return resp.json()
         except httpx.HTTPError:
             return None
+        if resp.status_code != 200:
+            return None
+        try:
+            return model.model_validate(resp.json())
+        except (PydanticValidationError, ValueError):
+            logger.info("%s retrieval path=%s returned a schema-invalid body",
+                        ErrorCode.MALFORMED_UPSTREAM.value, path)
+            return None
 
-    async def resolve_entity(self, name: str) -> Optional[dict]:
-        """{status: RESOLVED|AMBIGUOUS|NOT_FOUND, entity, candidates} or None if unreachable."""
-        return await self._get("/api/v1/entities/resolve", {"name": name})
+    async def resolve_entity(self, name: str) -> Optional[EntityResolveResponse]:
+        """status RESOLVED | AMBIGUOUS | NOT_FOUND, with entity / candidates."""
+        return await self._get("/api/v1/entities/resolve", {"name": name}, EntityResolveResponse)
 
-    async def search_concepts(self, q: str) -> Optional[dict]:
-        return await self._get("/api/v1/concepts/search", {"q": q})
+    async def search_concepts(self, q: str) -> Optional[ConceptSearchResponse]:
+        return await self._get("/api/v1/concepts/search", {"q": q}, ConceptSearchResponse)
 
-    async def lineage(self, concept_id: str, direction: str = "upstream") -> Optional[dict]:
-        return await self._get(f"/api/v1/lineage/{concept_id}", {"direction": direction})
+    async def lineage(self, concept_id: str, direction: str = "upstream") -> Optional[LineageTraversalResponse]:
+        return await self._get(f"/api/v1/lineage/{concept_id}", {"direction": direction},
+                               LineageTraversalResponse)
 
-    async def concept_detail(self, concept_id: str) -> Optional[dict]:
-        """{concept_id, kind, name, definition, domain, owner, attribute_data_quality,
-        physical_names, variance_flags, ...} or None if unreachable/not found."""
-        return await self._get(f"/api/v1/concepts/{concept_id}", {})
+    async def concept_detail(self, concept_id: str) -> Optional[ConceptDetailResponse]:
+        return await self._get(f"/api/v1/concepts/{concept_id}", {}, ConceptDetailResponse)
 
-    async def variance(self) -> Optional[dict]:
-        """AI-variance/anomaly flags over the ingested graph: {items:[{concept_id, name, flag,
-        detail}], total} or None if unreachable."""
-        return await self._get("/api/v1/variance", {})
+    async def variance(self) -> Optional[VarianceResponse]:
+        """AI-variance/anomaly flags over the ingested graph."""
+        return await self._get("/api/v1/variance", {}, VarianceResponse)

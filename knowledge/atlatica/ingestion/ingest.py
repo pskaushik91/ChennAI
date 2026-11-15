@@ -20,19 +20,23 @@ from __future__ import annotations
 
 import argparse
 import json
+from dataclasses import dataclass, fields, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 
 import httpx
+from chennai_platform.observability import get_logger
+from chennai_platform.shared.http import sync_client
 from chennai_platform.shared.settings import load_settings
 
+from knowledge.atlatica.embedding import Embedder, default_embedder
 from knowledge.atlatica.graph_store import NODE_COLUMNS, SCHEMA, connect, graph_db_path
 
 # fetch(path, params) -> parsed JSON dict
 Fetch = Callable[[str, dict[str, Any]], dict[str, Any]]
-# embedder(texts) -> list of vectors; None disables the embeddings pass
-Embedder = Optional[Callable[[list[str]], list[list[float]]]]
+
+logger = get_logger("atlatica")
 
 # Lineage nodes are systems/processes in the transformation chain.
 _LINEAGE_KIND = "System"
@@ -43,32 +47,11 @@ _EMBED_KINDS = ("Attribute", "Domain", "Desk", "Document", "Currency", "FxFeed",
 
 def _http_fetch(base_url: str, timeout: float) -> Fetch:
     def fetch(path: str, params: dict[str, Any]) -> dict[str, Any]:
-        with httpx.Client(timeout=timeout) as client:
+        with sync_client(timeout) as client:
             resp = client.get(base_url.rstrip("/") + path, params=params)
             resp.raise_for_status()
             return resp.json()
     return fetch
-
-
-def default_embedder() -> Embedder:
-    """Embedder from the shared client iff OPENAI_EMBED_MODEL is configured (P26)."""
-    try:
-        from chennai_platform.shared import load_config
-        from chennai_platform.shared.llm import get_llm_client
-
-        cfg = load_config()
-        if not cfg.openai_embed_model:
-            return None
-        client = get_llm_client(cfg)
-        model = cfg.openai_embed_model
-
-        def embed(texts: list[str]) -> list[list[float]]:
-            resp = client.embeddings.create(model=model, input=texts)
-            return [d.embedding for d in resp.data]
-
-        return embed
-    except Exception:
-        return None  # no config / no key -> deterministic lexical-only graph
 
 
 def _paginate(fetch: Fetch, path: str, page: int = 100) -> list[dict]:
@@ -115,47 +98,81 @@ def _safe_paginate(fetch: Fetch, path: str, page: int) -> list[dict]:
         return []
 
 
-def transform(export: dict[str, Any], embedder: Embedder = None) -> tuple[dict[str, tuple], list[tuple]]:
-    """Export → desired graph state: {node_id: row tuple} + edge tuples. Deterministic."""
-    ingested_at = datetime(2026, 7, 1, tzinfo=timezone.utc).isoformat()  # deterministic
-    quality_by_attr = {q["attribute_id"]: q for q in export.get("quality", [])}
+@dataclass(frozen=True)
+class NodeRow:
+    """One graph node; field order is ``graph_store.NODE_COLUMNS`` (asserted below)."""
 
-    nodes: dict[str, tuple] = {}
-    edges: list[tuple] = []
+    node_id: str
+    kind: str
+    name: str
+    aliases: Optional[str] = None          # JSON list
+    definition: Optional[str] = None
+    domain_id: Optional[str] = None
+    owner: Optional[str] = None
+    data_quality: Optional[str] = None
+    physical_name: Optional[str] = None
+    completeness_pct: Optional[float] = None
+    timeliness: Optional[str] = None
+    embedding: Optional[str] = None        # JSON vector; filled by the embeddings pass
+    source: str = "atlas-lineage"
+    source_ref: Optional[str] = None
+    ingested_at: str = ""
 
-    def put_node(node_id, kind, name, *, aliases=None, definition=None, domain_id=None,
-                 owner=None, data_quality=None, physical_name=None, completeness_pct=None,
-                 timeliness=None, source_ref=None):
-        nodes[node_id] = (
-            node_id, kind, name, json.dumps(aliases) if aliases is not None else None,
-            definition, domain_id, owner, data_quality, physical_name,
-            completeness_pct, timeliness, None,  # embedding filled in below
-            "atlas-lineage", source_ref, ingested_at,
-        )
+    def as_tuple(self) -> tuple:
+        return tuple(getattr(self, c) for c in NODE_COLUMNS)
 
-    # Domains + owning systems.
+
+assert tuple(f.name for f in fields(NodeRow)) == NODE_COLUMNS, "NodeRow drifted from NODE_COLUMNS"
+
+
+class _Graph:
+    """The desired graph state being built: nodes keyed by id (insertion-ordered) + edge tuples."""
+
+    def __init__(self, ingested_at: str) -> None:
+        self.ingested_at = ingested_at
+        self.nodes: dict[str, NodeRow] = {}
+        self.edges: list[tuple] = []
+
+    def put(self, node_id: str, kind: str, name: str, *, aliases: Optional[list[str]] = None,
+            **attrs: Any) -> None:
+        self.nodes[node_id] = NodeRow(
+            node_id, kind, name, aliases=json.dumps(aliases) if aliases is not None else None,
+            ingested_at=self.ingested_at, **attrs)
+
+    def edge(self, src: str, dst: str, rel: str, transformation: Optional[str] = None,
+             seq: int = 0) -> None:
+        self.edges.append((src, dst, rel, transformation, seq))
+
+
+def _domain_nodes(export: dict[str, Any], g: _Graph) -> None:
+    """Domains + their owning systems."""
     for d in export["domains"]:
-        put_node(d["domain_id"], "Domain", d["name"], source_ref=d["domain_id"])
+        g.put(d["domain_id"], "Domain", d["name"], source_ref=d["domain_id"])
         sys_id = f"SYS:{d['owning_system']}"
-        put_node(sys_id, "System", d["owning_system"], source_ref=d["owning_system"])
-        edges.append((sys_id, d["domain_id"], "OWNS", None, 0))
+        g.put(sys_id, "System", d["owning_system"], source_ref=d["owning_system"])
+        g.edge(sys_id, d["domain_id"], "OWNS")
 
-    # Attributes (+ owner nodes + domain CONTAINS edges + quality inputs).
+
+def _attribute_nodes(export: dict[str, Any], g: _Graph) -> None:
+    """Attributes (+ owner nodes + domain CONTAINS edges + quality inputs)."""
+    quality_by_attr = {q["attribute_id"]: q for q in export.get("quality", [])}
     for a in export["attributes"]:
         q = quality_by_attr.get(a["attribute_id"], {})
-        put_node(a["attribute_id"], "Attribute", a["name"], definition=a["definition"],
-                 domain_id=a["domain_id"], owner=a["owner"], data_quality=a["data_quality"],
-                 physical_name=a["physical_name"], completeness_pct=q.get("completeness_pct"),
-                 timeliness=q.get("timeliness"), source_ref=a["attribute_id"])
+        g.put(a["attribute_id"], "Attribute", a["name"], definition=a["definition"],
+              domain_id=a["domain_id"], owner=a["owner"], data_quality=a["data_quality"],
+              physical_name=a["physical_name"], completeness_pct=q.get("completeness_pct"),
+              timeliness=q.get("timeliness"), source_ref=a["attribute_id"])
         # NOTE: an attribute may reference a retired domain (seeded ORPHAN_LINEAGE anomaly,
         # V1) — the edge is kept so variance detection can find the dangling reference.
-        edges.append((a["domain_id"], a["attribute_id"], "CONTAINS", None, 0))
+        g.edge(a["domain_id"], a["attribute_id"], "CONTAINS")
         owner_id = f"OWNER:{a['owner']}"
         if a["owner"]:
-            put_node(owner_id, "Owner", a["owner"], source_ref=a["owner"])
-            edges.append((a["attribute_id"], owner_id, "OWNED_BY", None, 0))
+            g.put(owner_id, "Owner", a["owner"], source_ref=a["owner"])
+            g.edge(a["attribute_id"], owner_id, "OWNED_BY")
 
-    # Entities (aggregate aliases per counterparty).
+
+def _entity_nodes(export: dict[str, Any], g: _Graph) -> None:
+    """Entities, aggregating aliases per counterparty."""
     alias_by_cp: dict[str, dict[str, Any]] = {}
     for m in export["mappings"]:
         cp = alias_by_cp.setdefault(m["counterparty_id"],
@@ -163,45 +180,60 @@ def transform(export: dict[str, Any], embedder: Embedder = None) -> tuple[dict[s
         if m["alias"] not in cp["aliases"]:
             cp["aliases"].append(m["alias"])
     for cid, info in alias_by_cp.items():
-        put_node(cid, "Entity", info["display_name"], aliases=info["aliases"], source_ref=cid)
+        g.put(cid, "Entity", info["display_name"], aliases=info["aliases"], source_ref=cid)
 
-    # Lineage edges (create System nodes for any chain node not already present).
+
+def _lineage_nodes(export: dict[str, Any], g: _Graph) -> None:
+    """Lineage edges, creating a System node for any chain node not already present."""
     for _aid, chain in export["lineage"].items():
         for e in chain:
             for node_name in (e["from_node"], e["to_node"]):
-                if node_name not in nodes:
-                    put_node(node_name, _LINEAGE_KIND, node_name, source_ref=node_name)
-            edges.append((e["from_node"], e["to_node"], e["relationship"],
-                          e["transformation"], e.get("seq", 0)))
+                if node_name not in g.nodes:
+                    g.put(node_name, _LINEAGE_KIND, node_name, source_ref=node_name)
+            g.edge(e["from_node"], e["to_node"], e["relationship"], e["transformation"],
+                   e.get("seq", 0))
 
-    # Phase 4 (WS2): the enriched universe — new node kinds (Desk/Document/Currency/FxFeed/
-    # BusinessLine/Concept/System) and their edges, ingested through the same node/edge model so
-    # retrieval contracts are unchanged. Referenced-but-undeclared edge targets are left dangling
-    # on purpose (e.g. an orphan desk's unresolved domain) for AI Variance to surface.
+
+def _enriched_nodes(export: dict[str, Any], g: _Graph) -> None:
+    """Phase 4 (WS2): the enriched universe — Desk/Document/Currency/FxFeed/BusinessLine/Concept/
+    System nodes and their edges, through the same node/edge model so retrieval contracts are
+    unchanged. Referenced-but-undeclared edge targets are left dangling on purpose (e.g. an orphan
+    desk's unresolved domain) for AI Variance to surface."""
     for gn in export.get("graph_nodes", []):
-        put_node(gn["node_id"], gn["kind"], gn["name"], aliases=gn.get("aliases") or None,
-                 definition=gn.get("definition"), domain_id=gn.get("domain_id"),
-                 owner=gn.get("owner"), data_quality=gn.get("data_quality"),
-                 physical_name=gn.get("physical_name"), source_ref=gn["node_id"])
+        g.put(gn["node_id"], gn["kind"], gn["name"], aliases=gn.get("aliases") or None,
+              definition=gn.get("definition"), domain_id=gn.get("domain_id"),
+              owner=gn.get("owner"), data_quality=gn.get("data_quality"),
+              physical_name=gn.get("physical_name"), source_ref=gn["node_id"])
     for ge in export.get("graph_edges", []):
-        edges.append((ge["src"], ge["dst"], ge["rel"], ge.get("transformation"), ge.get("seq", 0)))
+        g.edge(ge["src"], ge["dst"], ge["rel"], ge.get("transformation"), ge.get("seq", 0))
 
-    # Embeddings pass (P26): only when configured; failure -> lexical-only, never fatal.
-    if embedder is not None:
-        embed_ids = [nid for nid, row in nodes.items() if row[1] in _EMBED_KINDS]
-        texts = [f"{nodes[nid][2]}. {nodes[nid][4] or ''}".strip() for nid in embed_ids]
-        try:
-            vectors = embedder(texts) if texts else []
-            # strict: a short/long vector list would otherwise silently pair embeddings with the
-            # wrong nodes. Raising lands in the except below, which drops to lexical-only (P26).
-            for nid, vec in zip(embed_ids, vectors, strict=True):
-                row = list(nodes[nid])
-                row[11] = json.dumps([round(x, 6) for x in vec])
-                nodes[nid] = tuple(row)
-        except Exception:
-            pass  # embeddings are optional enrichment; the lexical graph stays authoritative
 
-    return nodes, edges
+def _embed(g: _Graph, embedder: Embedder) -> None:
+    """Embeddings pass (P26): only when configured; any failure leaves the graph lexical-only."""
+    if embedder is None:
+        return
+    embed_ids = [nid for nid, row in g.nodes.items() if row.kind in _EMBED_KINDS]
+    texts = [f"{g.nodes[nid].name}. {g.nodes[nid].definition or ''}".strip() for nid in embed_ids]
+    try:
+        vectors = embedder(texts) if texts else []
+        # strict: a short/long vector list would otherwise silently pair embeddings with the
+        # wrong nodes. Raising lands in the except below, which drops to lexical-only (P26).
+        embedded = {nid: json.dumps([round(x, 6) for x in vec])
+                    for nid, vec in zip(embed_ids, vectors, strict=True)}
+    except Exception as e:  # noqa: BLE001 — embeddings are optional; the lexical graph is authoritative
+        logger.info("embeddings pass skipped, graph is lexical-only: %s", type(e).__name__)
+        return
+    for nid, vec in embedded.items():
+        g.nodes[nid] = replace(g.nodes[nid], embedding=vec)
+
+
+def transform(export: dict[str, Any], embedder: Embedder = None) -> tuple[dict[str, tuple], list[tuple]]:
+    """Export → desired graph state: {node_id: row tuple} + edge tuples. Deterministic."""
+    g = _Graph(ingested_at=datetime(2026, 7, 1, tzinfo=timezone.utc).isoformat())  # deterministic
+    for family in (_domain_nodes, _attribute_nodes, _entity_nodes, _lineage_nodes, _enriched_nodes):
+        family(export, g)
+    _embed(g, embedder)
+    return {nid: row.as_tuple() for nid, row in g.nodes.items()}, g.edges
 
 
 def _write_full(nodes: dict[str, tuple], edges: list[tuple], path: Path) -> dict[str, int]:

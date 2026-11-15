@@ -93,15 +93,8 @@ export interface ChatTurn {
 export type AgentModel = "gpt-5.4-nano" | "gpt-5.6-luna";
 export type AgentModels = Record<string, AgentModel>;
 
-export const MODEL_AGENTS = [
-  "orchestrator",
-  "nse-stress",
-  "limmon",
-  "jira",
-  "capital-rwa",
-  "gsst-hvar",
-  "release-notes",
-] as const;
+// The agent list is generated from agents/roster.py (T3.1) — never list the roster here.
+export { MODEL_AGENTS } from "./roster.generated";
 
 export const ALLOWED_MODELS: AgentModel[] = ["gpt-5.4-nano", "gpt-5.6-luna"];
 export const DEFAULT_MODEL: AgentModel = "gpt-5.4-nano";

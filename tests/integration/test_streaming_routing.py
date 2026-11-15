@@ -64,8 +64,8 @@ def fake_agents(monkeypatch):
     calls: list[tuple[str, str]] = []
 
     def fake_load(name):
-        async def answer(question, history, llm, model, correlation_id, gateway=None,
-                         resolver=None, memory_context=None, **kw):
+        async def answer(request, ctx, guard=None):
+            model, correlation_id = ctx.model_for(name, request), ctx.correlation_id
             calls.append((name, model))
             return AgentResult(agent=name, status=AgentStatus.OK, claims=[], warnings=[],
                                limitations=[], correlation_id=correlation_id,

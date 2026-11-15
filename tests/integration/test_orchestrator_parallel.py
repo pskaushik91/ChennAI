@@ -77,8 +77,8 @@ def _install(monkeypatch, specs: dict[str, dict], tracker: _Tracker | None = Non
     def fake_load(name):
         cfg = specs[name]
 
-        async def answer(question, history, llm, model, correlation_id, gateway=None,
-                         resolver=None, memory_context=None, **kw):
+        async def answer(request, ctx, guard=None):
+            correlation_id = ctx.correlation_id
             if tracker:
                 tracker.enter(name)
             try:

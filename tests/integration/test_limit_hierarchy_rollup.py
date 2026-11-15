@@ -20,8 +20,9 @@ from types import SimpleNamespace
 import pytest
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
 
-from agents._runtime import hierarchy_status_rollup, material_findings_directive
-from agents._runtime import loop as runtime_loop
+from agents._runtime import RunContext, TurnRequest, material_findings_directive
+from agents._runtime.narration import Grounding, narrate
+from agents.domain.claims import hierarchy_status_rollup
 from agents.limmon import agent as limmon
 from agents.orchestrator import orchestrator as orch
 
@@ -152,10 +153,12 @@ class CapturingLLM:
 
 async def test_specialist_narration_receives_the_code_computed_findings():
     llm = CapturingLLM()
-    await runtime_loop._narrate(
-        llm, "m", limmon.build_spec(), "Has Deutsche Bank breached any limits?",
-        {limmon.STATUS_TOOL: _status_payload(CLEAN_TOP_BREACHED_PRODUCT)},
-        warnings=[BREACH_WARNING],
+    ctx = RunContext(correlation_id="c", llm=llm, default_model="m", gateway=None, resolver=None)
+    await narrate(
+        limmon.build_spec(), TurnRequest("Has Deutsche Bank breached any limits?"), ctx, "m",
+        Grounding(data={limmon.STATUS_TOOL: _status_payload(CLEAN_TOP_BREACHED_PRODUCT)},
+                  resolutions={}, warnings=[BREACH_WARNING]),
+        [],
     )
     assert BREACH_WARNING in llm.prompt_text
     assert "MATERIAL FINDINGS" in llm.prompt_text

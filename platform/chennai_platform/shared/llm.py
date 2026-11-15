@@ -7,9 +7,13 @@ A deterministic test double can be injected wherever an LLM client is consumed
 
 from __future__ import annotations
 
-from typing import Optional
+import json
+from dataclasses import dataclass
+from typing import Any, Optional, TypeVar
 
 from openai import AsyncOpenAI, OpenAI
+from pydantic import BaseModel
+from pydantic import ValidationError as PydanticValidationError
 
 from .config import Config, load_config, model_call_kwargs_table
 
@@ -21,7 +25,7 @@ from .config import Config, load_config, model_call_kwargs_table
 # stuck call now surfaces as a limitation instead of a hang (P45).
 
 
-# Per-model provider quirks, applied at every ``chat.completions.create()`` call site (P50).
+# Per-model provider quirks, applied by ``chat_complete`` to every request (P50; one call site since T4.2).
 #
 # ``gpt-5.6-luna`` refuses function tools on /v1/chat/completions unless reasoning is explicitly
 # switched off. The provider's own words:
@@ -106,3 +110,67 @@ def get_async_llm_client(config: Optional[Config] = None) -> AsyncOpenAI:
     still read in exactly one place and no endpoint or key is ever hard-coded.
     """
     return AsyncOpenAI(**_client_kwargs(config))
+
+
+# ---- The one chat-completions call site (refactor plan T4.2, R-14) -------------------------------
+# Every `chat.completions.create()` in the agent layer, the API and the evaluator goes through
+# `chat_complete`, so the per-model quirks above are applied by construction rather than by each
+# caller remembering to splat them (P50). Test doubles still implement `chat.completions.create`.
+
+
+@dataclass(frozen=True)
+class CallOptions:
+    """What varies between calls. An absent option is not sent at all — never sent as ``None``."""
+
+    tools: Optional[list[dict]] = None     # function tools; `tool_choice="auto"` is sent iff present
+    json_mode: bool = False                # response_format={"type": "json_object"}
+    temperature: float = 0
+    extra_body: Optional[dict] = None      # provider extensions (e.g. the evaluator's reasoning effort)
+
+
+_DEFAULT_OPTIONS = CallOptions()
+
+
+async def chat_complete(client: Any, *, model: str, messages: list[dict],
+                        options: CallOptions = _DEFAULT_OPTIONS) -> Any:
+    """One chat completion; returns ``choices[0].message``. Cancellation propagates untouched."""
+    kwargs: dict[str, Any] = {"model": model, "temperature": options.temperature, "messages": messages}
+    if options.json_mode:
+        kwargs["response_format"] = {"type": "json_object"}
+    if options.tools:
+        kwargs["tools"] = options.tools
+        kwargs["tool_choice"] = "auto"
+    kwargs.update(model_call_kwargs(model))
+    if options.extra_body:
+        kwargs["extra_body"] = options.extra_body
+    resp = await client.chat.completions.create(**kwargs)
+    return resp.choices[0].message
+
+
+T = TypeVar("T", bound=BaseModel)
+
+
+def parse_json_reply(message: Any, schema: type[T], *, raise_errors: bool = False) -> Optional[T]:
+    """A JSON-mode reply validated into ``schema``; ``None`` on any failure (or raise, if asked).
+
+    ``raise_errors`` lets a caller that reports *why* parsing failed keep today's exception type —
+    ``json.JSONDecodeError`` for non-JSON — instead of a generic ``None``.
+    """
+    try:
+        return schema.model_validate(json.loads(getattr(message, "content", None) or "{}"))
+    except (ValueError, PydanticValidationError):
+        if raise_errors:
+            raise
+        return None
+
+
+def assistant_message_dict(message: Any) -> dict:
+    """An assistant message (with any tool calls) as a messages-list dict, for the next request."""
+    out: dict[str, Any] = {"role": "assistant", "content": message.content or ""}
+    if getattr(message, "tool_calls", None):
+        out["tool_calls"] = [
+            {"id": tc.id, "type": "function",
+             "function": {"name": tc.function.name, "arguments": tc.function.arguments}}
+            for tc in message.tool_calls
+        ]
+    return out

@@ -9,11 +9,11 @@ server (P24), so both transports behave identically by construction.
 
 from __future__ import annotations
 
-from chennai_platform.contracts import HealthResponse, ReadyResponse, ToolInvokeRequest
+from chennai_platform.contracts import ToolInvokeRequest
 from chennai_platform.contracts.faults import FAULT_HEADER
 from chennai_platform.observability import get_logger
-from chennai_platform.shared import CORRELATION_HEADER, new_correlation_id
-from chennai_platform.shared.errors import ChennAIError
+from chennai_platform.shared import CORRELATION_HEADER
+from chennai_platform.shared.service import correlation_id_of, install_common
 from fastapi import FastAPI, Path, Request
 from fastapi.responses import JSONResponse
 
@@ -41,35 +41,7 @@ def _descriptor(spec: ToolSpec) -> dict:
 def create_app() -> FastAPI:
     app = FastAPI(title="ChennAI Shared MCP Gateway", version="0.1.0")
 
-    @app.middleware("http")
-    async def correlation_mw(request: Request, call_next):
-        cid = request.headers.get(CORRELATION_HEADER) or new_correlation_id()
-        request.state.correlation_id = cid
-        response = await call_next(request)
-        response.headers[CORRELATION_HEADER] = cid
-        return response
-
-    @app.exception_handler(ChennAIError)
-    async def chennai_error_handler(request: Request, exc: ChennAIError):
-        cid = getattr(request.state, "correlation_id", new_correlation_id())
-        return JSONResponse(
-            status_code=exc.http_status,
-            content=exc.to_error_response(cid).model_dump(),
-            headers={CORRELATION_HEADER: cid},
-        )
-
-    @app.get("/health", response_model=HealthResponse)
-    async def health():
-        return HealthResponse(status="ok", service="mcp-gateway")
-
-    @app.get("/ready", response_model=ReadyResponse)
-    async def ready():
-        checks = {"registry": len(TOOLS) > 0}
-        ok = all(checks.values())
-        return JSONResponse(
-            status_code=200 if ok else 503,
-            content=ReadyResponse(ready=ok, service="mcp-gateway", checks=checks).model_dump(),
-        )
+    install_common(app, "mcp-gateway", ready_checks={"registry": lambda: len(TOOLS) > 0})
 
     @app.get("/tools")
     async def list_tools(agent: str | None = None):
@@ -81,7 +53,7 @@ def create_app() -> FastAPI:
         body: ToolInvokeRequest,
         tool_name: str = Path(...),
     ):
-        cid = body.correlation_id or getattr(request.state, "correlation_id", new_correlation_id())
+        cid = body.correlation_id or correlation_id_of(request)
         request.state.correlation_id = cid
         outcome = await execute_tool(
             tool_name, body.arguments, body.agent, cid, fault=request.headers.get(FAULT_HEADER)

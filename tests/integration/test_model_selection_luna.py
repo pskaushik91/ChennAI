@@ -9,8 +9,9 @@ Live counterparts (they cover what a double cannot — that the provider still b
 ``scripts/live_model_check.py`` (``make model-check``) and the Luna turn in ``scripts/live_smoke.py``.
 
 Self-falsification: delete ``**model_call_kwargs(model)`` from any single call site in
-``agents/_runtime/loop.py`` and ``test_every_luna_call_sends_reasoning_effort_none`` fails. Verified
-by hand against loop.py:428 before this was committed.
+``chennai_platform.shared.llm.chat_complete`` (since T4.2 the one call site — P69) and
+``test_every_luna_call_sends_reasoning_effort_none`` fails. Verified
+by hand against the pre-T4.2 ``loop.py:428`` before this was committed.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from chennai_platform.contracts import AgentResult, AgentStatus
 from agents._runtime.resolver import RegistryResolver
 from agents.load import load_agent_module
 from agents.orchestrator import orchestrator as orch
+from tests._helpers import answer_via
 
 pytestmark = pytest.mark.anyio
 
@@ -85,7 +87,7 @@ def _nse_script():
 
 async def test_every_luna_call_sends_reasoning_effort_none():
     llm = KwargCapturingLLM(_nse_script())
-    result = await load_agent_module("nse-stress").answer(
+    result = await answer_via(load_agent_module("nse-stress"),
         question="Is our Goldman Sachs stress exposure within limits?",
         history=None, llm=llm, model=LUNA, correlation_id="luna-cid-1",
     )
@@ -102,7 +104,7 @@ async def test_every_luna_call_sends_reasoning_effort_none():
 async def test_nano_calls_are_left_completely_untouched():
     """Proves the shim is model-keyed rather than a blanket parameter on every request."""
     llm = KwargCapturingLLM(_nse_script())
-    result = await load_agent_module("nse-stress").answer(
+    result = await answer_via(load_agent_module("nse-stress"),
         question="Is our Goldman Sachs stress exposure within limits?",
         history=None, llm=llm, model=NANO, correlation_id="nano-cid-1",
     )
@@ -120,8 +122,8 @@ def recording_specialists(monkeypatch):
     calls: list[tuple[str, str]] = []
 
     def fake_load(name):
-        async def answer(question, history, llm, model, correlation_id, gateway=None,
-                         resolver=None, memory_context=None, **kw):
+        async def answer(request, ctx, guard=None):
+            model, correlation_id = ctx.model_for(name, request), ctx.correlation_id
             calls.append((name, model))
             return AgentResult(agent=name, status=AgentStatus.OK, claims=[], warnings=[],
                                limitations=[], correlation_id=correlation_id,

@@ -8,8 +8,8 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P66 — endpoints, timeouts and paths live in `config/services.toml`, read on demand; domain constants have one owner.
-- **In progress:** the refactor in `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` — Phases 0–1 done (P64–P66); Phase 2 next.
+- **Latest recorded decision:** P69 — the harness is split by responsibility over typed run state, one LLM call site and one tool loop; stdio errors are structured results.
+- **In progress:** the refactor in `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` — Phases 0–4 done (P64–P69); Phase 5 next.
 - **Open external blockers:** the model provider's credit balance is exhausted (429 `credit_balance_exhausted`); live checks cannot run — see the Phase 1 refactor entry.
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
   a forward-looking record, never guidance for a current change.
@@ -51,6 +51,9 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — the grounding audit dialog paints above the app | — | `P63` |
 | Post-Phase-4 — refactor Phase 0: baseline, pins, one import path, structural guards | — | `P64`, `P65` |
 | Post-Phase-4 — refactor Phase 1: settings in config, constants with one owner | — | `P66` |
+| Post-Phase-4 — refactor Phase 2: one scaffold, one HTTP helper, framework dependencies | — | `P67` |
+| Post-Phase-4 — refactor Phase 3: one roster, importable specialists | — | `P68` |
+| Post-Phase-4 — refactor Phase 4: the harness | — | `P69` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1156,3 +1159,88 @@ same 18 failed as the Phase 0 baseline, every one a `RateLimitError` limitation 
   no live turn can pass until it is topped up. Not run for that reason: `make gate`, `make eval-live`,
   and the 18 live-model browser specs (including those using the refactored `e2e/helpers.ts`, whose
   model-free half passes). Re-run all three once the balance is restored.
+
+## Post-Phase-4 — refactor Phase 2: one scaffold, one HTTP helper, framework dependencies (P67)
+
+Phase 2 of `CODE_REFACTOR_IMPLEMENTATION_PLAN.md`. All nine FastAPI apps now use
+`shared/service.py::install_common`, and a framework 422 on the simulators, gateway and retrieval is
+the canonical `VALIDATION_ERROR` envelope; the API's 422 body is byte-identical (T2.1, **BUG-1**).
+`shared/http.py` builds every httpx client, and `RetrievalClient` returns typed contract models or
+`None`, so a schema-invalid body is "no result" (T2.2). The six simulators take their connection from
+an async `Depends(db.get_conn)` and their dates as `IsoDate`, with routes on an `APIRouter`; an empty
+database is a 503 instead of an envelope dated 1970 (T2.3, **BUG-8**). The gateway's `execute_tool`
+is four named steps, and the stdio server reads its identity in `main()` (T2.4). The knowledge layer
+has one embedder module, which logs its lexical-only fallback, and `transform` is split by node
+family over a `NodeRow` (T2.5, **BUG-12** for the embedder). `gen_artifacts.py` now reads routes from
+OpenAPI.
+
+Verified: `make test` 524 passed, 1 skipped (the same S9 skip); `make ui-test` 120 passed; `make lint`,
+`make test-structure`, `make test-contract`, `make eval-fast`, `make gen-check` and
+`make typecheck-ui` clean. Prompt snapshots unchanged; `transform` output byte-identical. The
+structure allowlist fell from 81 entries to 68. With the stack down, `make test` failed the same
+nine `ConnectError` tests as the baseline. Playwright gave 32 passed and 18 failed; the 18 are the
+baseline's specs, each failing on a `RateLimitError`. Details in **P67**.
+
+### External blockers
+- The model provider still fails live turns (`make gate`: `RateLimitError` on the first turn; see
+  the Phase 1 entry). Not run for that reason: `make eval-live` and the live-model browser specs.
+
+## Post-Phase-4 — refactor Phase 3: one roster, importable specialists (P68)
+
+Phase 3 of `CODE_REFACTOR_IMPLEMENTATION_PLAN.md`. `agents/roster.py` is the one list of
+specialists, holding name, label, purpose, keywords and module path. Its three explicit orders
+(display, routing precedence, prompt) keep today's routing and prompt text exactly. Keyword routing,
+the router prompt, the manifest, the evaluator roster, the API's model allowlist, `gen_artifacts.py`
+and a new generated `roster.generated.ts` for the UI all derive from it. The evaluator→orchestrator
+import cycle is gone (T3.1). The four hyphenated specialist directories were renamed to importable
+packages; agent names are unchanged, and `load_agent_module` is `importlib.import_module` (T3.2).
+
+Verified:
+- `make test`: 552 passed, 1 skipped (the same S9 skip).
+- `make ui-test`: 120 passed.
+- `make lint`, `make test-structure`, `make test-contract`, `make eval-fast`, `make gen-check` and
+  `make typecheck-ui`: clean.
+- Pinned `classify()` results, prompt snapshots and the other generated artifacts: unchanged.
+- Structure allowlist: down from 68 entries to 58.
+- With the stack down, `make test` failed the same nine `ConnectError` tests as the baseline.
+- Playwright: 32 passed and 18 failed; the 18 are exactly Phase 2's list, each a `RateLimitError`.
+
+Details in **P68**.
+
+### External blockers
+- The model provider's live-turn failure (`RateLimitError`; see the Phase 1 and Phase 2 entries) is
+  unchanged.
+
+## Post-Phase-4 — refactor Phase 4: the harness (P69)
+
+Phase 4 of `CODE_REFACTOR_IMPLEMENTATION_PLAN.md`.
+- `TurnRequest` / `RunContext` carry run state as two typed arguments (T4.1).
+- Every chat completion goes through `shared.llm.chat_complete` (T4.2).
+- The data loop, narration and the orchestrator's enrichment share one `run_tool_loop` (T4.3).
+- `loop.py` became `harness.py` (five named steps) plus `spec.py`, `tools.py`, `narration.py` and a
+  generic `results.py`. The credit-risk persona and the shared claim builders moved to
+  `agents/domain/` (T4.4).
+- The gateway client is a package with a `GatewayClient` Protocol, and stdio errors are structured
+  `isError` results (T4.5).
+- Each specialist is its data plus `specialist_entry(SPEC)`, and a failed tool names the system
+  that serves it (T4.6, **BUG-5**).
+- The evaluator runs on `Roster` / `EvaluatorDeps` with one function per check (T4.7).
+
+Fail-soft LLM paths now log the exception type (BUG-12). BUG-5 is the only observable change: a
+19-turn wire transcript, every request plus the final result, matches the pre-Phase-4 tree except
+for the three re-attributed limitations, and the prompt snapshots are unchanged.
+
+Verified:
+- `make test`: 590 passed, 1 skipped (the same S9 skip).
+- `make ui-test`: 120 passed.
+- `make lint`, `make test-structure`, `make eval-fast`, `make gen-check` and `make typecheck-ui`:
+  clean.
+- Structure allowlist: down from 58 entries to 22.
+- With the stack down, `make test` failed the same nine `ConnectError` tests as the baseline.
+- Playwright: 32 passed and 18 failed; the 18 are the baseline's specs, each a `RateLimitError`.
+
+Details in **P69**.
+
+### External blockers
+- The model provider's live-turn failure (`RateLimitError`; see the Phase 1–3 entries) is
+  unchanged.

@@ -95,7 +95,15 @@ On stdio the client holds **one persistent server process per agent identity** (
 `GATEWAY_AGENT` is fixed for a process (it is the pool key) while the **correlation ID travels per
 call** in the MCP request's `_meta.correlationId` — the stdio analogue of HTTP's `X-Correlation-ID`.
 Reading it from the process environment would pin every turn to the first one's ID.
-`GATEWAY_CORRELATION_ID` remains only as the single-turn fallback. The API's lifespan owns session
+`GATEWAY_CORRELATION_ID` remains only as the single-turn fallback. Both are read through
+`load_settings()` in `stdio_server.main()` and passed to `build_server(agent, correlation_fallback)`.
+A failed call is returned as an `isError` `CallToolResult` whose text is the bare error envelope
+(T4.5, P69), so the client reads it with `json.loads`; only the MCP SDK's own pre-validation message
+("Input validation error: …") is sniffed, in the client's one named function `_sdk_error_code`;
+nothing is read or built at import (T2.4). `invoke.execute_tool` is four named steps —
+`_lookup` → `_parse_input` → `_call_upstream` → `_to_outcome` — each writing the one audit record
+when it ends the call; HTTP plumbing (`async_client`, `correlation_headers`, `safe_json`,
+`parse_error`) and the error envelope (`error_body`) come from `chennai_platform.shared`. The API's lifespan owns session
 shutdown; a dropped session respawns on the next call.
 
 Knowledge retrieval is **not** wrapped here — agents call

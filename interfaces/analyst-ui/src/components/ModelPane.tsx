@@ -1,17 +1,8 @@
 import { useRef } from "react";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import type { AgentModel, AgentModels, ModelsInfo } from "../types";
+import { AGENT_LABELS } from "../roster.generated";
 import { ALLOWED_MODELS, DEFAULT_MODEL, MODEL_AGENTS } from "../types";
-
-const AGENT_LABELS: Record<string, string> = {
-  orchestrator: "Orchestrator",
-  "nse-stress": "NSE / Stress",
-  limmon: "LimMon Limits",
-  jira: "JIRA",
-  "capital-rwa": "Capital & RWA",
-  "gsst-hvar": "GSST / HVAR",
-  "release-notes": "Release Notes",
-};
 
 /** Display name for a model id, derived rather than tabulated — a new model in
  *  `config/models.toml` must not need a matching edit here (P61). */

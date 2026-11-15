@@ -30,8 +30,10 @@ import anyio
 import pytest
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
 
-from agents._runtime import loop as runtime_loop
+from agents._runtime import RunContext, TurnRequest, run_agent
 from agents._runtime.results import material_findings_directive
+from agents._runtime.tools import calculator_tool
+from agents.domain.persona import CALCULATOR_FIELD_HINT
 from agents.evaluator import evaluator as evaluator_mod
 from agents.evaluator import roster as evaluator_roster
 from agents.load import load_agent_module
@@ -111,25 +113,28 @@ def _two_agent_results() -> tuple[list[AgentResult], list[str]]:
 
 
 # ---- accessors: the ONE place a later move edits -----------------------------------------------
+def _ctx(llm: _RecordingLLM) -> RunContext:
+    return RunContext(correlation_id="snap-1", llm=llm, default_model="snapshot-model",
+                      gateway=_FakeGateway(), resolver=None)
+
+
 async def _sent_specialist_system(name: str) -> str:
     spec = load_agent_module(name).build_spec()
     llm = _RecordingLLM()
-    await runtime_loop.run_agent(spec, "hello", None, llm, "snapshot-model", _FakeGateway(),
-                                 None, "snap-1")
+    await run_agent(spec, TurnRequest("hello"), _ctx(llm))
     return llm.calls[0]["messages"][0]["content"]
 
 
 async def _sent_resolve_tool() -> str:
     spec = load_agent_module("jira").build_spec()
     llm = _RecordingLLM()
-    await runtime_loop.run_agent(spec, "hello", None, llm, "snapshot-model", _FakeGateway(),
-                                 None, "snap-1")
+    await run_agent(spec, TurnRequest("hello"), _ctx(llm))
     resolve = [t for t in llm.calls[0]["tools"] if t["function"]["name"] == "resolve_counterparty"]
     return json.dumps(resolve[0], indent=2, sort_keys=True)
 
 
 async def _calculator_tool() -> str:
-    return json.dumps(runtime_loop._CALCULATOR_TOOL, indent=2, sort_keys=True)
+    return json.dumps(calculator_tool(CALCULATOR_FIELD_HINT).descriptor, indent=2, sort_keys=True)
 
 
 async def _conversation_system() -> str:

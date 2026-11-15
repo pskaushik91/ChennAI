@@ -6,19 +6,12 @@ HVAR data is seeded STALE (F3): its provenance carries data_quality=STALE, surfa
 
 from __future__ import annotations
 
-from chennai_platform.contracts import AgentResult, Claim, DataQuality
+from chennai_platform.contracts import Claim, DataQuality
 from chennai_platform.shared import format_usd_billions
 
-from agents._runtime import (
-    AgentSpec,
-    RegistryResolver,
-    ToolFirstGuard,
-    build_standard_result,
-    fx_rate_claims,
-    make_gateway_client,
-)
-from agents._runtime.gateway import ToolInvocation
-from agents._runtime.loop import run_agent
+from agents._runtime import specialist_entry
+from agents.domain.claims import fx_rate_claims
+from agents.domain.persona import credit_risk_spec
 from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "gsst-hvar"
@@ -107,22 +100,13 @@ def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
     return claims, warnings
 
 
-def _build_result(guard: ToolFirstGuard, invocations: list[ToolInvocation], correlation_id: str):
-    return build_standard_result(guard, invocations, [HVAR_TOOL, GSST_TOOL, DESK_RWA_TOOL, FX_TOOL],
-                                 _build_claims, NUDGE, "Marina Data")
+SPEC = credit_risk_spec(
+    name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
+    gateway_tool_names=(HVAR_TOOL, GSST_TOOL, DESK_RWA_TOOL, FX_TOOL,
+                            GatewayTool.SCENARIO, GatewayTool.METADATA),
+    data_tools=(HVAR_TOOL, GSST_TOOL, DESK_RWA_TOOL, FX_TOOL),
+    claim_builder=_build_claims, nudge=NUDGE, source_display="Marina Data",
+    capability_message=CAPABILITY_MESSAGE,
+)
 
-
-def build_spec() -> AgentSpec:
-    return AgentSpec(
-        name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
-        gateway_tool_names=[HVAR_TOOL, GSST_TOOL, DESK_RWA_TOOL, FX_TOOL,
-                            GatewayTool.SCENARIO, GatewayTool.METADATA],
-        result_builder=_build_result, capability_message=CAPABILITY_MESSAGE,
-    )
-
-
-async def answer(question, history, llm, model, correlation_id, gateway=None, resolver=None,
-                 guard=None, memory_context=None) -> AgentResult:
-    return await run_agent(build_spec(), question, history, llm, model,
-                           gateway or make_gateway_client(),
-                           resolver or RegistryResolver(), correlation_id, guard, memory_context)
+answer, build_spec = specialist_entry(SPEC)

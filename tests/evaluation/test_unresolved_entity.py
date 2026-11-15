@@ -8,7 +8,7 @@ confident answer with a "Limit status" section derived entirely from MadRisk's u
 threshold, and nothing anywhere told the reader that the limits system had never been consulted.
 
 Root rule 3 requires the limitation be reported. The cause was narrow: a failed
-``resolve_counterparty`` returned early in ``_execute_tool_call`` without recording an invocation,
+``resolve_counterparty`` returned early in ``_execute_tool_call`` (pre-T4.4 ``loop.py``) without recording an invocation,
 so ``build_standard_result`` could not distinguish "tried and could not identify the entity" from
 "was never asked a data question" and returned the greeting-shaped ``OK, [], [], []``.
 
@@ -24,6 +24,7 @@ from recording import EvalTrace
 from agents._runtime import RegistryResolver
 from agents.load import load_agent_module
 from agents.orchestrator.orchestrator import run_orchestrator
+from tests._helpers import answer_via
 
 pytestmark = pytest.mark.anyio
 
@@ -56,7 +57,7 @@ def test_the_fixture_name_really_is_unresolvable():
 async def _answer_with_failed_resolution(agent_name: str, tool_plan):
     """Run one specialist whose only tool call is a resolution that cannot succeed."""
     module = load_agent_module(agent_name)
-    return await module.answer(
+    return await answer_via(module, 
         question=f"What is {UNRESOLVABLE}'s limit status?",
         history=None,
         llm=EvalLLM(tool_plan={agent_name: tool_plan}),
@@ -109,7 +110,7 @@ async def test_recovery_after_a_failed_resolution_still_succeeds():
 async def test_an_off_topic_turn_is_still_a_plain_ok():
     """The greeting/off-topic path must be untouched: no tool attempted, no limitation invented."""
     module = load_agent_module("limmon")
-    result = await module.answer(
+    result = await answer_via(module, 
         question="hello, what can you do?", history=None, llm=EvalLLM(), model="none",
         correlation_id="offtopic", gateway=FakeGateway(_CANNED), resolver=RegistryResolver(),
         memory_context=None,

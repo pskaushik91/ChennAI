@@ -18,7 +18,7 @@ from chennai_platform.contracts import ToolCallRecord
 from .gateway import ToolInvocation
 from .tools import RuntimeTool
 
-#: Tools the runtime synthesizes rather than fetching through the gateway (loop.py).
+#: Tools the runtime synthesizes rather than fetching through the gateway (``tools.py``).
 RUNTIME_TOOLS = frozenset(RuntimeTool)
 
 

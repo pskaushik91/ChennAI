@@ -8,20 +8,12 @@ from __future__ import annotations
 
 from typing import Optional
 
-from chennai_platform.contracts import AgentResult, Claim, DataQuality
+from chennai_platform.contracts import Claim, DataQuality
 from chennai_platform.shared import format_pct, format_usd_billions
 
-from agents._runtime import (
-    AgentSpec,
-    RegistryResolver,
-    ToolFirstGuard,
-    build_standard_result,
-    fx_rate_claims,
-    hierarchy_status_rollup,
-    make_gateway_client,
-)
-from agents._runtime.gateway import ToolInvocation
-from agents._runtime.loop import run_agent
+from agents._runtime import specialist_entry
+from agents.domain.claims import fx_rate_claims, hierarchy_status_rollup
+from agents.domain.persona import credit_risk_spec
 from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "limmon"
@@ -164,21 +156,12 @@ def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
     return claims, warnings
 
 
-def _build_result(guard: ToolFirstGuard, invocations: list[ToolInvocation], correlation_id: str):
-    return build_standard_result(guard, invocations, [STATUS_TOOL, BREACHES_TOOL, AUDIT_TOOL, FX_TOOL],
-                                 _build_claims, NUDGE, "LimMon")
+SPEC = credit_risk_spec(
+    name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
+    gateway_tool_names=(STATUS_TOOL, BREACHES_TOOL, AUDIT_TOOL, FX_TOOL, GatewayTool.METADATA),
+    data_tools=(STATUS_TOOL, BREACHES_TOOL, AUDIT_TOOL, FX_TOOL),
+    claim_builder=_build_claims, nudge=NUDGE, source_display="LimMon",
+    capability_message=CAPABILITY_MESSAGE,
+)
 
-
-def build_spec() -> AgentSpec:
-    return AgentSpec(
-        name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
-        gateway_tool_names=[STATUS_TOOL, BREACHES_TOOL, AUDIT_TOOL, FX_TOOL, GatewayTool.METADATA],
-        result_builder=_build_result, capability_message=CAPABILITY_MESSAGE,
-    )
-
-
-async def answer(question, history, llm, model, correlation_id, gateway=None, resolver=None,
-                 guard=None, memory_context=None) -> AgentResult:
-    return await run_agent(build_spec(), question, history, llm, model,
-                           gateway or make_gateway_client(),
-                           resolver or RegistryResolver(), correlation_id, guard, memory_context)
+answer, build_spec = specialist_entry(SPEC)

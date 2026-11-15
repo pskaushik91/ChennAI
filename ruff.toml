@@ -66,20 +66,11 @@ max-complexity = 12
 
 # ---- Offenders that existed at T0.4. These mirror tests/structure/allowlist.toml: each line names
 # the task that removes it, and must shrink as those tasks land — never grow without an ADR. -------
-# Env reads at import time (R-02). T1.1 removed most; gateway.py keeps a TID251 noqa on its
+# Env reads at import time (R-02). T1.1 removed most; gateway/stdio.py keeps a TID251 noqa on its
 # `dict(os.environ)` stdio child-env passthrough.
-"agents/_runtime/gateway.py" = ["PLC0415"]                     # lazy `mcp` imports → T4.5
-"agents/evaluator/evaluator.py" = ["PLR0913"]                  # → T4.7
 "agents/orchestrator/orchestrator.py" = ["PLR0913", "PLR0915", "C901"]  # sizes → T5.x
-"knowledge/atlatica/ingestion/ingest.py" = ["PLC0415", "PLR0913", "C901"]  # sizes → T2.5
-"mcp/shared-gateway/gateway_app/stdio_server.py" = ["TID251"]  # → T2.4
 # Circular / lazy imports (R-22) → T3.1; other lazy imports → the task that owns the module.
-"agents/evaluator/roster.py" = ["PLC0415"]
-"mcp/shared-gateway/gateway_app/invoke.py" = ["PLC0415"]       # → T2.4
-"knowledge/atlatica/retrieval/main.py" = ["PLC0415", "PLR0915", "C901"]  # → T2.1 / T2.5
 # Wide or long functions (R-31, R-33).
-"agents/_runtime/loop.py" = ["PLR0913"]                        # → T4.4
-"agents/*/agent.py" = ["PLR0913", "C901"]                      # → T4.6
 "data/canonical/loader.py" = ["C901"]                          # unowned in the plan; see P65
 "interfaces/api/api_app/main.py" = ["PLR0915", "C901"]         # → T6.1
 "scripts/eval_live.py" = ["PLR0915"]                           # → T1.4

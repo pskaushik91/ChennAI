@@ -35,7 +35,16 @@ Runtime consumers: the [MCP gateway](../mcp/CLAUDE.md) only, plus
   `/health` + `/ready` outside it, the response envelope on every data response, the deterministic
   error shape (unknown ID → `NOT_FOUND`, bad param → `VALIDATION_ERROR`), pagination, and
   correlation-ID echo. `source_system` in the envelope must equal the canonical `source_system_id`.
-- **Never fabricate a zero.** An unknown counterparty/date/period is `NOT_FOUND`.
+- **Never fabricate a zero.** An unknown counterparty/date/period is `NOT_FOUND`; a database with no
+  loaded data is `503 UPSTREAM_UNAVAILABLE` (`require_anchor`), never an envelope dated 1970 (BUG-8).
+- **Scaffold, not copy-paste (T2.1, T2.3).** `create_app` is wiring only: `install_common(...,
+  fault_injection=True)` from `chennai_platform.shared.service` supplies correlation, the fault hook,
+  both error handlers (a framework 422 is the canonical `VALIDATION_ERROR` envelope) and
+  `/health` + `/ready`; routes live on a module-level `APIRouter`. Each route takes its connection
+  as `conn: Conn` — `Depends(db.get_conn)`, an **async** generator so the connection stays on the
+  event-loop thread the async routes use (sqlite3 refuses cross-thread use). Dates are
+  `as_of_date: IsoDate = None` (a `str` pattern, deliberately not `datetime.date`). `connect` /
+  `db_ready` / `get_conn` stay per service by design: services share no code but `platform`.
 - **Date resolution is latest-on-or-before** (P20) across every date-stamped system, including
   marina's period resolution (P42) — an unknown historical period must not silently return newer
   data. Period-scoped marina responses report the *resolved period's* end date in the envelope, not

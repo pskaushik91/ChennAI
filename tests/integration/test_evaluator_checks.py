@@ -17,6 +17,7 @@ from chennai_platform.contracts import (
 )
 
 from agents.evaluator import code_checks
+from tests._helpers import evaluate
 
 
 def _claim(tool: str = "credit_risk.get_nse", **over) -> Claim:
@@ -136,7 +137,6 @@ def test_a_clean_turn_reports_no_failures():
 async def test_a_failed_code_check_caps_the_verdict_even_if_the_model_says_grounded():
     from types import SimpleNamespace
 
-    from agents.evaluator import evaluate_grounding
 
     class _Optimist:
         def __init__(self):
@@ -148,7 +148,7 @@ async def test_a_failed_code_check_caps_the_verdict_even_if_the_model_says_groun
 
     r = _result(claims=[_claim()], tool_calls=[_call("limits.get_status", ok=False)],
                 limitations=[])
-    v = await evaluate_grounding(question="q", result=r, llm=_Optimist(), model="m")
+    v = await evaluate(question="q", result=r, llm=_Optimist(), model="m")
     assert v.status.value == "PARTIALLY_GROUNDED"
 
 

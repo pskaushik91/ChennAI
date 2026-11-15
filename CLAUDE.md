@@ -45,7 +45,7 @@ component**, and only then (§9).
 | [services/](services/CLAUDE.md) | The six REST source-system simulators (ports in `config/services.toml`) | Changing a simulator's routes, data or envelope |
 | [knowledge/](knowledge/CLAUDE.md) | Atlatica — libSQL-graph ingestion and the retrieval service (8200) | Touching the knowledge graph, entity resolution or lineage |
 | [mcp/](mcp/CLAUDE.md) | The shared gateway (8300) — the only agent-facing adapter to the REST systems | Adding, renaming or rescoping a tool; either transport |
-| [agents/](agents/CLAUDE.md) | The orchestrator, the six specialists, and the shared agent runtime | Touching the runtime, a specialist, routing, or narration prompts |
+| [agents/](agents/CLAUDE.md) | The orchestrator, the six specialists (listed once, in `agents/roster.py`), and the shared agent runtime | Touching the runtime, a specialist, routing, or narration prompts |
 | [interfaces/](interfaces/CLAUDE.md) | The public query API (8400) and the chat web application (5173) | Changing the chat contract, an API route, or anything the user sees |
 | [memory/](memory/CLAUDE.md) | The per-conversation chat-memory libSQL graph, orchestrated by the API | Changing conversation memory or its schema |
 | [tests/](tests/CLAUDE.md) | Contract, integration, and evaluation suites plus live-LLM and browser acceptance, and the end-to-end acceptance checklist | Choosing which suite to run; running final acceptance |

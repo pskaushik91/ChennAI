@@ -3,11 +3,28 @@
 
 ## What it is
 The agent layer: one **orchestrator** plus six scoped specialists, all thin over the shared runtime in
-`_runtime/` (the tool-first loop, gateway client, resolver, guard, result assembly). Credit-risk
+`_runtime/` (T4.4, P69): `harness.py` (`run_agent` — five named steps), `spec.py` (`AgentSpec`,
+`BuiltResult`), `context.py` (`TurnRequest`, `RunContext` — run state as two typed arguments),
+`tool_loop.py` (the ONE bounded tool loop, used by the data loop, narration and the orchestrator's
+enrichment), `tools.py` (the synthetic `resolve_counterparty` / `calculate` tools and gateway →
+OpenAI tool conversion), `narration.py`, `results.py` (generic assembly only), `gateway/` (types +
+the HTTP and stdio transports), the resolver and the guard. The harness holds **no credit-risk
+default**: the persona, the calculator's field hint and the failed-tool labeller arrive on the spec
+from `domain/persona.py::credit_risk_spec`, and shared claim builders live in `domain/claims.py`.
+A specialist module is data plus `answer, build_spec = specialist_entry(SPEC)`; `answer(request,
+ctx, guard=None)`. Every LLM call goes through `chennai_platform.shared.llm.chat_complete`. Credit-risk
 constants live once in `domain/` (P66): `thresholds.py` (the utilization bands and
 `utilization_flag` / `severity_for`), `tool_names.py` (every tool-name string as a `StrEnum`;
 `RuntimeTool` itself sits in `_runtime/tools.py` because the harness may not import `domain/`), and
-`labels.py` (source-system labels). Import them; never restate a band, a label or a tool name. A specialist is
+`labels.py` (source-system labels). Import them; never restate a band, a label or a tool name.
+**`roster.py` is the one list of agents** (T3.1, P68): each `AgentInfo` carries the wire `name`
+(`"nse-stress"`), UI `label`, router `purpose`, routing `keywords` and importable `module`
+(`agents.nse_stress.agent`), plus three explicit orders — `ROSTER` (display), `ROUTE_ORDER`
+(keyword precedence) and `PROMPT_ORDER` (router prompt, manifest, evaluator). Routing, the API's
+model allowlist, `make gen` and the UI's `roster.generated.ts` all derive from it; never list the
+agents anywhere else (`tests/structure/test_roster.py`). Specialist directories are plain packages
+with underscores; `agents.load.load_agent_module(name)` is `importlib.import_module` of the
+roster's module path (T3.2). A specialist is
 its system prompt + tool scope + domain rules; `agent.py::build_spec()` is the authoritative statement
 of what tools it holds.
 
@@ -62,7 +79,8 @@ directly, and never to each other (only the orchestrator composes).
 10. **Prefer popular, well-supported libraries** over hand-rolled code.
 
 **Async & ordering (P45):** `run_agent` and every specialist `answer()` are coroutines. Tool calls
-*within* one agent stay sequential deliberately — `results.py` builds P41 trend claims by index across
+*within* one agent stay sequential deliberately (`run_tool_loop` dispatches in model order, one at a
+time) — `results.py` builds P41 trend claims by index across
 `guard.get_all(tool)`, so `record_success` ordering is load-bearing. Cross-agent parallelism is the
 orchestrator's job.
 
@@ -71,7 +89,7 @@ Tool scopes live in `build_spec()` and are published, generated, in
 [docs/contracts/tool-catalogue.md](../docs/contracts/tool-catalogue.md). Below are the domain rules
 that are *not* derivable from code.
 
-### `nse-stress/` — the primary workhorse
+### `nse_stress/` (`nse-stress`) — the primary workhorse
 NSE, utilization vs approved limits, intraday moves, stressed exposure under a named scenario.
 - **Thresholds: utilization > 85% → WARNING, > 100% → BREACH**, always evaluated on the **USD**
   figure, computed in code (`domain/thresholds.py`) and inserted as structured claims for the LLM to narrate.
@@ -96,9 +114,9 @@ Tickets, epics, sprints, blockers, and Confluence-style documents with comments.
 - **Include ticket keys in every response** for traceability; blocker reasons come from the data,
   never inferred.
 - **Strictly read-only** — never create, modify, or delete a ticket. Release-note compilation belongs
-  to `release-notes/`.
+  to `release_notes/`.
 
-### `capital-rwa/` — capital adequacy & RWA, including movement (D2, D12)
+### `capital_rwa/` (`capital-rwa`) — capital adequacy & RWA, including movement (D2, D12)
 The source docs describe two agents (Capital & RWA, and "RWA Movement" — one diagram's "RNA" is a
 recorded typo). They are **merged here**: near-identical tool scopes would have created orchestrator
 routing ambiguity.
@@ -110,13 +128,13 @@ routing ambiguity.
 - Comparing a ratio to a stored regulatory-minimum reference is data presentation. **Never phrase it
   as a compliance determination** — present numbers; "Compliant/Non-compliant" is out of scope.
 
-### `gsst-hvar/` — market risk
+### `gsst_hvar/` (`gsst-hvar`) — market risk
 GSST stressed-P&L aggregates and Historical VaR per portfolio.
 - **Identify scenario name and vintage** in every scenario answer; P&L signed (losses negative).
 - **Distinguish GSST (forward stress) from HVAR (historical)**, and both from NSE credit exposure.
 - **Never predict future market movements.**
 
-### `release-notes/` — changelogs
+### `release_notes/` (`release-notes`) — changelogs
 - **Categorize as Feature / Bug Fix / Enhancement / Known Issue** using the seeded categories, in
   plain business language, with a ticket reference on every item.
 - **Include only changes present in the data** — never an assumed or "probably shipped" item.
@@ -140,7 +158,7 @@ Not a specialist: no MCP scope, no `AGENT_SCOPES` entry, calls no tools.
 - **Fail-soft:** a timeout, provider error or unparseable reply costs the *opinion*; the code checks
   still ship. `CancelledError` is re-raised. Skipped only when a turn has no claims **and** no tool
   calls — not the same as "conversational", since a FAILED data turn made calls and is worth checking.
-- Its roster is built inside `agents/` (`_AGENT_PURPOSE` + each `build_spec()`), never from
+- Its roster is built inside `agents/` (`agents.roster` + each `build_spec()`), never from
   `gateway_app.registry`, which is another component's internal module. The prompt stays under
   `MAX_PROMPT_CHARS`; at 13.7k a live evaluation took 96s (P60).
 

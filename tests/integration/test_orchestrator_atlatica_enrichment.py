@@ -20,6 +20,7 @@ from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQual
 from agents._runtime import RegistryResolver
 from agents.orchestrator import knowledge_tools
 from agents.orchestrator import orchestrator as orch
+from tests._helpers import retrieval_models
 
 pytestmark = pytest.mark.anyio
 
@@ -33,28 +34,28 @@ class FakeRetrieval:
         return None  # no alias resolution needed in these tests
 
     async def search_concepts(self, q):
-        return {"status": "OK", "as_of_date": "2026-07-01", "items": [
+        return retrieval_models.search([
             {"concept_id": "ATTR-NSE", "kind": "Attribute", "name": "NSE",
-             "definition": "Net Settlement Exposure — netted counterparty exposure."}]}
+             "definition": "Net Settlement Exposure — netted counterparty exposure."}])
 
     async def concept_detail(self, concept_id):
-        return {"concept_id": concept_id, "name": "NSE", "kind": "Attribute",
-                "definition": "Net Settlement Exposure.", "domain": "Credit Risk",
-                "owner": "Credit Risk Steward", "attribute_data_quality": "COMPLETE",
-                "physical_names": ["nse_usd"], "as_of_date": "2026-07-01"}
+        return retrieval_models.concept(
+            concept_id=concept_id, name="NSE", kind="Attribute",
+            definition="Net Settlement Exposure.", domain="Credit Risk",
+            owner="Credit Risk Steward", attribute_data_quality="COMPLETE",
+            physical_names=["nse_usd"])
 
     async def lineage(self, concept_id, direction="upstream"):
-        return {"concept_id": concept_id, "direction": direction, "as_of_date": "2026-07-01",
-                "edges": [
-                    {"from_node": "ATTR-NSE", "to_node": "SYS-NETTING", "relationship": "DERIVED_FROM",
-                     "transformation": "netting", "depth": 1},
-                    {"from_node": "SYS-NETTING", "to_node": "FEED-SLAM", "relationship": "SOURCED_FROM",
-                     "transformation": "feed", "depth": 2}]}
+        return retrieval_models.lineage(concept_id, direction=direction, edges=[
+            {"from_node": "ATTR-NSE", "to_node": "SYS-NETTING", "relationship": "DERIVED_FROM",
+             "transformation": "netting"},
+            {"from_node": "SYS-NETTING", "to_node": "FEED-SLAM", "relationship": "SOURCED_FROM",
+             "transformation": "feed"}])
 
     async def variance(self):
-        return {"total": 1, "as_of_date": "2026-07-01", "items": [
+        return retrieval_models.variance([
             {"concept_id": "ATTR-HVAR", "name": "HVAR", "flag": "STALE",
-             "detail": "Last refreshed beyond the freshness window."}]}
+             "detail": "Last refreshed beyond the freshness window."}])
 
 
 def _tc(cid, name, args):
@@ -141,8 +142,7 @@ async def test_enrich_single_noop_when_model_adds_nothing():
 async def test_single_domain_flow_enriches_through_run_orchestrator():
     """End-to-end (fake specialist + fake retrieval): the single answer gains an Atlatica claim."""
     def fake_load(name):
-        async def answer(question, history, llm, model, correlation_id, gateway=None, resolver=None,
-                   memory_context=None, **kw):
+        async def answer(request, ctx, guard=None):
             return _nse_result()
         return SimpleNamespace(answer=answer)
 
@@ -173,7 +173,7 @@ async def test_single_domain_unchanged_when_retrieval_absent():
     """retrieval=None → pure pass-through: specialist narrative kept, no Atlatica provenance, no
     extra LLM call for enrichment."""
     def fake_load(name):
-        async def answer(**kw):
+        async def answer(request, ctx, guard=None):
             return _nse_result()
         return SimpleNamespace(answer=answer)
 

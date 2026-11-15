@@ -10,12 +10,15 @@ from __future__ import annotations
 import ast
 import re
 
+from agents.roster import ORCHESTRATOR, specialist_names  # imports nothing first-party (T3.1)
+
 from ._scan import ROOT, assert_allowlisted, parse, python_sources, rel, text_sources
 
-# The one literal copy outside the roster, kept here so the guard needs no first-party import.
-# T3.1 replaces this with a read of agents/roster.py.
-SPECIALISTS = frozenset({"nse-stress", "limmon", "jira", "capital-rwa", "gsst-hvar", "release-notes"})
+SPECIALISTS = frozenset(specialist_names())
 ROSTER_HOME = "agents/roster.py"
+# The gateway's scope table is keyed by agent and may not import agents/ (root rule 1, P68). It is
+# exempt here and pinned instead by test_gateway_scopes_cover_exactly_the_roster below.
+GATEWAY_SCOPES = "mcp/shared-gateway/gateway_app/registry.py"
 _THRESHOLD = 4
 _TS_EXEMPT = ("architecture.ts", "techstack.ts", "grounding.ts")
 
@@ -40,7 +43,7 @@ def roster_literal_offenders() -> dict[str, str]:
     out: dict[str, str] = {}
     for path in python_sources():
         r = rel(path)
-        if r == ROSTER_HOME:
+        if r in (ROSTER_HOME, GATEWAY_SCOPES):
             continue
         lines = sorted(n.lineno for n in ast.walk(parse(path)) if len(_names_in(n)) >= _THRESHOLD)
         if lines:
@@ -70,4 +73,4 @@ def test_roster_single_source() -> None:
 
 
 def test_gateway_scopes_cover_exactly_the_roster() -> None:
-    assert _registry_scope_keys() == SPECIALISTS | {"orchestrator"}
+    assert _registry_scope_keys() == SPECIALISTS | {ORCHESTRATOR}

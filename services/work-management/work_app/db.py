@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Optional
 
@@ -17,6 +18,19 @@ def connect(path: Optional[Path] = None) -> sqlite3.Connection:
     conn = sqlite3.connect(str(path or db_path()))
     conn.row_factory = sqlite3.Row
     return conn
+
+
+async def get_conn() -> AsyncIterator[sqlite3.Connection]:
+    """FastAPI dependency: one connection per request, closed after the response (R-20).
+
+    ``async`` so FastAPI runs it on the event-loop thread the async routes use: a sync generator
+    dependency runs in a worker thread, and sqlite3 refuses a connection used across threads.
+    """
+    conn = connect()
+    try:
+        yield conn
+    finally:
+        conn.close()
 
 
 def db_ready(path: Optional[Path] = None) -> bool:
@@ -33,9 +47,9 @@ def db_ready(path: Optional[Path] = None) -> bool:
         return False
 
 
-def anchor(conn) -> str:
+def anchor(conn) -> Optional[str]:
     row = conn.execute("SELECT value FROM meta WHERE key='anchor'").fetchone()
-    return row["value"] if row else "1970-01-01"
+    return row["value"] if row else None
 
 
 def issues(conn, filters: dict, limit: int, offset: int):

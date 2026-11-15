@@ -20,6 +20,7 @@ without loading 900-1600 lines (root CLAUDE.md "Documentation architecture", P57
 Generated artifacts (written, committed to git):
   - ``interfaces/analyst-ui/src/components/architecture.generated.ts``
   - ``interfaces/analyst-ui/src/endpoints.generated.ts`` (from ``config/services.toml``)
+  - ``interfaces/analyst-ui/src/roster.generated.ts`` (from ``agents/roster.py``, T3.1)
   - ``docs/contracts/tool-catalogue.md``
   - the marked block inside ``mcp/CLAUDE.md``
   - the index block inside ``docs/architecture/decisions.md``
@@ -64,10 +65,9 @@ def _retrieval_module() -> tuple[str, str]:
     p = load_settings().processes["atlatica-retrieval"]
     return p.app_dir, p.target.split(":")[0]
 
-AGENT_NAMES = ["nse-stress", "limmon", "jira", "capital-rwa", "gsst-hvar", "release-notes"]
-
 GENERATED_TS = ROOT / "interfaces/analyst-ui/src/components/architecture.generated.ts"
 ENDPOINTS_TS = ROOT / "interfaces/analyst-ui/src/endpoints.generated.ts"
+ROSTER_TS = ROOT / "interfaces/analyst-ui/src/roster.generated.ts"
 TOOL_CATALOGUE = ROOT / "docs/contracts/tool-catalogue.md"
 GATEWAY_CLAUDE_MD = ROOT / "mcp/CLAUDE.md"
 DECISIONS_MD = ROOT / "docs/architecture/decisions.md"
@@ -153,14 +153,18 @@ def _import_from(component_dir: str, module: str):
 
 
 def _routes(app) -> tuple[str, ...]:
-    """Public `/api/...` routes of a FastAPI app as sorted 'METHOD /path' strings."""
+    """Public `/api/...` routes of a FastAPI app as sorted 'METHOD /path' strings.
+
+    Read from the app's OpenAPI document, not ``app.routes``: since FastAPI 0.140 an included
+    ``APIRouter`` appears there as one opaque wrapper, so walking it would miss every route (T2.3).
+    """
     found = set()
-    for route in app.routes:
-        methods = getattr(route, "methods", None)
-        if not methods or not route.path.startswith("/api/"):
+    for path, ops in app.openapi()["paths"].items():
+        if not path.startswith("/api/"):
             continue
-        for method in sorted(methods - {"HEAD", "OPTIONS"}):
-            found.add(f"{method} {route.path}")
+        for method in ops:
+            if method.upper() not in {"HEAD", "OPTIONS"}:
+                found.add(f"{method.upper()} {path}")
     return tuple(sorted(found))
 
 
@@ -184,10 +188,11 @@ def collect() -> Model:
     agent_scopes = {agent: sorted(scopes) for agent, scopes in registry.AGENT_SCOPES.items()}
 
     from agents.load import load_agent_module  # noqa: PLC0415 — needs ROOT on sys.path first
+    from agents.roster import specialist_names  # noqa: PLC0415
 
     agent_tools = {
         name: list(load_agent_module(name).build_spec().gateway_tool_names)
-        for name in AGENT_NAMES
+        for name in specialist_names()
     }
 
     canonical = json.loads((ROOT / "data/canonical/registry.json").read_text())
@@ -326,6 +331,37 @@ def render_endpoints_ts() -> str:
         f"export const UI_ORIGIN = {_ts_str(ui.base_url)};",
         "",
     ])
+
+
+def render_roster_ts() -> str:
+    """The UI's agent list and labels, from agents/roster.py (T3.1).
+
+    ``MODEL_AGENTS`` is the model pane's rows (orchestrator first, then display order) and
+    ``AGENT_LABELS`` their names, so neither ``types.ts`` nor ``ModelPane.tsx`` lists the roster.
+    """
+    from agents import roster  # noqa: PLC0415 — needs ROOT on sys.path first
+
+    names = (roster.ORCHESTRATOR, *roster.specialist_names())
+    return "\n".join([
+        f"// {BANNER}",
+        "//",
+        "// The agent roster from agents/roster.py — the one definition of which agents exist.",
+        "",
+        "/** Every agent a request may choose a model for: the orchestrator, then the specialists. */",
+        "export const MODEL_AGENTS = [",
+        *(f"  {_ts_str(n)}," for n in names),
+        "] as const;",
+        "",
+        "/** Display name per agent (the model pane). */",
+        "export const AGENT_LABELS: Record<string, string> = {",
+        *(f"  {_ts_key(n)}: {_ts_str(roster.label_of(n))}," for n in names),
+        "};",
+        "",
+    ])
+
+
+def _ts_key(name: str) -> str:
+    return name if name.isidentifier() else _ts_str(name)
 
 
 def render_tool_catalogue(model: Model) -> str:
@@ -529,6 +565,7 @@ def render_all(model: Model) -> dict[Path, str]:
     return {
         GENERATED_TS: render_ts(model),
         ENDPOINTS_TS: render_endpoints_ts(),
+        ROSTER_TS: render_roster_ts(),
         TOOL_CATALOGUE: render_tool_catalogue(model),
         GATEWAY_CLAUDE_MD: _splice(
             GATEWAY_CLAUDE_MD.read_text(), "tool-registry", render_gateway_block(model)

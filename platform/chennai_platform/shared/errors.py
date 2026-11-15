@@ -7,6 +7,18 @@ from typing import Any, Optional
 from ..contracts.errors import ErrorCode, ErrorDetail, ErrorResponse
 
 
+def error_body(code: ErrorCode | str, message: str, correlation_id: str,
+               details: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """The canonical error envelope as a JSON-ready dict — the ONLY place it is built (R-08).
+
+    ``{"error": {"code", "message", "correlation_id", "details"}}`` (platform/CLAUDE.md).
+    """
+    return ErrorResponse(error=ErrorDetail(
+        code=code.value if isinstance(code, ErrorCode) else str(code),
+        message=message, correlation_id=correlation_id, details=details,
+    )).model_dump()
+
+
 class ChennAIError(Exception):
     """Base error carrying a deterministic code and optional structured details.
 
@@ -22,14 +34,10 @@ class ChennAIError(Exception):
         self.details = details
 
     def to_error_response(self, correlation_id: str) -> ErrorResponse:
-        return ErrorResponse(
-            error=ErrorDetail(
-                code=self.code.value,
-                message=self.message,
-                correlation_id=correlation_id,
-                details=self.details,
-            )
-        )
+        return ErrorResponse.model_validate(self.to_body(correlation_id))
+
+    def to_body(self, correlation_id: str) -> dict[str, Any]:
+        return error_body(self.code, self.message, correlation_id, self.details)
 
 
 class NotFoundError(ChennAIError):
@@ -70,3 +78,9 @@ class ScopeError(ChennAIError):
 class InternalError(ChennAIError):
     code = ErrorCode.INTERNAL_ERROR
     http_status = 500
+
+
+class NoDataLoadedError(UpstreamUnavailableError):
+    """A simulator whose database holds no data: 503, never an envelope dated 1970 (BUG-8)."""
+
+    http_status = 503

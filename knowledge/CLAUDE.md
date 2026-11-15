@@ -30,7 +30,12 @@ nothing outside `knowledge/` may open it.
   similarity ranking (P26) layer *on top of* normalized exact + alias + token-overlap matching, which
   stays the fallback whenever embeddings are unconfigured or unavailable. Ranking stays explainable —
   responses return the matched-on fields. Embedding calls go through the one shared client; there is
-  no other LLM call anywhere in this layer.
+  no other LLM call anywhere in this layer. The embedder lives in **`atlatica/embedding.py`**
+  (`Embedder`, `default_embedder()`), imported by both halves — retrieval never imports the
+  ingestion CLI (T2.5); a fallback to lexical-only is logged with the exception type (BUG-12).
+- **Ingestion is per node family.** `transform` runs `_domain_nodes` → `_attribute_nodes` →
+  `_entity_nodes` → `_lineage_nodes` → `_enriched_nodes` → `_embed` over one `_Graph` of `NodeRow`s,
+  a frozen dataclass whose fields are asserted equal to `graph_store.NODE_COLUMNS`.
 - **Read-only at query time.** No graph writes from retrieval, no direct consumption by the chat UI.
 - **Fail honestly.** Empty or unavailable graph → `/ready` fails and queries return
   `UPSTREAM_UNAVAILABLE`, so the agent reports a limitation rather than guessing.

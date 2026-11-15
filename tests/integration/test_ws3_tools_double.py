@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 from chennai_platform.contracts import AgentStatus  # noqa: E402
 
 from agents.load import load_agent_module  # noqa: E402
+from tests._helpers import answer_via  # noqa: E402
 
 MANIFEST = json.loads((ROOT / "data" / "seeds" / "_out" / "manifest.json").read_text())["scenarios"]
 
@@ -60,7 +61,7 @@ class ScriptedLLM:
 async def _answer(agent_name, tool, args, question):
     agent = load_agent_module(agent_name)
     llm = ScriptedLLM([_msg(tool_calls=[_tc("c1", tool, args)]), _msg(content="Here is the answer.")])
-    return await agent.answer(question=question, history=None, llm=llm, model="scripted",
+    return await answer_via(agent, question=question, history=None, llm=llm, model="scripted",
                         correlation_id=f"ws3-{agent_name}")
 
 

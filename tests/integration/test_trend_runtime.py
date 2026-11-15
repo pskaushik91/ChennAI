@@ -15,7 +15,12 @@ from api_app.main import _severity_from_claims
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
 
 from agents._runtime.guard import ToolFirstGuard
-from agents._runtime.loop import _extract_rows
+from agents._runtime.spec import DEFAULT_ROW_LIST_KEYS
+from agents._runtime.tools import extract_rows
+
+
+def _extract_rows(grounded):
+    return extract_rows(grounded, DEFAULT_ROW_LIST_KEYS)
 
 TOOL = "credit_risk.get_nse"
 

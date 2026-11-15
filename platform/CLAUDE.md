@@ -8,12 +8,16 @@ two components may both depend on. Four subpackages:
 - **`contracts/`** — the machine-authoritative definition of every shape that crosses a component
   boundary. **The highest-blast-radius component in the repo.**
 - **`shared/`** — config loading, the single OpenAI-compatible LLM client, correlation IDs, money/date
-  formatting, the reporting `calendar`, typed errors, and **`settings`** — the one reader of non-LLM
+  formatting, the reporting `calendar`, typed errors (with **`error_body()`**, the only place the
+  error envelope dict is built), **`service.install_common()`** — the one FastAPI scaffold for all
+  nine apps (correlation, optional fault hook, `ChennAIError` + `RequestValidationError` handlers,
+  `/health` + `/ready`; T2.1), **`http`** — the one place httpx clients are built (per call, P45) and
+  responses read (`safe_json`, `parse_error`, `correlation_headers`; T2.2), and **`settings`** — the one reader of non-LLM
   runtime settings (endpoints, timeouts, local paths) from `config/services.toml` + env overrides,
   read on every `load_settings()` call and never cached at import (P66). `settings_cli` prints the
   process table for the shell scripts.
 - **`observability/`** — `get_logger()`, whose formatter redacts every record. Correlation-ID
-  middleware is `shared/service.py::install_common` or an app's own; tool-call audit records are
+  middleware is `shared/service.py::install_common`, for every app; tool-call audit records are
   written by the gateway's `invoke.py`.
 - **`security/`** — secret redaction: `redact_text()`, `redact_config()`, `SECRET_ENV_KEYS`. Env
   validation is `load_config()`, which fails naming the missing variable.
@@ -70,8 +74,15 @@ response. Its model is deliberately **not** in `allowed_models()` (that set is p
 default client by `make model-check`) and all three names are in `SECRET_ENV_KEYS`, so no evaluator
 model or endpoint ever reaches a payload or a log (P58). Deterministic test doubles are injectable for non-live tests.
 
+**`chat_complete(client, *, model, messages, options=CallOptions(...))` is the one chat-completions
+call site** (T4.2, P69): it sends `tools`/`tool_choice="auto"`, `response_format` and `extra_body`
+only when set, applies `model_call_kwargs`, and returns `choices[0].message`; `parse_json_reply`
+validates a JSON-mode reply into a Pydantic model (`None` on failure), and `assistant_message_dict`
+turns a reply back into a messages entry. `tests/structure` allows `.chat.completions.create` here
+and in `scripts/live_model_check.py` only.
+
 `model_call_kwargs(model)` lives here too, beside the factories: provider **capability quirks** for
-allow-listed models, applied at every `chat.completions.create()` call site in the repo. It returns a
+allow-listed models, applied by `chat_complete` to every request. It returns a
 fresh dict, and `{}` for any model not in its table — so unlisted models behave exactly as before.
 Its table is `[selectable.call_kwargs]` in `config/models.toml` (P61); it exists because
 `gpt-5.6-luna` rejects function tools on `/v1/chat/completions` unless `reasoning_effort="none"` is
