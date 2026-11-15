@@ -332,10 +332,10 @@ orchestrator, the six specialists in `roster.ROSTER` order, evaluator.
   `atlatica_data_quality_anomalies`) through a public accessor, not a private name.
 - `default_model` = `runtime.model` for orchestrator and specialists; `model_editable=True` for them.
 
-- [ ] Tests with `tests/_helpers.make_runtime` and a fake gateway: eight nodes in order; a
+- [x] Tests with `tests/_helpers.make_runtime` and a fake gateway: eight nodes in order; a
       specialist's gateway tool names equal `build_spec().gateway_tool_names`; a raising gateway
       still yields names; evaluator node is view-only; no node text contains a key or base URL.
-- [ ] Implement; keep `agents.public.__all__` sorted.
+- [x] Implement; keep `agents.public.__all__` sorted.
 
 ### T1.4 `GET /api/v1/agents`
 **Files:** create `interfaces/api/api_app/routes/agents.py`; modify `api_app/main.py` (router

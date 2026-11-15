@@ -69,6 +69,11 @@ _SYSTEM = (
 )
 
 
+def system_prompt() -> str:
+    """The audit prompt, for the Agent Canvas to show read-only (it is never editable, P58)."""
+    return _SYSTEM
+
+
 def not_applicable_verdict(result: Optional[AgentResult] = None) -> EvaluationVerdict:
     """Code-filled verdict for a turn with no ledger and no claims. No model call is made.
 

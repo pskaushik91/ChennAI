@@ -11,6 +11,7 @@ from .evaluator import (
     EvaluatorDeps,
     evaluate_grounding,
     not_applicable_verdict,
+    system_prompt,
 )
 from .roster import Roster, build_roster, render
 
@@ -23,4 +24,5 @@ __all__ = [
     "evaluate_grounding",
     "not_applicable_verdict",
     "render",
+    "system_prompt",
 ]
