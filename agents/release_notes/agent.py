@@ -11,7 +11,7 @@ from chennai_platform.contracts import Claim, DataQuality
 from agents._runtime import specialist_entry
 from agents.domain.claims import document_claims
 from agents.domain.labels import source_label
-from agents.domain.persona import compose_prompt, credit_risk_spec
+from agents.domain.persona import PromptParts, compose_parts, credit_risk_spec
 from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "release-notes"
@@ -29,7 +29,7 @@ CAPABILITY_MESSAGE = (
 )
 NUDGE = "I can compile release notes for a given release or summarize what shipped, with ticket references."
 
-SYSTEM_PROMPT = compose_prompt(
+PARTS = PromptParts(
     role="Release Notes specialist",
     goal=("Compile clear, business-friendly release notes: group a release's changes as Feature / "
           "Bug Fix / Enhancement / Known Issue using the stored categories, with a ticket reference "
@@ -37,6 +37,7 @@ SYSTEM_PROMPT = compose_prompt(
     constraints=("Include only changes present in the data — never an assumed or 'probably shipped' item.",),
     out_of_scope="Detailed ticket-status questions (JIRA), risk or financial data (the risk specialists).",
 )
+SYSTEM_PROMPT = compose_parts(PARTS)
 
 
 def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
@@ -64,7 +65,7 @@ def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
 
 
 SPEC = credit_risk_spec(
-    name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
+    name=AGENT_NAME, prompt_parts=PARTS,
     gateway_tool_names=(RELEASES_TOOL, ISSUES_TOOL, LIST_DOCS_TOOL, GET_DOC_TOOL, GatewayTool.METADATA),
     data_tools=(RELEASES_TOOL, ISSUES_TOOL, LIST_DOCS_TOOL, GET_DOC_TOOL),
     claim_builder=_build_claims, nudge=NUDGE, source_display=source_label("work-management"),

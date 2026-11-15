@@ -6,8 +6,9 @@ depending on each other.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any, Final
 
 from chennai_platform.contracts import AgentStatus, Claim
@@ -58,3 +59,9 @@ class AgentSpec:
     # A successful tool result -> what the guard records and the model sees, e.g. with a
     # code-computed flag added per row (domain-supplied; None passes the result through).
     annotate: Callable[[Any], Any] | None = None
+    # The prompt as editable parts (Agent Canvas): section id -> its default text, the rule lines
+    # that are never editable, and (sections, extra instructions) -> a full system prompt. Generic
+    # by design: the harness may not import the domain persona that fills them.
+    prompt_sections: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    locked_rules: tuple[str, ...] = ()
+    compose: Callable[[Mapping[str, str], Sequence[str]], str] | None = None

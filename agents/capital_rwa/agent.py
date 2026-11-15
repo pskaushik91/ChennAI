@@ -12,7 +12,7 @@ from chennai_platform.shared import format_usd_billions
 from agents._runtime import specialist_entry
 from agents.domain.claims import fx_rate_claims
 from agents.domain.labels import source_label
-from agents.domain.persona import compose_prompt, credit_risk_spec
+from agents.domain.persona import PromptParts, compose_parts, credit_risk_spec
 from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "capital-rwa"
@@ -33,7 +33,7 @@ CAPABILITY_MESSAGE = (
 NUDGE = ("I can help with capital ratios (CET1/Tier 1/Total), RWA by category, or the drivers behind "
          "a quarter-over-quarter RWA movement.")
 
-SYSTEM_PROMPT = compose_prompt(
+PARTS = PromptParts(
     role="Capital & RWA specialist (Marina platform)",
     goal=("Report capital-adequacy ratios (CET1, Tier 1, Total) and RWA by category, desk and "
           "business line, and explain quarter-over-quarter RWA movement with the quantified drivers "
@@ -46,6 +46,7 @@ SYSTEM_PROMPT = compose_prompt(
     ),
     out_of_scope="Counterparty NSE and stress exposure (NSE / Stress), HVAR and GSST (GSST / HVAR).",
 )
+SYSTEM_PROMPT = compose_parts(PARTS)
 
 
 def _capital_claims(cap: dict) -> list[Claim]:
@@ -156,7 +157,7 @@ def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
 
 
 SPEC = credit_risk_spec(
-    name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
+    name=AGENT_NAME, prompt_parts=PARTS,
     gateway_tool_names=(CAPITAL_TOOL, RWA_TOOL, DESK_RWA_TOOL, QUERY_TOOL, FX_TOOL,
                         GatewayTool.METADATA),
     data_tools=(CAPITAL_TOOL, RWA_TOOL, DESK_RWA_TOOL, QUERY_TOOL, FX_TOOL),

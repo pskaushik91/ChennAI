@@ -12,7 +12,7 @@ from chennai_platform.shared import format_usd_billions
 from agents._runtime import specialist_entry
 from agents.domain.claims import fx_rate_claims
 from agents.domain.labels import source_label
-from agents.domain.persona import compose_prompt, credit_risk_spec
+from agents.domain.persona import PromptParts, compose_parts, credit_risk_spec
 from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "gsst-hvar"
@@ -31,7 +31,7 @@ CAPABILITY_MESSAGE = (
 NUDGE = ("I can help with HVAR by portfolio or GSST stressed P&L under a named scenario, with "
          "historical-peak context.")
 
-SYSTEM_PROMPT = compose_prompt(
+PARTS = PromptParts(
     role="GSST / HVAR market-risk specialist (Marina and Stress Analyzer)",
     goal=("Report HVAR per portfolio with its prior-period change, and GSST stressed P&L per "
           "scenario and portfolio, naming each scenario and its vintage, with P&L signed (losses "
@@ -40,6 +40,7 @@ SYSTEM_PROMPT = compose_prompt(
     constraints=("Never predict future market movements.",),
     out_of_scope="Counterparty NSE and credit exposure (NSE / Stress), capital ratios (Capital & RWA).",
 )
+SYSTEM_PROMPT = compose_parts(PARTS)
 
 
 def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
@@ -91,7 +92,7 @@ def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
 
 
 SPEC = credit_risk_spec(
-    name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
+    name=AGENT_NAME, prompt_parts=PARTS,
     gateway_tool_names=(HVAR_TOOL, GSST_TOOL, DESK_RWA_TOOL, FX_TOOL,
                             GatewayTool.SCENARIO, GatewayTool.METADATA),
     data_tools=(HVAR_TOOL, GSST_TOOL, DESK_RWA_TOOL, FX_TOOL),

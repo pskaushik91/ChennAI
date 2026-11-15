@@ -63,7 +63,9 @@ def prompts() -> dict[str, str]:
 
 
 # Prompts assembled from shared fragments (T8.2), measured on their real text like the specialists'.
-_COMPOSED_CONSTANTS = (("agents.orchestrator.prompts", "SYNTHESIS_SYSTEM"),
+# Since the Agent Canvas split (T1.2) each answer prompt is a head + rules concatenation of names.
+_COMPOSED_CONSTANTS = (("agents.orchestrator.prompts", "CONVERSATION_SYSTEM"),
+                       ("agents.orchestrator.prompts", "SYNTHESIS_SYSTEM"),
                        ("agents.orchestrator.prompts", "ENRICH_SINGLE_SYSTEM"))
 
 

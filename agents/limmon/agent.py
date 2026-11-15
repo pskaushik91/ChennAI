@@ -14,7 +14,7 @@ from chennai_platform.shared import format_pct, format_usd_billions
 from agents._runtime import specialist_entry
 from agents.domain.claims import fx_rate_claims, hierarchy_status_rollup
 from agents.domain.labels import source_label
-from agents.domain.persona import compose_prompt, credit_risk_spec
+from agents.domain.persona import PromptParts, compose_parts, credit_risk_spec
 from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "limmon"
@@ -34,7 +34,7 @@ CAPABILITY_MESSAGE = (
 NUDGE = ("I can help with a counterparty's limit hierarchy and utilization, hard/soft breaches, or "
          "the list of counterparties currently in breach.")
 
-SYSTEM_PROMPT = compose_prompt(
+PARTS = PromptParts(
     role="Limit Management (LimMon) specialist",
     goal=("Explain a counterparty's limit hierarchy (entity » sub-entity » product), the breaches "
           "across counterparties, and a limit's change history — stating each limit's HARD "
@@ -47,6 +47,7 @@ SYSTEM_PROMPT = compose_prompt(
     ),
     out_of_scope="Stress exposure and NSE (NSE / Stress), capital and RWA (Capital & RWA), tickets (JIRA).",
 )
+SYSTEM_PROMPT = compose_parts(PARTS)
 
 
 def _limit_claim(rec: dict, src: str, as_of: str, dq: DataQuality, status: dict) -> Claim:
@@ -149,7 +150,7 @@ def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
 
 
 SPEC = credit_risk_spec(
-    name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
+    name=AGENT_NAME, prompt_parts=PARTS,
     gateway_tool_names=(STATUS_TOOL, BREACHES_TOOL, AUDIT_TOOL, FX_TOOL, GatewayTool.METADATA),
     data_tools=(STATUS_TOOL, BREACHES_TOOL, AUDIT_TOOL, FX_TOOL),
     claim_builder=_build_claims, nudge=NUDGE, source_display=source_label("lms"),

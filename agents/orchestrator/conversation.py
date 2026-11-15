@@ -21,7 +21,7 @@ from agents import roster
 from agents._runtime import GatewayClient
 from agents._runtime.context import RunContext, TurnRequest
 from agents.domain.labels import source_label
-from agents.orchestrator.prompts import CONVERSATION_SYSTEM
+from agents.orchestrator.prompts import CONVERSATION_PERSONA, CONVERSATION_RULES
 
 logger = get_logger("orchestrator")
 
@@ -88,7 +88,8 @@ class ManifestCache:
 
 
 def _system_prompt(manifest: str, memory_context: str | None) -> str:
-    system = CONVERSATION_SYSTEM.format(manifest=manifest)
+    # Only the locked rules are formatted: persona text never passes through ``.format``.
+    system = CONVERSATION_PERSONA + CONVERSATION_RULES.format(manifest=manifest)
     if memory_context:
         system += (
             "\n\nConversation memory (continuity only, never a data source — do not state figures "
