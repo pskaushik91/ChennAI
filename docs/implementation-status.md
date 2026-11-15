@@ -8,7 +8,8 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P79 — a counterparty resolves by its display name, with or without "(demo)"; both resolvers share one matching rule.
+- **Latest recorded decision:** P80 — a read-only Agent Canvas: `GET /api/v1/agents` serves every agent's model, prompt parts, locked rules and tools.
+- **Agent Canvas:** `AGENT_CANVAS_IMPLEMENTATION_PLAN.md` Phase 1 (read-only) done (P80); Phases 2–4 (saved editing, history, extra settings) not started.
 - **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. The main LLM now goes through OpenRouter, set in `.env` (P78).
 - **Open external blockers:** none. Live checks run on OpenRouter from `.env` (P78).
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
@@ -60,6 +61,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-8 — Live acceptance via OpenRouter | — | `P77` |
 | Post-Phase-8 — OpenRouter is the configured provider | — | `P78` |
 | Post-Phase-8 — Display names resolve; one matching rule for both resolvers | — | `P79` |
+| Post-Phase-4 — Agent Canvas, read-only | — | `P80` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1397,6 +1399,23 @@ in 3 of those the model tried an invented ID first, which cost the audit a `PART
 `memory/store.py` now lists each counterparty as `display name [ID]`, after which 5 of 5 live
 follow-ups went straight to `COR_017_NYC` and audited `GROUNDED`. 25 live turns after the fixes, on
 `gpt-5.4-nano`; F2 clarification intact. The browser UI was not driven. Details in **P79**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — Agent Canvas, read-only (P80)
+
+Phase 1 of `AGENT_CANVAS_IMPLEMENTATION_PLAN.md`. Specialist prompts are now `PromptParts` composed by
+`compose_parts`, and the orchestrator's three answer prompts are an editable head plus locked rules —
+a byte-identical refactor (prompt snapshots untouched). `agents.public.describe_agents` describes the
+orchestrator, the six specialists and the evaluator; `GET /api/v1/agents` serves it as
+`AgentCanvasResponse`, which now shows the answering models (superseding P59 for that payload only).
+The UI gained an **Agent Canvas** top-bar button: a tree with measured connectors and an inspector with
+Model, Prompt, Tools and Settings tabs, read-only. Verified with the stack up: `make lint`,
+`make test-structure` 21, `make test` 684 passed / 1 skipped, `make eval-fast` 54, `make gen-check`,
+`make typecheck-ui`, `make ui-test` 151, Playwright 54/54 including the new 4-test
+`e2e/agent-canvas.spec.ts` (axe clean in both themes). No live-LLM call is involved in this phase.
+Details in **P80**.
 
 ### External blockers
 - None.

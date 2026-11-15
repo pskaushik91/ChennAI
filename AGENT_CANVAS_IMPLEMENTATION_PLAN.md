@@ -401,17 +401,17 @@ Layout and look:
 ### T1.7 Browser checks and records
 **Files:** create `interfaces/analyst-ui/e2e/agent-canvas.spec.ts`; modify `interfaces/CLAUDE.md`,
 `agents/CLAUDE.md`, `docs/architecture/decisions.md`, `docs/implementation-status.md`.
-- [ ] Playwright (import `test` from `./fixtures`): open the canvas from the top bar; eight nodes
+- [x] Playwright (import `test` from `./fixtures`): open the canvas from the top bar; eight nodes
       visible; select LimMon → Tools tab lists a `limits.` tool; keyboard-only open → select →
       switch tab → Escape, focus back on the button; axe clean in both themes; zero console errors.
-- [ ] Record the decision with the [`/adr`](.claude/skills/adr/SKILL.md) procedure (next free
+- [x] Record the decision with the [`/adr`](.claude/skills/adr/SKILL.md) procedure (next free
       number; `P79` at the time of writing): the read-only canvas, `GET /api/v1/agents`, prompts
       held as parts with locked rules, and that **the API now shows each agent's answering model
       and prompt text** — which supersedes P59's "not the answering default / answering models
       remain redacted" for the API payload only (logs and `Config.__repr__` stay redacted).
-- [ ] Update `interfaces/CLAUDE.md` (API route list, a UI requirement for the canvas) and
+- [x] Update `interfaces/CLAUDE.md` (API route list, a UI requirement for the canvas) and
       `agents/CLAUDE.md` (prompt parts, `agents/canvas.py`). `make gen`, `make gen-check`.
-- [ ] Phase gate: `make lint && make test && make ui-test && make typecheck-ui` (`make test` runs
+- [x] Phase gate: `make lint && make test && make ui-test && make typecheck-ui` (`make test` runs
       the contract, structure, integration and evaluation suites — compare with the baseline),
       then the new Playwright spec against the running stack.
 

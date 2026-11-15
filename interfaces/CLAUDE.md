@@ -41,6 +41,11 @@ one turn is `chat_service.handle_chat`. Module map and test seeding: **P71**.
   already dropped the conversation locally, so this route is **never an error surface for the UI**. A
   store failure is logged by exception type and returned as `deleted=false` at 200, per the
   memory-failure rule below. Only a malformed id is `VALIDATION_ERROR`.
+- `GET /api/v1/agents` — the Agent Canvas (P80): `AgentCanvasResponse` with the orchestrator, the six
+  specialists and the evaluator, each with its model, prompt sections, locked rules, tools and
+  settings, from `agents.public.describe_agents`. Read-only in this phase (`revision=0`,
+  `writable=false`); an unconfigured API is 503 `UPSTREAM_UNAVAILABLE`. It shows answering models
+  and prompt text by design; never a key, base URL, tool result or stack trace.
 - **Refuse to return a response missing mandatory provenance fields** — contract validation on the way
   out is this component's grounding duty. Pass orchestrator results through faithfully; never
   synthesize or invent provenance.
@@ -115,6 +120,13 @@ gradient buttons, no panels/cards with a single accent border down one side.**
     fictional-demo disclaimer of requirement 10 does apply here, as on every screen. Signing out does
     not erase conversations or theme (there is no per-user partition). Theme ownership therefore sits
     **above** the gate so the landing page is theme-correct in both themes.
+13. **Agent Canvas (P80).** A top-bar **Agent Canvas** button opens a modal (shared `.arch-*`
+    chrome, `useFocusTrap`, Escape closes, focus returns to the button) showing the agent hierarchy
+    as a nested `<ul aria-label="Agent hierarchy">` of toggle buttons named "{label}, {kind}, model
+    {model}", with connectors as one `aria-hidden` SVG measured from the DOM, and an inspector with
+    Model · Prompt · Tools · Settings tabs (the `AboutHub` ARIA tabs model). Read-only for now. Canvas
+    state markers are **blue**: amber, red and gray stay reserved for risk and limitation badges, so
+    kind labels are plain text, not badges. Loading and error states are never a blank modal.
 
 ### UI — generated architecture metadata
 The System Architecture and Technical Details overlays are documentation aids that read nothing from

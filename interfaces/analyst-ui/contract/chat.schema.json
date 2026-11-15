@@ -621,7 +621,7 @@
       "type": "object"
     },
     "ModelsResponse": {
-      "description": "What models are in play for this deployment (P59).\n\nExists so the UI's model pane can name the independent evaluator without hard-coding a model\nname in source (root \u00a74) \u2014 the evaluator's model is configuration, and it changes with the\ndeployment. Only the evaluator's model is exposed: the answering models the user selects are\nalready the fixed `ALLOWED_MODELS` allowlist the UI knows, and no key or endpoint appears here.",
+      "description": "What models are in play for this deployment (P59).\n\nExists so the UI's model pane can name the independent evaluator without hard-coding a model\nname in source (root \u00a74) \u2014 the evaluator's model is configuration, and it changes with the\ndeployment. Only the evaluator's model is exposed here: the answering models the user selects\nare already the fixed `ALLOWED_MODELS` allowlist the UI knows, and no key or endpoint appears\nhere. Each agent's answering default is served by ``GET /api/v1/agents`` instead (P80).",
       "properties": {
         "evaluator_enabled": {
           "default": false,

@@ -1,5 +1,6 @@
 // A hand-built GET /api/v1/agents payload for the canvas component tests. Deliberately avoids any
 // text matching the leak pattern the tests assert against (e.g. no "risk-weighted").
+import { AGENT_LABELS, MODEL_AGENTS } from "../../roster.generated";
 import type { AgentCanvasResponse, AgentNode } from "../../types";
 
 function specialist(name: string, label: string, tools: AgentNode["tools"]): AgentNode {
@@ -22,6 +23,16 @@ const runtime: AgentNode["tools"] = [
   { name: "calculate", kind: "runtime", source_system: null, description: "Evaluate an expression." },
 ];
 
+// One gateway tool for two specialists; the roster itself comes from the generated file, never a
+// hand-written list (tests/structure/test_roster.py).
+const GATEWAY: Record<string, AgentNode["tools"]> = {
+  "nse-stress": [{ name: "credit_risk.get_nse", kind: "gateway", source_system: "MadRisk", description: "Get NSE." }],
+  limmon: [{ name: "limits.get_breaches", kind: "gateway", source_system: "LimMon", description: "List breaches." }],
+};
+
+const SPECIALISTS = MODEL_AGENTS.filter((name) => name !== "orchestrator").map((name) =>
+  specialist(name, AGENT_LABELS[name], [...(GATEWAY[name] ?? []), ...runtime]));
+
 export const CANVAS: AgentCanvasResponse = {
   revision: 0, writable: false, store_available: true, correlation_id: "c-1",
   selectable_models: ["model-alpha", "model-beta"],
@@ -37,14 +48,7 @@ export const CANVAS: AgentCanvasResponse = {
       tools: [{ name: "atlatica_get_lineage", kind: "knowledge", source_system: "Atlatica", description: "Trace a figure." }],
       keywords: [], max_iters: null, timeout_seconds: null, override: null, modified: false,
     },
-    specialist("nse-stress", "NSE / Stress", [
-      { name: "credit_risk.get_nse", kind: "gateway", source_system: "MadRisk", description: "Get NSE." }, ...runtime]),
-    specialist("limmon", "LimMon Limits", [
-      { name: "limits.get_breaches", kind: "gateway", source_system: "LimMon", description: "List breaches." }, ...runtime]),
-    specialist("jira", "JIRA", runtime),
-    specialist("capital-rwa", "Capital & RWA", runtime),
-    specialist("gsst-hvar", "GSST / HVAR", runtime),
-    specialist("release-notes", "Release Notes", runtime),
+    ...SPECIALISTS,
     {
       name: "evaluator", label: "Grounding evaluator", kind: "evaluator", purpose: "Audits answers.",
       default_model: "audit-model", model_editable: false,

@@ -116,8 +116,9 @@ class ModelsResponse(BaseModel):
 
     Exists so the UI's model pane can name the independent evaluator without hard-coding a model
     name in source (root §4) — the evaluator's model is configuration, and it changes with the
-    deployment. Only the evaluator's model is exposed: the answering models the user selects are
-    already the fixed `ALLOWED_MODELS` allowlist the UI knows, and no key or endpoint appears here.
+    deployment. Only the evaluator's model is exposed here: the answering models the user selects
+    are already the fixed `ALLOWED_MODELS` allowlist the UI knows, and no key or endpoint appears
+    here. Each agent's answering default is served by ``GET /api/v1/agents`` instead (P80).
     """
 
     selectable: list[str] = Field(
