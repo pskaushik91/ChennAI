@@ -59,3 +59,18 @@ def test_the_canvas_response_round_trips() -> None:
 def test_an_unknown_node_kind_is_rejected() -> None:
     with pytest.raises(ValidationError):
         _node(kind="supervisor")
+
+
+def test_a_chat_response_without_agent_config_still_validates() -> None:
+    from chennai_platform.contracts import ChatResponse
+
+    r = ChatResponse.model_validate({"message_markdown": "hi", "correlation_id": "c"})
+    assert r.agent_config is None
+
+
+def test_an_update_requires_expected_revision() -> None:
+    from chennai_platform.contracts import AgentConfigUpdate
+
+    with pytest.raises(ValidationError):
+        AgentConfigUpdate.model_validate({"override": {}})
+    assert AgentConfigUpdate.model_validate({"expected_revision": 3, "override": {}}).expected_revision == 3

@@ -7,6 +7,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from .agent_config import AgentConfigStamp
 from .agent_result import AgentConsulted
 from .envelope import DataQuality
 from .evaluation import EvaluationVerdict, ToolCallRecord
@@ -108,6 +109,9 @@ class ChatResponse(BaseModel):
     evaluation: Optional[EvaluationVerdict] = Field(
         None,
         description="Independent grounding verdict, or null when the evaluator is not configured.",
+    )
+    agent_config: Optional[AgentConfigStamp] = Field(
+        None, description="Saved agent edits this answer ran under, or null when none applied."
     )
 
 

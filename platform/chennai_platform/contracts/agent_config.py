@@ -1,8 +1,8 @@
 """Agent Canvas contract: what the API serves about each agent, and the edits saved against it.
 
-Phase 1 is read-only: ``GET /api/v1/agents`` returns an ``AgentCanvasResponse`` describing the
-orchestrator, the six specialists and the grounding evaluator. The override models are defined
-now so the canvas shape is stable when saved editing arrives; nothing writes them yet.
+``GET /api/v1/agents`` returns an ``AgentCanvasResponse`` describing the orchestrator, the six
+specialists and the grounding evaluator with any saved edits (P80); ``PUT``/``DELETE`` save and
+reset them (P81), and a chat answer produced under saved edits carries an ``AgentConfigStamp``.
 """
 
 from __future__ import annotations
@@ -94,3 +94,20 @@ class AgentCanvasResponse(BaseModel):
         ..., description="Orchestrator, the specialists in roster order, then the evaluator."
     )
     correlation_id: str
+
+
+class AgentConfigUpdate(BaseModel):
+    """PUT /api/v1/agents/{agent} — REPLACES that agent's whole override. Empty resets it."""
+
+    expected_revision: int = Field(..., description="The revision this edit was based on.")
+    override: AgentOverride
+
+
+class AgentConfigStamp(BaseModel):
+    """On a chat answer produced while saved agent edits applied to it (P81)."""
+
+    revision: int
+    edited_agents: list[str] = Field(
+        default_factory=list, description="Agents with saved edits that took part in this answer."
+    )
+    evaluator_disabled: bool = False

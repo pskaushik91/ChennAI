@@ -448,10 +448,10 @@ component mirrors it.
 ### T2.2 Contract additions
 **Files:** modify `contracts/agent_config.py`, `contracts/chat.py`, `contracts/errors.py`,
 `contracts/__init__.py`, `scripts/gen_artifacts.py`; extend `tests/contract/test_agent_config_contract.py`.
-- [ ] Add `AgentConfigUpdate`, `AgentConfigStamp`; `ChatResponse.agent_config:
+- [x] Add `AgentConfigUpdate`, `AgentConfigStamp`; `ChatResponse.agent_config:
       Optional[AgentConfigStamp] = None`; `ErrorCode.CONFLICT`, `ErrorCode.READ_ONLY`.
-- [ ] Add `AgentConfigUpdate` (`"validation"`) to `render_chat_schema`; `make gen`.
-- [ ] Tests: `ChatResponse` without the field still validates (old fixtures unaffected);
+- [x] Add `AgentConfigUpdate` (`"validation"`) to `render_chat_schema`; `make gen`.
+- [x] Tests: `ChatResponse` without the field still validates (old fixtures unaffected);
       `AgentConfigUpdate` requires `expected_revision`.
 
 ### T2.3 Agents honour overrides

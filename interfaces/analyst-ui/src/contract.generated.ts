@@ -42,6 +42,7 @@ export type EvaluationStatus =
  */
 export interface ChatContract {
   AgentCanvasResponse: AgentCanvasResponse;
+  AgentConfigUpdate: AgentConfigUpdate;
   ChatProgressEvent: ChatProgressEvent;
   ChatRequest: ChatRequest;
   ChatResponse: ChatResponse;
@@ -107,7 +108,7 @@ export interface AgentNode {
  * Saved edits for one agent. Every absent field means "follow the code default".
  *
  * This interface was referenced by `ChatContract`'s JSON-Schema
- * via the `definition` "AgentOverride".
+ * via the `definition` "AgentOverride-Output".
  */
 export interface AgentOverride {
   /**
@@ -128,7 +129,7 @@ export interface AgentOverride {
  * A sparse replacement of an agent's editable prompt sections.
  *
  * This interface was referenced by `ChatContract`'s JSON-Schema
- * via the `definition` "PromptOverride".
+ * via the `definition` "PromptOverride-Output".
  */
 export interface PromptOverride {
   /**
@@ -175,6 +176,58 @@ export interface ToolInfo {
   kind: "gateway" | "runtime" | "knowledge";
   name: string;
   source_system?: string | null;
+}
+/**
+ * PUT /api/v1/agents/{agent} — REPLACES that agent's whole override. Empty resets it.
+ *
+ * This interface was referenced by `ChatContract`'s JSON-Schema
+ * via the `definition` "AgentConfigUpdate".
+ */
+export interface AgentConfigUpdate {
+  /**
+   * The revision this edit was based on.
+   */
+  expected_revision: number;
+  override: AgentOverride1;
+}
+/**
+ * Saved edits for one agent. Every absent field means "follow the code default".
+ *
+ * This interface was referenced by `ChatContract`'s JSON-Schema
+ * via the `definition` "AgentOverride-Input".
+ */
+export interface AgentOverride1 {
+  /**
+   * False switches the agent off.
+   */
+  enabled?: boolean | null;
+  /**
+   * Max tool iterations (specialists, 1–8).
+   */
+  max_iters?: number | null;
+  /**
+   * Model replacing the default, or null.
+   */
+  model?: string | null;
+  prompt?: PromptOverride1 | null;
+}
+/**
+ * A sparse replacement of an agent's editable prompt sections.
+ *
+ * This interface was referenced by `ChatContract`'s JSON-Schema
+ * via the `definition` "PromptOverride-Input".
+ */
+export interface PromptOverride1 {
+  /**
+   * Instructions added to the agent's constraints (specialists only).
+   */
+  extra_instructions?: string[];
+  /**
+   * Section id → replacement text (only changed sections).
+   */
+  sections?: {
+    [k: string]: string;
+  };
 }
 /**
  * One SSE progress event from the streaming chat endpoint (P28, revised by P45).
@@ -235,6 +288,10 @@ export interface ChatTurn {
  * via the `definition` "ChatResponse".
  */
 export interface ChatResponse {
+  /**
+   * Saved agent edits this answer ran under, or null when none applied.
+   */
+  agent_config?: AgentConfigStamp | null;
   agents_consulted: AgentConsulted[];
   as_of_date?: string | null;
   correlation_id: string;
@@ -255,6 +312,20 @@ export interface ChatResponse {
   tool_calls: ToolCallRecord[];
   tools_used: string[];
   warnings: string[];
+}
+/**
+ * On a chat answer produced while saved agent edits applied to it (P81).
+ *
+ * This interface was referenced by `ChatContract`'s JSON-Schema
+ * via the `definition` "AgentConfigStamp".
+ */
+export interface AgentConfigStamp {
+  /**
+   * Agents with saved edits that took part in this answer.
+   */
+  edited_agents: string[];
+  evaluator_disabled: boolean;
+  revision: number;
 }
 /**
  * A specialist the orchestrator ran this turn, and how it ended (P58).

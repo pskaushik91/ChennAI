@@ -41,6 +41,50 @@
       "title": "AgentCanvasResponse",
       "type": "object"
     },
+    "AgentConfigStamp": {
+      "description": "On a chat answer produced while saved agent edits applied to it (P81).",
+      "properties": {
+        "edited_agents": {
+          "description": "Agents with saved edits that took part in this answer.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "evaluator_disabled": {
+          "default": false,
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision",
+        "edited_agents",
+        "evaluator_disabled"
+      ],
+      "title": "AgentConfigStamp",
+      "type": "object"
+    },
+    "AgentConfigUpdate": {
+      "description": "PUT /api/v1/agents/{agent} \u2014 REPLACES that agent's whole override. Empty resets it.",
+      "properties": {
+        "expected_revision": {
+          "description": "The revision this edit was based on.",
+          "type": "integer"
+        },
+        "override": {
+          "$ref": "#/$defs/AgentOverride-Input"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "override"
+      ],
+      "title": "AgentConfigUpdate",
+      "type": "object"
+    },
     "AgentConsulted": {
       "description": "A specialist the orchestrator ran this turn, and how it ended (P58).\n\nRecorded explicitly rather than derived from the ledger: a REFUSED or timed-out specialist\nmakes no tool calls, so ``distinct(tool_calls[].agent)`` would under-report the fan-out.",
       "properties": {
@@ -125,7 +169,7 @@
         "override": {
           "anyOf": [
             {
-              "$ref": "#/$defs/AgentOverride"
+              "$ref": "#/$defs/AgentOverride-Output"
             },
             {
               "type": "null"
@@ -177,7 +221,7 @@
       "title": "AgentNode",
       "type": "object"
     },
-    "AgentOverride": {
+    "AgentOverride-Input": {
       "description": "Saved edits for one agent. Every absent field means \"follow the code default\".",
       "properties": {
         "enabled": {
@@ -219,7 +263,61 @@
         "prompt": {
           "anyOf": [
             {
-              "$ref": "#/$defs/PromptOverride"
+              "$ref": "#/$defs/PromptOverride-Input"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "AgentOverride",
+      "type": "object"
+    },
+    "AgentOverride-Output": {
+      "description": "Saved edits for one agent. Every absent field means \"follow the code default\".",
+      "properties": {
+        "enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "False switches the agent off."
+        },
+        "max_iters": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Max tool iterations (specialists, 1\u20138)."
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model replacing the default, or null."
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PromptOverride-Output"
             },
             {
               "type": "null"
@@ -345,6 +443,18 @@
     },
     "ChatResponse": {
       "properties": {
+        "agent_config": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentConfigStamp"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Saved agent edits this answer ran under, or null when none applied."
+        },
         "agents_consulted": {
           "items": {
             "$ref": "#/$defs/AgentConsulted"
@@ -654,7 +764,28 @@
       "title": "ModelsResponse",
       "type": "object"
     },
-    "PromptOverride": {
+    "PromptOverride-Input": {
+      "description": "A sparse replacement of an agent's editable prompt sections.",
+      "properties": {
+        "extra_instructions": {
+          "description": "Instructions added to the agent's constraints (specialists only).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sections": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Section id \u2192 replacement text (only changed sections).",
+          "type": "object"
+        }
+      },
+      "title": "PromptOverride",
+      "type": "object"
+    },
+    "PromptOverride-Output": {
       "description": "A sparse replacement of an agent's editable prompt sections.",
       "properties": {
         "extra_instructions": {
@@ -872,6 +1003,9 @@
     "AgentCanvasResponse": {
       "$ref": "#/$defs/AgentCanvasResponse"
     },
+    "AgentConfigUpdate": {
+      "$ref": "#/$defs/AgentConfigUpdate"
+    },
     "ChatProgressEvent": {
       "$ref": "#/$defs/ChatProgressEvent"
     },
@@ -894,7 +1028,8 @@
     "ChatProgressEvent",
     "ModelsResponse",
     "ConversationDeleteResponse",
-    "AgentCanvasResponse"
+    "AgentCanvasResponse",
+    "AgentConfigUpdate"
   ],
   "title": "ChatContract",
   "type": "object"

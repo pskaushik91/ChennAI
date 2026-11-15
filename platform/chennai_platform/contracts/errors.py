@@ -21,6 +21,8 @@ class ErrorCode(str, Enum):
     STALE_DATA = "STALE_DATA"
     AMBIGUOUS_ENTITY = "AMBIGUOUS_ENTITY"
     SCOPE_ERROR = "SCOPE_ERROR"
+    CONFLICT = "CONFLICT"      # a stale write: someone else saved first (Agent Canvas, P81)
+    READ_ONLY = "READ_ONLY"    # writes are switched off for this deployment (P81)
     INTERNAL_ERROR = "INTERNAL_ERROR"
 
 
