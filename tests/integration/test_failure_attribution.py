@@ -31,7 +31,7 @@ def _limitation(agent: str, tool: str, code: str = "NOT_FOUND", message: str | N
     ("nse-stress", "marina.get_fx_rates", "Marina Data"),         # BUG-5: was MadRisk Credit
     ("limmon", "marina.get_fx_rates", "Marina Data"),             # BUG-5: was LimMon
     ("gsst-hvar", "stress.get_scenario", "Stress Analyzer"),      # BUG-5: was Marina Data
-    *((a, "lineage.get_metadata", "Atlas/Lineage")                # BUG-5: was each agent's own
+    *((a, "lineage.get_metadata", "Atlas / Lineage")                # BUG-5: was each agent's own
       for a in ("nse-stress", "limmon", "jira", "capital-rwa", "gsst-hvar", "release-notes")),
 ])
 def test_a_cross_system_failure_names_its_real_source(agent: str, tool: str, label: str) -> None:
@@ -43,8 +43,8 @@ def test_a_cross_system_failure_names_its_real_source(agent: str, tool: str, lab
     ("limmon", "limits.get_status", "LimMon"),
     ("capital-rwa", "marina.get_rwa", "Marina Data"),
     ("gsst-hvar", "marina.get_hvar", "Marina Data"),
-    ("jira", "work.get_issues", "JIRA/Confluence"),
-    ("release-notes", "work.get_releases", "JIRA/Confluence"),
+    ("jira", "work.get_issues", "JIRA / Confluence (Quill)"),
+    ("release-notes", "work.get_releases", "JIRA / Confluence (Quill)"),
 ])
 def test_an_own_system_failure_keeps_todays_sentence(agent: str, tool: str, label: str) -> None:
     nudge = load_agent_module(agent).build_spec().nudge

@@ -14,7 +14,8 @@ from `domain/persona.py::credit_risk_spec`, and shared claim builders live in `d
 A specialist module is data plus `answer, build_spec = specialist_entry(SPEC)`; `answer(request,
 ctx, guard=None)`. Every LLM call goes through `chennai_platform.shared.llm.chat_complete`. Credit-risk
 constants live once in `domain/` (P66): `thresholds.py` (the utilization bands and
-`utilization_flag` / `severity_for`), `tool_names.py` (every tool-name string as a `StrEnum`;
+`utilization_flag` / `severity_for` / `severity_of_claims`, which every spec and `merge` use to set
+`AgentResult.severity`, P73), `tool_names.py` (every tool-name string as a `StrEnum`;
 `RuntimeTool` itself sits in `_runtime/tools.py` because the harness may not import `domain/`), and
 `labels.py` (source-system labels). Import them; never restate a band, a label or a tool name.
 **`roster.py` is the one list of agents** (T3.1, P68): each `AgentInfo` carries the wire `name`
@@ -145,7 +146,8 @@ Not a specialist: no MCP scope, no `AGENT_SCOPES` entry, calls no tools.
   `claim_provenance`, `claims_trace_to_recorded_calls`, `failures_acknowledged`. These are facts,
   so a model must not be asked to restate them (root rule 11, P46) — and they cost nothing and
   cannot be wrong. **They also bound the verdict:** any failed check caps it at
-  `PARTIALLY_GROUNDED`, and no tool call at all is `UNGROUNDED`, whatever the model says.
+  `PARTIALLY_GROUNDED`, and no tool call at all is `UNGROUNDED`, whatever the model says. The
+  orchestrator's code-side entity resolutions do not count as a tool call for this (P74).
 - **The model answers one question:** do the tool *arguments* reflect what the user asked? Code can
   see the arguments; it cannot judge whether `GS_001_NYC` relates to "Goldman Sachs".
 - `failures_acknowledged` covers only failures that **lose data** — gateway calls and entity
@@ -176,7 +178,10 @@ the one emitter) and `prompts.py`.
   **only** when that is ambiguous, zero-match, or cross-domain (P28), and falls back to deterministic
   on model error.
 - **Entity resolution first** for questions naming business entities. `RESOLVED` → pass canonical IDs
-  to specialists. `AMBIGUOUS` → return a clarification listing candidates and **never auto-pick**
+  to specialists: `entities.resolve_mentions` resolves every unambiguous whole-word mention in code
+  before fan-out, records each as an orchestrator `resolve_counterparty` ledger entry, and hands them
+  over on `TurnRequest.resolved_entities`; the harness seeds its resolutions from them and states
+  them in the system message (P74). The tool stays for names the scan missed. `AMBIGUOUS` → return a clarification listing candidates and **never auto-pick**
   (F2). `NOT_FOUND` → honest limitation.
 - **Parallel fan-out (P45, implemented):** `fanout.run_specialists` — `asyncio.gather` bounded by
   `ctx.settings.max_concurrent_specialists` (4), each task wrapped in `asyncio.wait_for` of

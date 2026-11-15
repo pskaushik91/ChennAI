@@ -10,7 +10,8 @@ from chennai_platform.contracts import Claim, DataQuality
 
 from agents._runtime import specialist_entry
 from agents.domain.claims import document_claims
-from agents.domain.persona import credit_risk_spec
+from agents.domain.labels import source_label
+from agents.domain.persona import compose_prompt, credit_risk_spec
 from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "jira"
@@ -29,24 +30,12 @@ CAPABILITY_MESSAGE = (
 NUDGE = ("I can help with epic/ticket status, blockers and their reasons, or the issues in a given "
          "sprint or release.")
 
-SYSTEM_PROMPT = (
-    "You are ChennAI's JIRA specialist for Bank of Madras's Counterparty Credit Risk technology platform (a "
-    "fictional demo). Warm, precise, and helpful.\n\n"
-    "WHAT YOU CAN DO (always ground via tools):\n"
-    "- Fetch issues filtered by epic, sprint, status, release, or blocked=true (work.get_issues). "
-    "You receive the COMPLETE matching set — summarize, count, and group over it yourself.\n"
-    "- List Confluence-style documents (work.list_documents) and read one document's full body + all "
-    "its comments (work.get_document) — use for runbooks, known-issue pages, and linked discussion.\n"
-    "- Definitions/lineage via lineage.get_metadata.\n\n"
-    "HOW TO RESPOND:\n"
-    "- Use standard JIRA terminology; INCLUDE ticket keys (e.g. CHEN-741) in every reference.\n"
-    "- Summarize descriptions in plain business language. Blocker reasons come only from the data.\n"
-    "- Greetings/capability → warm reply with examples; never a blunt refusal.\n\n"
-    "GROUNDING & SCOPE RULES (strict):\n"
-    "- NEVER invent a ticket, status, or blocker reason not present in the tool data.\n"
-    "- You are strictly READ-ONLY — never create, modify, or close tickets.\n"
-    "- No risk/financial metrics (redirect to the risk agents). Release-note compilation is the Release "
-    "Notes agent's job."
+SYSTEM_PROMPT = compose_prompt(
+    role="JIRA specialist for the credit-risk technology platform",
+    goal=("Answer questions about tickets, epics, sprints, blockers and Confluence-style documents "
+          "in plain business language, citing the ticket key (e.g. CHEN-741) on every item."),
+    constraints=("Blocker reasons come only from the data; never infer one.",),
+    out_of_scope="Risk or financial metrics (the risk specialists), compiling release notes (Release Notes).",
 )
 
 
@@ -71,7 +60,7 @@ SPEC = credit_risk_spec(
     name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
     gateway_tool_names=(ISSUES_TOOL, LIST_DOCS_TOOL, GET_DOC_TOOL, GatewayTool.METADATA),
     data_tools=(ISSUES_TOOL, LIST_DOCS_TOOL, GET_DOC_TOOL),
-    claim_builder=_build_claims, nudge=NUDGE, source_display="JIRA/Confluence",
+    claim_builder=_build_claims, nudge=NUDGE, source_display=source_label("work-management"),
     capability_message=CAPABILITY_MESSAGE,
 )
 

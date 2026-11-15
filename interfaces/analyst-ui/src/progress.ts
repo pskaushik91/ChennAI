@@ -3,17 +3,22 @@
 // Extracted from App.tsx so it is unit-testable: specialists now run in PARALLEL, so the label
 // has to describe a set of specialists in flight rather than a single "current" one.
 
-import type { AgentProgressState, PendingMessage, ProgressEventData } from "./types";
+import type { AgentProgressState, PendingMessage, ProgressEventData, Stage } from "./types";
 
-export const PROGRESS_LABELS: Record<string, string> = {
+// Keyed by the contract's Stage (T7.4, P75), so a stage added to the contract fails typecheck until
+// it has a label. `final` never reaches a pending bubble: it carries the answer itself.
+export const PROGRESS_LABELS: Record<Exclude<Stage, "final">, string> = {
   classifying: "Classifying the question…",
   resolving_entities: "Resolving entities…",
   agent_started: "Consulting specialists",
   agent_finished: "Consulting specialists",
-  agent_running: "Consulting specialist", // legacy alias; kept so a stale bundle degrades gracefully
   synthesizing: "Synthesizing grounded answer…",
   evaluating: "Checking the answer is grounded…", // P58
 };
+
+function isLabelled(stage: string): stage is keyof typeof PROGRESS_LABELS {
+  return Object.prototype.hasOwnProperty.call(PROGRESS_LABELS, stage);
+}
 
 /** Fold one progress event into the pending message's state. */
 export function applyProgress(prev: PendingMessage, ev: ProgressEventData): PendingMessage {
@@ -39,10 +44,6 @@ export function progressLabel(m: Pick<PendingMessage, "stage" | "agent" | "agent
       .map(([n, s]) => `${n} ${s === "OK" ? "✓" : "⚠"}`);
     return `${PROGRESS_LABELS.agent_started}: ${[...running, ...done].join(", ")}`;
   }
-
-  // Legacy single-agent event shape.
-  if (m.stage === "agent_running") {
-    return `${PROGRESS_LABELS.agent_running}: ${m.agent ?? "…"}…`;
-  }
-  return PROGRESS_LABELS[m.stage] ?? "Working…";
+  // A stage this bundle does not know (a newer server) still degrades gracefully.
+  return isLabelled(m.stage) ? PROGRESS_LABELS[m.stage] : "Working…";
 }

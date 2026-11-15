@@ -4,13 +4,15 @@ The orchestrator is the **face of ChennAI**: it answers conversational turns its
 specialists only when a turn needs domain data, then owns the single user-facing answer. One turn
 is a pipeline of named steps, each returning an answer ("handled") or None ("continue"):
 
-    _route → _try_lineage → _try_clarify → _run_and_combine
+    _route → _try_lineage → _try_clarify → _resolve_entities → _run_and_combine
 
 - ``_route`` — keyword routing first, the LLM router when that is empty or multi-domain
   (``routing.py``); a conversational turn is answered from the live tool manifest
   (``conversation.py``).
 - ``_try_lineage`` — a provenance question is answered from Atlatica's graph (``lineage.py``).
 - ``_try_clarify`` — an ambiguous alias gets the candidates, never an auto-pick (``entities.py``, F2).
+- ``_resolve_entities`` — every unambiguous entity in the question is resolved in code and handed
+  to the specialists on ``TurnRequest.resolved_entities`` (T7.3).
 - ``_run_and_combine`` — parallel, isolated specialists (``fanout.py``), then the specialist's own
   narrative enriched with Atlatica context (one domain) or ONE synthesized, code-merged answer with
   F5 conflicts flagged (``synthesis.py``).
@@ -99,6 +101,14 @@ async def _try_clarify(t: _Turn) -> AgentResult | None:
     return entities.clarification(amb[0], amb[1], t.ctx.correlation_id, t.prelude_ledger)
 
 
+async def _resolve_entities(t: _Turn) -> None:
+    """Every unambiguous entity is resolved here, so specialists receive canonical IDs (T7.3)."""
+    resolved = entities.resolve_mentions(t.request.question, t.ctx.resolver, t.prelude_ledger)
+    if resolved:
+        t.request = t.request.with_resolved(resolved)
+    return None
+
+
 async def _single_domain(t: _Turn, r: AgentResult) -> AgentResult:
     """Keep the specialist's (richer) narrative; with Atlatica reachable and grounded claims, weave
     in knowledge context and credit it. Otherwise a pure pass-through."""
@@ -133,7 +143,7 @@ async def _run_and_combine(t: _Turn) -> AgentResult:
 
 
 async def _orchestrate(t: _Turn) -> AgentResult:
-    for step in (_route, _try_lineage, _try_clarify):
+    for step in (_route, _try_lineage, _try_clarify, _resolve_entities):
         result = await step(t)
         if result is not None:
             return result

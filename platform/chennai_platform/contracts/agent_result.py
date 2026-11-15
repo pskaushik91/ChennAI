@@ -29,6 +29,28 @@ class AgentConsulted(BaseModel):
     status: AgentStatus
 
 
+class ClaimMetric(str, Enum):
+    """The facts code compares across systems (F5). Grows only when a new comparison needs one."""
+
+    NSE = "nse"                        # MadRisk Credit net settlement exposure, USD
+    LIMIT_UTILIZED = "limit_utilized"  # LimMon ENTITY-level utilized amount, USD
+
+
+class ClaimFact(BaseModel):
+    """The structured fact a claim asserts, so code compares figures without parsing prose (P72).
+
+    ``value`` is the figure ``metric`` names, which is not always ``Claim.value``: a LimMon ENTITY
+    row's ``Claim.value`` is its utilization % (what severity reads), while its fact is the
+    utilized USD amount.
+    """
+
+    entity_id: str = Field(..., description="Canonical counterparty_id the figure belongs to.")
+    entity_name: Optional[str] = Field(None, description="Display name, for messages only.")
+    metric: ClaimMetric
+    value: float
+    unit: str = "USD"
+
+
 class Claim(BaseModel):
     """A single grounded assertion with its provenance. Never LLM training knowledge."""
 
@@ -39,6 +61,13 @@ class Claim(BaseModel):
     tool: str
     as_of_date: str
     data_quality: DataQuality
+    # P72 — additive and default-empty, so a claim built before these existed still validates.
+    fact: Optional[ClaimFact] = Field(
+        None, description="The structured fact behind this claim, for code-side comparison (F5)."
+    )
+    date_labelled: bool = Field(
+        False, description="True when ``text`` already states ``as_of_date`` (set by the builder)."
+    )
 
 
 class AgentResult(BaseModel):
@@ -62,6 +91,11 @@ class AgentResult(BaseModel):
     agents_consulted: list[AgentConsulted] = Field(
         default_factory=list,
         description="Specialists the orchestrator ran, including ones that made no tool call.",
+    )
+    severity: Optional[str] = Field(
+        None,
+        description=("Worst utilization flag (OK/WARNING/BREACH) over the latest date's % claims, "
+                     "computed in code by the agent layer where the thresholds live (P73)."),
     )
     evaluation: Optional[EvaluationVerdict] = Field(
         None, description="Independent grounding verdict. Advisory: never alters the answer."

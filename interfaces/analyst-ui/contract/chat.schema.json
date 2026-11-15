@@ -54,8 +54,7 @@
           "default": null
         },
         "stage": {
-          "description": "classifying | resolving_entities | agent_started | agent_finished | synthesizing | evaluating | final.",
-          "type": "string"
+          "$ref": "#/$defs/Stage"
         },
         "status": {
           "anyOf": [
@@ -476,6 +475,20 @@
       ],
       "title": "ProvenanceItem",
       "type": "object"
+    },
+    "Stage": {
+      "description": "The SSE progress vocabulary (P28/P45/P58), typed in the contract since T7.4 (P75).\n\nValues are the exact strings on the wire. The orchestrator emits every stage but ``final``,\nwhich the API emits once the answer is ready.",
+      "enum": [
+        "classifying",
+        "resolving_entities",
+        "agent_started",
+        "agent_finished",
+        "synthesizing",
+        "evaluating",
+        "final"
+      ],
+      "title": "Stage",
+      "type": "string"
     },
     "ToolCallRecord": {
       "description": "One tool invocation the runtime actually made, with the arguments it was given.\n\n``kind`` separates the three families the runtime can call: ``gateway`` (the MCP tools),\n``runtime`` (the synthetic ``resolve_counterparty`` / ``calculate`` tools) and ``knowledge``\n(the Atlatica retrieval calls, whether LLM-invoked or code-side).",

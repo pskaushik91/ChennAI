@@ -172,8 +172,9 @@ def resolve_tool() -> RuntimeToolDef:
                 "name": RuntimeTool.RESOLVE,
                 "description": (
                     "Resolve a counterparty business name or alias (e.g. 'Goldman', 'Deutsche Bank') to "
-                    "its canonical counterparty_id. Call this first when the user names a counterparty by "
-                    "words rather than an ID. Returns resolved id, or candidates if the name is ambiguous."
+                    "its canonical counterparty_id. Use for a counterparty named in words that is not "
+                    "already listed under RESOLVED ENTITIES in your instructions. Returns the resolved "
+                    "id, or candidates if the name is ambiguous — never guess between them."
                 ),
                 "parameters": {
                     "type": "object",

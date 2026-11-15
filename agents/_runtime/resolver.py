@@ -13,8 +13,12 @@ Resolution never fabricates: ambiguous names return candidates and are never aut
 
 from __future__ import annotations
 
+import re
+
 from data.canonical import load_registry
 from data.canonical.loader import Registry, Resolution
+
+_SHORT_ALIAS = 3  # aliases this short are acronyms: matched case-sensitively by find_resolved
 
 
 class RegistryResolver:
@@ -45,6 +49,38 @@ class RegistryResolver:
                 ids = sorted(alias_to_ids[alias])
                 out.append((alias, [{"counterparty_id": i, "display_name": self.display_name(i)} for i in ids]))
         return out
+
+    def find_resolved(self, text: str) -> list[tuple[str, str]]:
+        """Unambiguous counterparty mentions in ``text`` → ``[(alias as typed, counterparty_id)]``.
+
+        Whole words only (``GS`` must not match inside ``GSST``), longest alias first, one entry per
+        counterparty, in order of first appearance. Ambiguous aliases are skipped — they are the
+        F2 clarification's job, never an auto-pick. Used by the orchestrator to resolve in code,
+        once, before fan-out (T7.3, P74).
+        """
+        alias_to_ids: dict[str, set[str]] = {}
+        for cp in self._reg.counterparties:
+            for alias in [*cp.get("aliases", []), cp["counterparty_id"]]:
+                alias_to_ids.setdefault(alias.lower(), set()).add(cp["counterparty_id"])
+        exact = {a.lower(): a for cp in self._reg.counterparties for a in cp.get("aliases", [])
+                 if len(a) <= _SHORT_ALIAS}
+        found: dict[str, tuple[int, str]] = {}   # counterparty_id -> (position, alias as typed)
+        taken: list[tuple[int, int]] = []
+        for alias in sorted(alias_to_ids, key=len, reverse=True):
+            ids = alias_to_ids[alias]
+            if len(alias) < 2 or len(ids) != 1:
+                continue
+            # A short alias ("DB", "GS", "PIM") must match its exact case: "which db does RWA come
+            # from?" names no counterparty.
+            pattern, flags = (exact[alias], 0) if alias in exact else (alias, re.IGNORECASE)
+            for m in re.finditer(rf"(?<![\w]){re.escape(pattern)}(?![\w])", text, flags=flags):
+                if any(s <= m.start() < e for s, e in taken):
+                    continue  # inside a longer alias already matched ("Goldman" in "Goldman Sachs")
+                taken.append((m.start(), m.end()))
+                (cid,) = ids
+                if cid not in found or m.start() < found[cid][0]:
+                    found[cid] = (m.start(), m.group(0))
+        return [(alias, cid) for cid, (_, alias) in sorted(found.items(), key=lambda kv: kv[1][0])]
 
     def scan_message(self, text: str) -> list[Resolution]:
         """Find counterparty references present in free text (aliases + IDs).

@@ -100,7 +100,8 @@ async def test_lineage_lookups_that_found_nothing_stay_in_the_ledger(monkeypatch
                               retrieval=_FallThroughRetrieval())
     assert [(t.tool, t.ok) for t in r.tool_calls] == [
         (KnowledgeTool.SEARCH, False), (KnowledgeTool.LINEAGE, False),
-        ("credit_risk.get_nse", True)]
+        # T7.3 (P74): the orchestrator resolves "Goldman" in code before fan-out, and records it.
+        ("resolve_counterparty", True), ("credit_risk.get_nse", True)]
 
 
 async def test_a_resolved_alias_lookup_stays_in_the_ledger(monkeypatch):

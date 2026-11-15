@@ -103,8 +103,10 @@ KNOWLEDGE_TOOLS: list[dict] = [
                 "LOW_COMPLETENESS, MISSING_OWNER, ORPHAN_LINEAGE). "
                 "ONLY call this when the user is explicitly asking about data quality, anomalies, "
                 "completeness, staleness, or freshness of the data/metrics — do NOT call it to "
-                "decorate an ordinary figure answer. Reports metadata quality, never a live-data "
-                "judgement."
+                "decorate an ordinary figure answer. FAITHFULLY list each flag it returns (concept or "
+                "metric, flag type, detail); never claim there are none, or dismiss them, when flags "
+                "came back — say none are flagged only for an empty list. This is a graph-wide "
+                "metadata scan, not a record's own data_quality field, and never a live-data judgement."
             ),
             "parameters": {"type": "object", "properties": {}},
         },

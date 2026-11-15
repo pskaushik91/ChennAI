@@ -7,12 +7,14 @@ changes per call (the guard, the ledger) is never smuggled in here.
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol
 
 from chennai_platform.contracts.chat import ChatTurn
+from chennai_platform.contracts.retrieval import ResolvedEntity
 from chennai_platform.shared.settings import Settings, load_settings
 
 from .gateway import GatewayClient
@@ -45,6 +47,12 @@ class TurnRequest:
     history: tuple[ChatTurn, ...] = ()
     memory_context: str | None = None
     agent_models: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    # alias as the user typed it -> canonical entity, resolved in code by the orchestrator before
+    # fan-out (T7.3, P74). Specialists seed their resolutions from it; the tool stays for misses.
+    resolved_entities: Mapping[str, ResolvedEntity] = field(default_factory=lambda: MappingProxyType({}))
+
+    def with_resolved(self, resolved: Mapping[str, ResolvedEntity]) -> TurnRequest:
+        return dataclasses.replace(self, resolved_entities=MappingProxyType(dict(resolved)))
 
     @classmethod
     def build(cls, question: str, history: Iterable[Mapping[str, Any] | ChatTurn] | None = None,

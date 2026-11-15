@@ -28,44 +28,4 @@ path = "scripts/gen_artifacts.py::render_ts"
 reason = "R-31: 70 lines (max 60)"
 remove_by = "T1.4"
 
-[[prompt_length]]
-path = "agents/domain/persona.py::NARRATION_SYSTEM"
-reason = "R-40: moved from _runtime/loop.py::AgentSpec.narration_system by T4.4 (P69); 1729 statically-foldable characters (max 1500)"
-remove_by = "T8.2"
 
-[[prompt_length]]
-path = "agents/capital_rwa/agent.py::SYSTEM_PROMPT"
-reason = "R-39: 1920 characters (max 1500)"
-remove_by = "T8.1"
-
-[[prompt_length]]
-path = "agents/evaluator/evaluator.py::_SYSTEM"
-reason = "R-40: 1969 characters (max 1500)"
-remove_by = "T8.2"
-
-[[prompt_length]]
-path = "agents/limmon/agent.py::SYSTEM_PROMPT"
-reason = "R-39: 2143 characters (max 1500)"
-remove_by = "T8.1"
-
-[[prompt_length]]
-path = "agents/nse_stress/agent.py::SYSTEM_PROMPT"
-reason = "R-39: 3339 characters (max 1500)"
-remove_by = "T8.1"
-
-[[prompt_length]]
-path = "agents/orchestrator/prompts.py::ENRICH_SINGLE_SYSTEM"
-reason = "R-40: moved verbatim from orchestrator.py by T5.1; 1724 characters (max 1500)"
-remove_by = "T8.2"
-
-[[prompt_length]]
-path = "agents/orchestrator/prompts.py::SYNTHESIS_SYSTEM"
-reason = "R-40: moved verbatim from orchestrator.py by T5.1; 1954 characters (max 1500)"
-remove_by = "T8.2"
-
-
-# ---- prompt_shared_sentence (1) --------------------------------------------
-[[prompt_shared_sentence]]
-path = "agents/orchestrator/prompts.py::ENRICH_SINGLE_SYSTEM | agents/orchestrator/prompts.py::SYNTHESIS_SYSTEM"
-reason = "R-40: [GROUNDING RULE: you must NOT define, explain, or describe wh\u2026] [Do not confuse a record's own data_quality field with this g\u2026]"
-remove_by = "T8.2"

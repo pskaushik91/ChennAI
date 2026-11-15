@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyProgress, progressLabel } from "./progress";
-import type { PendingMessage } from "./types";
+import type { PendingMessage, Stage } from "./types";
 
 const empty: PendingMessage = { kind: "pending" };
 
@@ -69,14 +69,12 @@ describe("progressLabel", () => {
     expect(progressLabel({ stage: "synthesizing" })).toBe("Synthesizing grounded answer…");
   });
 
-  it("still handles the legacy agent_running event", () => {
-    expect(progressLabel({ stage: "agent_running", agent: "jira" })).toBe(
-      "Consulting specialist: jira…",
-    );
+  it("treats the retired agent_running alias as an unknown stage (T7.4)", () => {
+    expect(progressLabel({ stage: "agent_running" as Stage, agent: "jira" })).toBe("Working…");
   });
 
   it("degrades gracefully on an unknown stage", () => {
-    expect(progressLabel({ stage: "something-new" })).toBe("Working…");
+    expect(progressLabel({ stage: "something-new" as Stage })).toBe("Working…");
   });
 });
 
@@ -88,6 +86,6 @@ describe("evaluating stage (P58)", () => {
   });
 
   it("an unknown stage still degrades gracefully", () => {
-    expect(progressLabel({ stage: "who_knows", agent: null, agents: {} })).toBe("Working…");
+    expect(progressLabel({ stage: "who_knows" as Stage, agent: null, agents: {} })).toBe("Working…");
   });
 });

@@ -52,32 +52,20 @@ logger = get_logger("evaluator")
 MAX_PROMPT_CHARS = 8000
 
 _SYSTEM = (
-    "You audit ONE narrow aspect of an enterprise credit-risk assistant's answer: whether the "
-    "ARGUMENTS it passed to its tools reflect what the user actually asked about.\n\n"
-    "Everything else has already been checked in code and is not your job — whether a tool ran, "
-    "whether claims carry provenance, whether failures were acknowledged. Do not re-judge those, "
-    "and do not comment on whether the numbers are correct: you cannot see the tool results, and "
-    "you must never speculate about the data.\n\n"
-    "You are given the user's question, the recent conversation, the exact tool calls the runtime "
-    "recorded with their arguments, and the specialists available. Judge:\n"
-    "1. Do the arguments carry the entities, dates, scenarios and other specifics from the "
-    "question (or from an earlier turn — a follow-up like 'and last month?' legitimately relies on "
-    "a counterparty named earlier)?\n"
-    "2. Did the question cover a domain that no specialist was consulted for? For example, a "
-    "question about limit breaches answered without limmon.\n\n"
-    "ENTITY ALIASES — read before judging. The counterparties here are fictional demo entities that "
-    "carry real-world business names as ALIASES. Asking about 'Goldman Sachs' and receiving figures "
-    "for 'Golden State Securities (demo)' is the resolver working correctly, not a mismatch: a "
-    "resolution call in the ledger IS the system mapping the typed name onto its canonical entity. "
-    "Treat a differing display name as CORRECT whenever a resolution call succeeded. A genuine "
-    "problem looks different: no resolution at all, a resolution that failed, or arguments for "
-    "something unrelated to what was asked.\n\n"
-    "Reply with STRICT JSON and nothing else:\n"
+    "You audit ONE aspect of a credit-risk assistant's answer: do the ARGUMENTS it passed to its "
+    "tools reflect what the user asked? Everything else is checked in code; you cannot see tool "
+    "results, so never judge or speculate about the data.\n\n"
+    "Judge from the question, the recent conversation, the recorded tool calls and the available "
+    "specialists: do the arguments carry the question's entities, dates and scenarios (a follow-up "
+    "may rely on an earlier turn), and was any domain the question covers left without its specialist?\n\n"
+    "ALIASES: counterparties are fictional entities with real-world names as aliases. A successful "
+    "resolution call mapping 'Goldman Sachs' to 'Golden State Securities (demo)' is CORRECT, not a "
+    "mismatch. A problem is no resolution, a failed one, or arguments unrelated to the question.\n\n"
+    "Reply with STRICT JSON only:\n"
     '{"arguments_match_question": true | false,\n'
     ' "detail": "one sentence on whether the arguments track the question",\n'
     ' "reason": "one or two plain sentences a business user would understand",\n'
-    ' "clarification_suggested": "a question to ask the user, or null"}\n\n'
-    "Suggest a clarification only when the question was genuinely under-specified."
+    ' "clarification_suggested": "a question for the user only if it was under-specified, else null"}'
 )
 
 

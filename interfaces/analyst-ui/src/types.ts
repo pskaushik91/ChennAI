@@ -1,7 +1,7 @@
 // The chat contract's types are GENERATED from platform/contracts (T6.4): `make gen` writes
 // contract/chat.schema.json, `npm run gen:types` compiles it, and src/contract.test.ts fails when the
 // two drift. This file re-exports them and adds only what the UI alone owns.
-import type { ChatProgressEvent, ChatResponse, ModelsResponse } from "./contract.generated";
+import type { ChatProgressEvent, ChatResponse, ModelsResponse, Stage } from "./contract.generated";
 
 export type {
   AgentConsulted,
@@ -13,6 +13,7 @@ export type {
   EvaluationStatus,
   EvaluationVerdict,
   ProvenanceItem,
+  Stage,
   ToolCallRecord,
 } from "./contract.generated";
 
@@ -51,7 +52,7 @@ export type AgentProgressState = "running" | "OK" | "PARTIAL" | "FAILED" | "REFU
 
 export interface PendingMessage {
   kind: "pending";
-  stage?: string;
+  stage?: Stage;
   agent?: string | null;
   // Specialist name → its current state. Populated by agent_started/agent_finished.
   agents?: Record<string, AgentProgressState>;

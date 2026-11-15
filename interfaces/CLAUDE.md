@@ -85,7 +85,9 @@ gradient buttons, no panels/cards with a single accent border down one side.**
    `data_quality`/`limitations`/`agents_consulted` support, so it can never outrank a badge — the verdict chip is **purple outline**, since amber/red/gray
    are bound by rule 5 to risk, and a process signal must not borrow a risk colour.
 5. **Badge semantics:** amber = warning-band utilization, a clear red = hard breach, neutral gray =
-   limitation (F1–F5). These must stay in sync with the agents' code-computed severity.
+   limitation (F1–F5). These must stay in sync with the agents' code-computed severity: the agent
+   layer sets `AgentResult.severity` (`agents/domain/thresholds.py::severity_of_claims`) and the API
+   passes it through unchanged — it never classifies (P73).
 6. A "cannot answer with grounded data" state must **never look like a successful factual answer**.
 7. **Never render** raw database records, raw MCP payloads, stack traces, API keys, or internal
    secrets — in the DOM or the console.

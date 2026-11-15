@@ -30,6 +30,7 @@ def anyio_backend():
 class _Spec:
     name = "nse-stress"
     gateway_tool_names = ["credit_risk.get_nse"]
+    annotate = None  # AgentSpec.annotate (T8.2): no per-row annotation in this ledger test
 
 
 class _Gateway:

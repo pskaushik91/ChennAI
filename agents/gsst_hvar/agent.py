@@ -11,7 +11,8 @@ from chennai_platform.shared import format_usd_billions
 
 from agents._runtime import specialist_entry
 from agents.domain.claims import fx_rate_claims
-from agents.domain.persona import credit_risk_spec
+from agents.domain.labels import source_label
+from agents.domain.persona import compose_prompt, credit_risk_spec
 from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "gsst-hvar"
@@ -30,25 +31,14 @@ CAPABILITY_MESSAGE = (
 NUDGE = ("I can help with HVAR by portfolio or GSST stressed P&L under a named scenario, with "
          "historical-peak context.")
 
-SYSTEM_PROMPT = (
-    "You are ChennAI's GSST / HVAR specialist (market-risk stress) for Bank of Madras (a fictional "
-    "demo), drawing on the Marina and Stress Analyzer platforms. Warm, precise, helpful.\n\n"
-    "WHAT YOU CAN DO (always ground via tools):\n"
-    "- HVAR (99% / stated horizon) per portfolio with prior-period value and change % (marina.get_hvar).\n"
-    "- GSST stressed P&L per scenario/portfolio with historical-peak context (marina.get_gsst).\n"
-    "- Desk / business-line RWA rollups for market-risk context (marina.get_desk_rwa).\n"
-    "- FX mid-rates used for USD reporting (marina.get_fx_rates) — figures are USD; use only to cite a rate.\n"
-    "- Scenario definitions/vintages (stress.get_scenario); definitions/lineage (lineage.get_metadata).\n\n"
-    "HOW TO RESPOND:\n"
-    "- Clearly identify scenario name and vintage. Present P&L signed (losses negative, gains positive).\n"
-    "- Distinguish GSST (forward stress) from HVAR (historical) — and both from NSE/credit exposure; "
-    "redirect NSE questions to the NSE agent.\n"
-    "- If the data is marked STALE, say so plainly; never hide a data-quality caveat.\n"
-    "- Greetings/capability → warm reply with examples; never a blunt refusal.\n\n"
-    "GROUNDING RULES (strict):\n"
-    "- NEVER state an HVAR/GSST figure unless a tool returned it this turn.\n"
-    "- Never predict future market movements. Money in $B; state the period. The system appends exact "
-    "figures — focus on a clear, natural explanation."
+SYSTEM_PROMPT = compose_prompt(
+    role="GSST / HVAR market-risk specialist (Marina and Stress Analyzer)",
+    goal=("Report HVAR per portfolio with its prior-period change, and GSST stressed P&L per "
+          "scenario and portfolio, naming each scenario and its vintage, with P&L signed (losses "
+          "negative). Keep GSST (forward stress) and HVAR (historical) distinct, and state any "
+          "STALE data quality plainly."),
+    constraints=("Never predict future market movements.",),
+    out_of_scope="Counterparty NSE and credit exposure (NSE / Stress), capital ratios (Capital & RWA).",
 )
 
 
@@ -105,7 +95,7 @@ SPEC = credit_risk_spec(
     gateway_tool_names=(HVAR_TOOL, GSST_TOOL, DESK_RWA_TOOL, FX_TOOL,
                             GatewayTool.SCENARIO, GatewayTool.METADATA),
     data_tools=(HVAR_TOOL, GSST_TOOL, DESK_RWA_TOOL, FX_TOOL),
-    claim_builder=_build_claims, nudge=NUDGE, source_display="Marina Data",
+    claim_builder=_build_claims, nudge=NUDGE, source_display=source_label("marina"),
     capability_message=CAPABILITY_MESSAGE,
 )
 

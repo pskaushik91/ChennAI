@@ -35,6 +35,17 @@ class Grounding:
     warnings: Sequence[str]                      # code-computed material findings (P46)
 
 
+def _present(resolutions: Mapping[str, ResolvedEntity], data: Mapping[str, Any]) -> dict[str, ResolvedEntity]:
+    """Only the resolutions whose entity actually appears in the fetched data.
+
+    Entities the orchestrator resolved in code (P74) reach every routed specialist, including one
+    whose fetch for that entity failed or never ran. Telling the narrator "the rows below ARE this
+    counterparty's data" for an entity with no rows would push it to misattribute or invent.
+    """
+    blob = json.dumps(dict(data), default=str)
+    return {alias: r for alias, r in resolutions.items() if f'"{r.counterparty_id}"' in blob}
+
+
 def _entity_note(resolutions: Mapping[str, ResolvedEntity]) -> str:
     # Entity resolution already happened in the tool loop. Without this the model can see the
     # business name in the question ("Goldman Sachs") next to the demo display name in the rows
@@ -57,7 +68,8 @@ def _messages(spec: AgentSpec, request: TurnRequest, grounding: Grounding) -> li
     return [
         {"role": "system", "content": spec.narration_system},
         {"role": "user", "content": (
-            f"User question: {request.question}{_entity_note(grounding.resolutions)}{mem}\n\n"
+            f"User question: {request.question}"
+            f"{_entity_note(_present(grounding.resolutions, grounding.data))}{mem}\n\n"
             f"Complete grounded data fetched live from source systems (JSON):\n"
             f"{json.dumps(dict(grounding.data), indent=2, default=str)}"
             f"{material_findings_directive(list(grounding.warnings))}"

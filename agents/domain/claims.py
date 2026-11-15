@@ -90,7 +90,7 @@ def fx_rate_claims(fx_data: dict, tool: str) -> list[Claim]:
             text=(f"FX mid-rate {r['quote_currency']}/{r['base_currency']} is {r['rate']:g} "
                   f"(USD per 1 {r['quote_currency']}) as of {r['as_of_date']}."),
             value=float(r["rate"]), unit="rate", source_system=src, tool=tool,
-            as_of_date=r["as_of_date"], data_quality=dq,
+            as_of_date=r["as_of_date"], data_quality=dq, date_labelled=True,
         ))
     return claims
 

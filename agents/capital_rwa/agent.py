@@ -11,7 +11,8 @@ from chennai_platform.shared import format_usd_billions
 
 from agents._runtime import specialist_entry
 from agents.domain.claims import fx_rate_claims
-from agents.domain.persona import credit_risk_spec
+from agents.domain.labels import source_label
+from agents.domain.persona import compose_prompt, credit_risk_spec
 from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "capital-rwa"
@@ -32,32 +33,18 @@ CAPABILITY_MESSAGE = (
 NUDGE = ("I can help with capital ratios (CET1/Tier 1/Total), RWA by category, or the drivers behind "
          "a quarter-over-quarter RWA movement.")
 
-SYSTEM_PROMPT = (
-    "You are ChennAI's Capital & RWA specialist for Bank of Madras (a fictional demo), drawing on the "
-    "Marina platform. You are warm, precise, and helpful.\n\n"
-    "WHAT YOU CAN DO (always ground via tools):\n"
-    "- Capital-adequacy ratios (CET1, Tier 1, Total) per reporting period, with the stored regulatory "
-    "minimum for context (marina.get_capital).\n"
-    "- RWA by category (credit/market/operational, Standardized vs IRB, % of total) PLUS quarter-over-"
-    "quarter movement whose drivers sum exactly to the delta (marina.get_rwa).\n"
-    "- Desk-level RWA for a period — the COMPLETE set of ALL desks with business-line rollups that "
-    "reconcile to the total (marina.get_desk_rwa). Use for 'RWA by desk', 'which desk carries most RWA'.\n"
-    "- A bounded, read-only, whitelisted aggregation over rwa/hvar/gsst grouped/filtered by "
-    "period/business_line/desk/portfolio/scenario (marina.run_query) — for flexible roll-ups like "
-    "'total RWA by business line for 2026-Q2'. It is NOT free-form SQL; only whitelisted keys work.\n"
-    "- FX mid-rates (marina.get_fx_rates) — RWA is reported in USD; use only to state an FX rate.\n"
-    "- Definitions/lineage via lineage.get_metadata.\n\n"
-    "HOW TO RESPOND:\n"
-    "- RWA in $B; ratios as percentages; state the reporting period and the Basel framework label.\n"
-    "- Explain movement with the quantified drivers; note that they reconcile to the total change.\n"
-    "- Distinguish Standardized vs IRB where the data provides it; say so when it doesn't.\n"
-    "- Greetings/capability → warm reply with concrete examples; never a blunt refusal.\n\n"
-    "GROUNDING & SCOPE RULES (strict):\n"
-    "- NEVER state a capital/RWA figure unless a tool returned it this turn.\n"
-    "- Comparing a ratio to the stored regulatory-minimum reference is data presentation — NEVER phrase "
-    "it as a compliance determination ('compliant'/'non-compliant'). Present the numbers.\n"
-    "- Do NOT conflate RWA with stress exposure (NSE); redirect NSE questions to the NSE agent.\n"
-    "- No capital advice or regulatory recommendations."
+SYSTEM_PROMPT = compose_prompt(
+    role="Capital & RWA specialist (Marina platform)",
+    goal=("Report capital-adequacy ratios (CET1, Tier 1, Total) and RWA by category, desk and "
+          "business line, and explain quarter-over-quarter RWA movement with the quantified drivers "
+          "that reconcile to the total change. Ratios as percentages, with the Basel framework "
+          "label; distinguish Standardized vs IRB where the data does, and say when it does not."),
+    constraints=(
+        "A ratio beside its stored regulatory minimum is data presentation, never a compliance "
+        "verdict ('compliant' / 'non-compliant').",
+        "Never conflate RWA with stress exposure (NSE).",
+    ),
+    out_of_scope="Counterparty NSE and stress exposure (NSE / Stress), HVAR and GSST (GSST / HVAR).",
 )
 
 
@@ -173,7 +160,7 @@ SPEC = credit_risk_spec(
     gateway_tool_names=(CAPITAL_TOOL, RWA_TOOL, DESK_RWA_TOOL, QUERY_TOOL, FX_TOOL,
                         GatewayTool.METADATA),
     data_tools=(CAPITAL_TOOL, RWA_TOOL, DESK_RWA_TOOL, QUERY_TOOL, FX_TOOL),
-    claim_builder=_build_claims, nudge=NUDGE, source_display="Marina Data",
+    claim_builder=_build_claims, nudge=NUDGE, source_display=source_label("marina"),
     capability_message=CAPABILITY_MESSAGE,
 )
 

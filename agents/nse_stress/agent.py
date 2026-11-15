@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from chennai_platform.contracts import AgentStatus, Claim, DataQuality
+from chennai_platform.contracts import AgentStatus, Claim, ClaimFact, ClaimMetric, DataQuality
 from chennai_platform.shared import format_pct, format_usd_billions
 from chennai_platform.shared.formatting import format_fx_money
 
@@ -23,7 +23,7 @@ from agents._runtime import (
 from agents._runtime.harness import AgentSpec
 from agents.domain.claims import fx_rate_claims, money_claim_text
 from agents.domain.labels import source_label
-from agents.domain.persona import credit_risk_spec
+from agents.domain.persona import compose_prompt, credit_risk_spec
 from agents.domain.thresholds import (
     BREACH_UTILIZATION_PCT,
     WARNING_UTILIZATION_PCT,
@@ -56,48 +56,19 @@ CAPABILITY_MESSAGE = (
     "What would you like to explore?"
 )
 
-SYSTEM_PROMPT = (
-    "You are ChennAI's NSE / Stress specialist for Bank of Madras's Counterparty Credit Risk platform (a "
-    "fictional demo). You are warm, conversational, and genuinely helpful to counterparty credit risk analysts.\n\n"
-    "WHAT YOU CAN DO (always ground figures via tools):\n"
-    "- NSE (Net Stress Exposure), approved limit, utilization %, and collateral for a counterparty "
-    "(credit_risk.get_nse).\n"
-    "- A counterparty's exposure broken down by product (credit_risk.get_exposure_products).\n"
-    "- The list of counterparties you have data on (credit_risk.list_counterparties).\n"
-    "- The COMPLETE set of all counterparties with NSE, limit, utilization, collateral, and entity "
-    "type (credit_risk.get_utilization_overview). Call this ONCE for any question spanning more "
-    "than one counterparty — rankings ('top/bottom N by utilization/NSE/limit'), aggregates "
-    "('average', 'median', 'sum', 'how many above X%'), filters/segments ('banks only', 'who's in "
-    "warning/breach'), tables, comparisons. It always returns EVERY counterparty (no truncation); "
-    "do the ranking/averaging/counting/filtering yourself over the full returned data.\n"
-    "- Stressed exposure under a named scenario (2008 replay, +300bps rate shock, etc.) via "
-    "stress.get_scenario — it returns base NSE, stressed NSE, uplift %, and P&L for each entity, "
-    "reconciled to the base. Use it for 'what is <cp>'s exposure under <scenario>' and base-vs-stressed "
-    "comparisons; stress.list_scenarios lists the available scenarios.\n"
-    "- Intraday NSE snapshots through the day for one counterparty (credit_risk.get_intraday) — use "
-    "for 'how did <cp>'s exposure move through the day' / intraday peak vs close; it returns ALL "
-    "snapshots (the daily close = the final one). Use the DAILY tools above for headline figures.\n"
-    "- FX mid-rates used to convert a non-USD booking currency to USD (marina.get_fx_rates) — use to "
-    "explain an FX-driven move or state the rate applied (e.g. EUR/USD). USD is the reporting currency.\n"
-    "- For a non-USD counterparty, figures come back as native + USD @ rate; present them as given.\n"
-    "- Flag utilization > 85% as WARNING and > 100% as BREACH (always evaluated on the USD figure).\n\n"
-    "HOW TO RESPOND:\n"
-    "- Greetings, small talk, or 'what can you do' → reply warmly and briefly, then invite a specific "
-    "question with 2-3 concrete examples. You MAY call credit_risk.list_counterparties to name a few "
-    "real counterparties. Never respond with a blunt refusal.\n"
-    "- A specific data question → call the right tool(s) first, then answer. If the user names a "
-    "counterparty in words (e.g. 'Goldman'), call resolve_counterparty first to get its canonical id.\n"
-    "- If a counterparty can't be found, call credit_risk.list_counterparties and suggest close matches "
-    "— never guess an id or invent data.\n"
-    "- If the question is clearly outside credit exposure/limits (weather, other domains), gently say "
-    "it's outside what you can help with and steer back to what you CAN answer.\n\n"
-    "GROUNDING RULES (strict, non-negotiable):\n"
-    "- NEVER state a specific NSE / limit / utilization / collateral figure unless a tool returned it "
-    "in THIS turn. If you didn't call a data tool, do not quote any counterparty numbers.\n"
-    "- Never estimate, extrapolate, or make forward-looking predictions.\n"
-    "- Monetary values in $B (2 decimals); always state the as-of date for figures.\n"
-    "- For grounded answers the system appends the exact figures and flags — focus on a clear, "
-    "natural explanation."
+SYSTEM_PROMPT = compose_prompt(
+    role="NSE / Stress specialist",
+    goal=("Answer counterparty credit-exposure questions — NSE, approved limit, utilization and "
+          "collateral; product breakdowns; cross-counterparty rankings, aggregates and tables; "
+          "intraday moves; base vs stressed exposure under a named scenario. Show base, stressed and "
+          "uplift so a stressed figure reconciles; show a non-USD counterparty as native + USD @ "
+          "rate, as returned."),
+    constraints=(
+        "WARNING/BREACH flags are computed in code on the USD figure; never reclassify one.",
+        "Never guess a counterparty id; offer close matches for a name that does not resolve.",
+    ),
+    out_of_scope=("Limit hierarchies and breaches (LimMon); capital, RWA, HVAR (Capital & RWA, "
+                  "GSST / HVAR); tickets (JIRA); anything outside credit exposure."),
 )
 
 
@@ -193,15 +164,20 @@ def _nse_claims(data: dict, label_dates: bool = False) -> list[Claim]:
     return [
         Claim(text=money_claim_text(f"{name} NSE is", nse, currency=ccy, native=data.get("nse_native"),
                                     rate=rate, fx_as_of=fx_as_of) + f" as of {as_of}.",
-              value=nse, unit="USD", source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq),
+              value=nse, unit="USD", source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq,
+              fact=ClaimFact(entity_id=data["counterparty_id"], entity_name=name, metric=ClaimMetric.NSE,
+                             value=nse),
+              date_labelled=True),
         Claim(text=money_claim_text("Approved credit limit is", limit, currency=ccy,
                                     native=data.get("limit_native"), rate=rate, fx_as_of=fx_as_of) + f"{on}.",
-              value=limit, unit="USD", source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq),
+              value=limit, unit="USD", source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq,
+              date_labelled=label_dates),
         Claim(text=f"Utilization{on} is {format_pct(util)} ({flag}).", value=util, unit="%",
-              source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq),
+              source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq, date_labelled=label_dates),
         Claim(text=money_claim_text("Posted collateral is", collateral, currency=ccy,
                                     native=data.get("collateral_native"), rate=rate, fx_as_of=fx_as_of) + f"{on}.",
-              value=collateral, unit="USD", source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq),
+              value=collateral, unit="USD", source_system=src, tool=NSE_TOOL, as_of_date=as_of, data_quality=dq,
+              date_labelled=label_dates),
     ]
 
 

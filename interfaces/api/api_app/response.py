@@ -10,8 +10,6 @@ from __future__ import annotations
 from chennai_platform.contracts import ChatResponse, DataQuality, ErrorState, ProvenanceItem
 from chennai_platform.contracts.agent_result import AgentResult, AgentStatus
 
-from agents.public import severity_for
-
 _CONTEXT_SOURCE = "atlatica"  # the knowledge layer's source_system on context claims
 _QUALITY_ORDER = {DataQuality.STALE: 0, DataQuality.PARTIAL: 1, DataQuality.COMPLETE: 2}
 
@@ -20,23 +18,6 @@ _NO_GROUNDED_DATA = (
     "limits for a counterparty, product-level exposure, or the list of counterparties I "
     "have data on."
 )
-
-
-def severity_of(result: AgentResult) -> str | None:
-    """Highest risk flag across grounded utilization figures (thresholds match the agent).
-
-    Computed from claim VALUES (never from free-text warnings), so a summary line that merely
-    mentions the word 'BREACH' can't produce a false breach signal.
-
-    On a trend turn the claims span several reporting dates (P41); severity describes the
-    CURRENT state, so only the most recent date's figures count. Otherwise a limit that
-    breached in April would keep flying a red badge months after it was remediated.
-    """
-    pct_claims = [c for c in result.claims if c.unit == "%" and c.value is not None]
-    if not pct_claims:
-        return None
-    latest = max(c.as_of_date for c in pct_claims)
-    return severity_for(c.value for c in pct_claims if c.as_of_date == latest)
 
 
 def _as_of(result: AgentResult) -> str | None:
@@ -82,7 +63,7 @@ def result_to_chat(result: AgentResult) -> ChatResponse:
         as_of_date=_as_of(result),
         data_quality=_data_quality(result),
         correlation_id=result.correlation_id,
-        severity=severity_of(result),
+        severity=result.severity,  # computed by the agent layer, beside the thresholds (P73)
         warnings=result.warnings,
         limitations=result.limitations,
         error_state=error_state,

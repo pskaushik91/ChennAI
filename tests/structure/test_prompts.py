@@ -5,18 +5,26 @@ name ends in ``SYSTEM``/``SYSTEM_PROMPT``/``PROMPT`` or is ``narration_system``.
 statically-foldable part of the value (literals and ``+`` of literals); an unfoldable piece such as
 a ``"".join(...)`` counts as empty, so the length is a lower bound and never a false positive.
 
-Limits: 1 500 characters per prompt (Phase 8 tightens it to 1 200), and no sentence over 80
-characters shared by two prompts.
+Specialist prompts are built by ``agents.domain.persona.compose_prompt`` since T8.1 (P76), so a
+static fold sees nothing; they are measured on the composed text instead, from the roster. They
+share their persona and rule lines BY CONSTRUCTION — one constant, composed in — so they are exempt
+from the shared-sentence check, which hunts copy-pasted text.
+
+Limits: 1 200 characters per prompt (tightened from 1 500 by T8.1), and no sentence over 80
+characters shared by two static prompts.
 """
 
 from __future__ import annotations
 
 import ast
+import importlib
 import re
+
+from agents.roster import ROSTER
 
 from ._scan import assert_allowlisted, parse, python_sources, rel
 
-MAX_PROMPT_CHARS = 1500
+MAX_PROMPT_CHARS = 1200
 MAX_SHARED_SENTENCE = 80
 _PROMPT_NAME = re.compile(r"(^|_)(SYSTEM|SYSTEM_PROMPT|PROMPT)$|^narration_system$")
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
@@ -54,9 +62,25 @@ def prompts() -> dict[str, str]:
     return out
 
 
+# Prompts assembled from shared fragments (T8.2), measured on their real text like the specialists'.
+_COMPOSED_CONSTANTS = (("agents.orchestrator.prompts", "SYNTHESIS_SYSTEM"),
+                       ("agents.orchestrator.prompts", "ENRICH_SINGLE_SYSTEM"))
+
+
+def composed_prompts() -> dict[str, str]:
+    """``{"path::NAME": text}`` for every prompt built at import rather than written as one literal."""
+    out: dict[str, str] = {f"{mod.replace('.', '/')}.py::{name}": getattr(importlib.import_module(mod), name)
+                           for mod, name in _COMPOSED_CONSTANTS}
+    for info in ROSTER:
+        module = importlib.import_module(info.module)
+        out[f"{info.module.replace('.', '/')}.py::SYSTEM_PROMPT"] = module.SYSTEM_PROMPT
+    return out
+
+
 def prompt_length_offenders() -> dict[str, str]:
+    every = {**prompts(), **composed_prompts()}
     return {k: f"{len(v)} characters (max {MAX_PROMPT_CHARS})"
-            for k, v in prompts().items() if len(v) > MAX_PROMPT_CHARS}
+            for k, v in every.items() if len(v) > MAX_PROMPT_CHARS}
 
 
 def shared_sentence_offenders() -> dict[str, str]:
@@ -85,6 +109,8 @@ def test_no_shared_prompt_sentences() -> None:
 def test_prompt_scan_finds_the_prompts() -> None:
     """Every specialist prompt plus the orchestrator's and the evaluator's must be seen."""
     found = prompts()
-    assert sum(k.endswith("::SYSTEM_PROMPT") for k in found) >= 6, sorted(found)
+    specialist = {k: v for k, v in composed_prompts().items() if k.endswith("::SYSTEM_PROMPT")}
+    assert len(specialist) == len(ROSTER) == 6
+    assert all(v.startswith("You are ChennAI's") for v in specialist.values())
     # The default narration prompt moved out of the harness into the domain persona (T4.4).
     assert "agents/domain/persona.py::NARRATION_SYSTEM" in found, sorted(found)

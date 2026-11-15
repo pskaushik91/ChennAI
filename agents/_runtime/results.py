@@ -106,7 +106,8 @@ def label_multi_date(claims: list[Claim]) -> list[Claim]:
     """Stamp the as-of date into claim text when a tool produced claims for several dates.
 
     Without this, two dates' figures read as contradictory assertions about the same thing.
-    Only touches claims whose tool actually spans multiple dates.
+    Only touches claims whose tool actually spans multiple dates, and skips a claim its builder
+    marked ``date_labelled`` — never inspecting the prose (T7.1, P72).
     """
     dates_by_tool: dict[str, set[str]] = {}
     for c in claims:
@@ -116,8 +117,9 @@ def label_multi_date(claims: list[Claim]) -> list[Claim]:
         return claims
     out: list[Claim] = []
     for c in claims:
-        if c.tool in multi and c.as_of_date not in c.text:
-            out.append(c.model_copy(update={"text": f"[as of {c.as_of_date}] {c.text}"}))
+        if c.tool in multi and not c.date_labelled:
+            out.append(c.model_copy(update={"text": f"[as of {c.as_of_date}] {c.text}",
+                                            "date_labelled": True}))
         else:
             out.append(c)
     return out

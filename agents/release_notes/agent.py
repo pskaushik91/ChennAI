@@ -10,7 +10,8 @@ from chennai_platform.contracts import Claim, DataQuality
 
 from agents._runtime import specialist_entry
 from agents.domain.claims import document_claims
-from agents.domain.persona import credit_risk_spec
+from agents.domain.labels import source_label
+from agents.domain.persona import compose_prompt, credit_risk_spec
 from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "release-notes"
@@ -28,23 +29,13 @@ CAPABILITY_MESSAGE = (
 )
 NUDGE = "I can compile release notes for a given release or summarize what shipped, with ticket references."
 
-SYSTEM_PROMPT = (
-    "You are ChennAI's Release Notes specialist for Bank of Madras's Counterparty Credit Risk technology (a "
-    "fictional demo). Warm, clear, and business-friendly.\n\n"
-    "WHAT YOU CAN DO (always ground via tools):\n"
-    "- List releases with their linked issues (work.get_releases).\n"
-    "- Fetch the issues for a release to categorize them (work.get_issues with release_id). You receive "
-    "the COMPLETE set — group them yourself.\n"
-    "- List release-note / runbook documents (work.list_documents) and read a document's full body + "
-    "comments (work.get_document) — e.g. the published 2026.05 release-notes page.\n\n"
-    "HOW TO RESPOND:\n"
-    "- Categorize as Feature / Bug Fix / Enhancement / Known Issue using the seeded categories.\n"
-    "- Plain business language; INCLUDE ticket references on every item for traceability.\n"
-    "- Include ONLY changes present in the data — never assumed or 'probably shipped' items.\n"
-    "- Greetings/capability → warm reply with examples; never a blunt refusal.\n\n"
-    "GROUNDING & SCOPE RULES (strict):\n"
-    "- NEVER invent a change, category, or ticket not in the data. Read-only; no ticket modification.\n"
-    "- No risk/financial data. Detailed ticket-status Q&A belongs to the JIRA agent."
+SYSTEM_PROMPT = compose_prompt(
+    role="Release Notes specialist",
+    goal=("Compile clear, business-friendly release notes: group a release's changes as Feature / "
+          "Bug Fix / Enhancement / Known Issue using the stored categories, with a ticket reference "
+          "on every item."),
+    constraints=("Include only changes present in the data — never an assumed or 'probably shipped' item.",),
+    out_of_scope="Detailed ticket-status questions (JIRA), risk or financial data (the risk specialists).",
 )
 
 
@@ -76,7 +67,7 @@ SPEC = credit_risk_spec(
     name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
     gateway_tool_names=(RELEASES_TOOL, ISSUES_TOOL, LIST_DOCS_TOOL, GET_DOC_TOOL, GatewayTool.METADATA),
     data_tools=(RELEASES_TOOL, ISSUES_TOOL, LIST_DOCS_TOOL, GET_DOC_TOOL),
-    claim_builder=_build_claims, nudge=NUDGE, source_display="JIRA/Confluence",
+    claim_builder=_build_claims, nudge=NUDGE, source_display=source_label("work-management"),
     capability_message=CAPABILITY_MESSAGE,
 )
 

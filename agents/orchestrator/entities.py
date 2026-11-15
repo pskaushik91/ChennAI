@@ -7,9 +7,11 @@ reachable (layering rule 2): retrieval may supply the candidates, or disambiguat
 from __future__ import annotations
 
 from chennai_platform.contracts import AgentErrorCode, AgentResult, AgentStatus, ToolCallRecord
+from chennai_platform.contracts.retrieval import ResolvedEntity
 
 from agents._runtime import RegistryResolver
 from agents._runtime.retrieval_client import RetrievalClient
+from agents._runtime.tools import RuntimeTool
 from agents.domain.tool_names import KnowledgeTool
 
 
@@ -38,6 +40,21 @@ async def detect_ambiguous(question: str, resolver: RegistryResolver,
     elif res and res.status == "RESOLVED":
         return None  # retrieval disambiguated it
     return alias, candidates
+
+
+def resolve_mentions(question: str, resolver: RegistryResolver,
+                     out_ledger: list[ToolCallRecord]) -> dict[str, ResolvedEntity]:
+    """Resolve every unambiguous counterparty named in ``question``, in code, once (T7.3, P74).
+
+    Each resolution is recorded as a ``resolve_counterparty`` ledger entry made by the
+    orchestrator, so the grounding audit shows it exactly as if a specialist had called the tool.
+    """
+    out: dict[str, ResolvedEntity] = {}
+    for alias, cid in resolver.find_resolved(question):
+        out[alias] = ResolvedEntity(counterparty_id=cid, display_name=resolver.display_name(cid) or cid)
+        out_ledger.append(ToolCallRecord(agent="orchestrator", tool=RuntimeTool.RESOLVE, kind="runtime",
+                                         arguments={"name": alias}, ok=True))
+    return out
 
 
 def clarification(alias: str, candidates: list[dict], correlation_id: str,

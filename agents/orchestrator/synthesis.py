@@ -30,6 +30,7 @@ from agents._runtime.context import ChatLLM, RunContext, TurnRequest
 from agents._runtime.retrieval_client import RetrievalClient
 from agents._runtime.tool_loop import LoopSpec, ToolCall, run_tool_loop
 from agents.domain.labels import source_label
+from agents.domain.thresholds import severity_of_claims
 from agents.domain.tool_names import KnowledgeTool
 from agents.orchestrator import knowledge_tools
 from agents.orchestrator.conflicts import detect_conflicts
@@ -253,4 +254,7 @@ async def merge(results: list[AgentResult], agents: list[str], request: TurnRequ
                        claims=claims + atlatica_claims, warnings=warnings,
                        limitations=[lim for r in results for lim in r.limitations],
                        correlation_id=ctx.correlation_id, narrative=narrative, tool_calls=ledger,
-                       agents_consulted=consulted)
+                       agents_consulted=consulted,
+                       # Over the MERGED claims' latest date — not the worst per-agent flag, which
+                       # differs when the specialists' latest dates differ (P73).
+                       severity=severity_of_claims(claims))

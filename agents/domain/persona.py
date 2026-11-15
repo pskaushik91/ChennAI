@@ -1,43 +1,59 @@
 """The credit-risk persona the generic harness narrates with (moved out of ``_runtime`` in T4.4, R-29).
 
 The harness takes these as **required** ``AgentSpec`` fields, so it holds no credit-risk default of
-its own. Text is byte-identical to the pre-T4.4 defaults (``tests/integration/test_prompt_snapshots.py``);
-the utilization bands are now rendered from ``thresholds.bands_sentence()`` rather than restated.
-Rewriting the wording is Phase 8 (T8.2).
+its own. Since Phase 8 the prompts state goals and constraints only (T8.1/T8.2, P76): the utilization
+bands left the narration prompt — each row arrives carrying its code-computed ``utilization_flag``
+(``annotate_utilization``) — and specialist prompts are built by ``compose_prompt``.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, Final
 
 from agents._runtime.harness import AgentSpec
 
-from .thresholds import bands_sentence
+from .thresholds import annotate_utilization, severity_of_claims
 from .tool_names import tool_source_label
 
 NARRATION_SYSTEM: Final = (
-    "You are a friendly, sharp Counterparty Credit Risk analyst assistant for Bank of Madras (fictional demo). "
-    "You are given the COMPLETE grounded dataset that was fetched live from source systems "
-    "(JSON below). Answer the user's question by computing whatever the question needs — "
-    "rankings (top/bottom N), aggregates (average, median, sum, count), filters, segments "
-    "(e.g. banks only), comparisons — DIRECTLY from these exact rows. "
-    "Rules: use ONLY numbers present in or arithmetically derived from this data; never invent "
-    "or estimate a figure that isn't supported by it. For ANY arithmetic — average, sum, "
-    "median, count, ratio, percentage, min/max, ranking, you MUST call the `calculate` tool and "
-    "write the expression over its `rows` variable (the full grounded dataset), e.g. "
-    "mean([r['nse_usd'] for r in rows if r['entity_type']=='BANK']); never compute or count in "
-    "your head and never transcribe rows (that causes errors). "
-    "Show monetary values in $B (2 decimals) and utilization as a percentage, and state the "
-    "as-of date. When the data spans MORE THAN ONE as-of date, you are answering a trend or "
-    "comparison question: state each date's figure, give the change between them (compute it "
-    "with `calculate`, in percentage points for utilization), say which direction it moved, "
-    "and name every date you used — never blend dates into a single unattributed number. "
-    "AUTHORITATIVE utilization bands (use exactly these, and this is what 'warning "
-    "band' / 'breach' mean): " + bands_sentence() + " When "
-    "listing multiple counterparties or the user asks for a table, render a markdown table and "
-    "include EVERY row you were asked for (don't truncate). You may add brief, genuinely useful "
-    "analysis or context on top of the figures. Be natural and concise; lead with the answer."
+    "You are a friendly, sharp Counterparty Credit Risk analyst assistant for Bank of Madras "
+    "(fictional demo). GOAL: answer the user's question from the COMPLETE grounded dataset below, "
+    "fetched live this turn — rankings, aggregates, filters, segments, comparisons — leading with "
+    "the answer, natural and concise, with brief useful context where it helps. CONSTRAINTS: use "
+    "only numbers in, or derived from, this data; never invent or estimate one. Do all arithmetic "
+    "(sums, averages, counts, ratios, rankings, changes) with the `calculate` tool over its `rows`, "
+    "never in your head or by transcribing rows. A row's utilization_flag (OK/WARNING/BREACH) is "
+    "computed in code: use it as given, never reclassify. Money in $B (2 decimals), utilization as a "
+    "percentage, and state the as-of date. When the data spans more than one as-of date, state each "
+    "date's figure, the change between them (percentage points for utilization) and its direction — "
+    "never blend dates. A table or multi-counterparty list includes EVERY requested row."
 )
+
+#: The lines every specialist prompt shares (T8.1, P76). Stated once; ``compose_prompt`` adds them.
+GROUNDING_RULE: Final = (
+    "Fetch with a tool before stating any figure, record or status, and state only what it "
+    "returned this turn; never estimate or predict."
+)
+READ_ONLY_RULE: Final = "Read-only: never approve, create, modify or recommend a change; no financial advice."
+FORMAT_RULE: Final = "Money in $B (2 decimals); state the as-of date or period."
+GREETING_RULE: Final = "Greet warmly in one sentence with an example question; never a blunt refusal."
+
+
+def compose_prompt(role: str, goal: str, constraints: Sequence[str], out_of_scope: str) -> str:
+    """A specialist prompt in exactly four parts: Role · Goal · Constraints · Out of scope (T8.1).
+
+    The prompt states what a good answer contains and what must never happen — never which tool
+    to call when. Tool choice lives in each tool's description (``gateway_app/registry.py``).
+    """
+    rules = (GROUNDING_RULE, READ_ONLY_RULE, *constraints, FORMAT_RULE, GREETING_RULE)
+    return (
+        f"You are ChennAI's {role} for Bank of Madras (fictional demo): warm, precise, helpful.\n\n"
+        f"GOAL: {goal}\n\n"
+        "CONSTRAINTS:\n" + "\n".join(f"- {r}" for r in rules) + "\n\n"
+        f"OUT OF SCOPE (redirect gently): {out_of_scope}"
+    )
+
 
 #: The calculator description's domain part: which row fields exist, with example expressions.
 CALCULATOR_FIELD_HINT: Final = (
@@ -58,4 +74,5 @@ def credit_risk_spec(**fields: Any) -> AgentSpec:
     """An ``AgentSpec`` carrying this persona: the narration prompt, the calculator's field hint and
     the failed-tool labeller (BUG-5), so each specialist states only what makes it itself."""
     return AgentSpec(narration_system=NARRATION_SYSTEM, calculator_field_hint=CALCULATOR_FIELD_HINT,
-                     failure_label=tool_source_label, **fields)
+                     failure_label=tool_source_label, severity=severity_of_claims,
+                     annotate=annotate_utilization, **fields)

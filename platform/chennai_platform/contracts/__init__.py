@@ -4,7 +4,7 @@ If a shape crosses a component boundary it is defined here and only here.
 """
 
 from .agent_errors import AgentErrorCode
-from .agent_result import AgentConsulted, AgentResult, AgentStatus, Claim
+from .agent_result import AgentConsulted, AgentResult, AgentStatus, Claim, ClaimFact, ClaimMetric
 from .chat import (
     ChatProgressEvent,
     ChatRequest,
@@ -14,6 +14,7 @@ from .chat import (
     ErrorState,
     ModelsResponse,
     ProvenanceItem,
+    Stage,
 )
 from .envelope import DataQuality, Envelope, MoneyEnvelope
 from .errors import ErrorCode, ErrorDetail, ErrorResponse
@@ -276,6 +277,8 @@ __all__ = [
     "AgentResult",
     "AgentStatus",
     "Claim",
+    "ClaimFact",
+    "ClaimMetric",
     "ChatProgressEvent",
     "ChatRequest",
     "ChatResponse",
@@ -284,6 +287,7 @@ __all__ = [
     "ErrorState",
     "ModelsResponse",
     "ProvenanceItem",
+    "Stage",
     # grounding audit (P58)
     "EvaluationCheck",
     "EvaluationStatus",

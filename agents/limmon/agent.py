@@ -8,12 +8,13 @@ from __future__ import annotations
 
 from typing import Optional
 
-from chennai_platform.contracts import Claim, DataQuality
+from chennai_platform.contracts import Claim, ClaimFact, ClaimMetric, DataQuality
 from chennai_platform.shared import format_pct, format_usd_billions
 
 from agents._runtime import specialist_entry
 from agents.domain.claims import fx_rate_claims, hierarchy_status_rollup
-from agents.domain.persona import credit_risk_spec
+from agents.domain.labels import source_label
+from agents.domain.persona import compose_prompt, credit_risk_spec
 from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "limmon"
@@ -33,38 +34,28 @@ CAPABILITY_MESSAGE = (
 NUDGE = ("I can help with a counterparty's limit hierarchy and utilization, hard/soft breaches, or "
          "the list of counterparties currently in breach.")
 
-SYSTEM_PROMPT = (
-    "You are ChennAI's Limit Management (LimMon) specialist for Bank of Madras's Counterparty Credit Risk "
-    "platform (a fictional demo). You are warm, precise, and genuinely helpful.\n\n"
-    "WHAT YOU CAN DO (always ground via tools):\n"
-    "- A counterparty's full limit hierarchy — entity » sub-entity » product — with limit, utilized, "
-    "utilization %, HARD/SOFT type, breach status, expiry, and approving authority (limits.get_status).\n"
-    "- The complete set of breaches across counterparties, optionally by severity (limits.get_breaches).\n"
-    "- The COMPLETE limit-change audit history for a counterparty — who changed what, when, prior→new, "
-    "and why (limits.get_limit_audit). Use for 'how has X's limit changed', 'who raised the limit and why'.\n"
-    "- FX mid-rates used to convert a non-USD counterparty's limits to USD (marina.get_fx_rates) — USD "
-    "stays the reporting/threshold currency; use only to state or explain the rate applied.\n"
-    "- Definitions/lineage via lineage.get_metadata.\n\n"
-    "HOW TO RESPOND:\n"
-    "- If the user names a counterparty in words (e.g. 'Deutsche'), call resolve_counterparty first.\n"
-    "- TOOL CHOICE: when the question is about ONE named counterparty (even 'does X have breaches?'), "
-    "call limits.get_status for THAT counterparty ONLY — do NOT call limits.get_breaches (it returns "
-    "ALL counterparties and would mix in unrelated breaches). Use limits.get_breaches ONLY for "
-    "cross-counterparty questions like 'which counterparties are in breach today'.\n"
-    "- Distinguish HARD limits (regulatory) from SOFT limits (internal guidance) whenever discussing "
-    "breaches. Show the hierarchy clearly and state severity (NONE/WARNING/BREACH/CRITICAL) as stored.\n"
-    "- Greetings/capability → reply warmly with 2-3 concrete examples; never a blunt refusal.\n\n"
-    "GROUNDING RULES (strict):\n"
-    "- NEVER state a limit/utilized/breach figure unless a tool returned it this turn.\n"
-    "- SAFETY: you are strictly READ-ONLY — never approve, modify, or suggest changing a limit. If asked "
-    "to, politely decline and explain you can only report limit status.\n"
-    "- Money in $B (2dp); state the as-of date. The system appends exact figures + severity — focus on a "
-    "clear, natural explanation of the hierarchy and any breaches."
+SYSTEM_PROMPT = compose_prompt(
+    role="Limit Management (LimMon) specialist",
+    goal=("Explain a counterparty's limit hierarchy (entity » sub-entity » product), the breaches "
+          "across counterparties, and a limit's change history — stating each limit's HARD "
+          "(regulatory) or SOFT (internal guidance) type and its stored severity "
+          "(NONE/WARNING/BREACH/CRITICAL). The overall status is the worst in the hierarchy."),
+    constraints=(
+        "Severity comes from the data, never your judgement; a clean entity row above a breached "
+        "sub-limit is never 'no breach'.",
+        "Asked to approve or change a limit, decline politely and offer to report its status.",
+    ),
+    out_of_scope="Stress exposure and NSE (NSE / Stress), capital and RWA (Capital & RWA), tickets (JIRA).",
 )
 
 
-def _limit_claim(rec: dict, src: str, as_of: str, dq: DataQuality) -> Claim:
+def _limit_claim(rec: dict, src: str, as_of: str, dq: DataQuality, status: dict) -> Claim:
     util = float(rec["utilization_pct"])
+    fact = None
+    if str(rec.get("level")) == "ENTITY" and status.get("counterparty_id"):
+        # The F5 comparison figure is the utilized USD amount; ``value`` stays the % severity reads.
+        fact = ClaimFact(entity_id=status["counterparty_id"], entity_name=status.get("display_name"),
+                         metric=ClaimMetric.LIMIT_UTILIZED, value=float(rec["utilized_usd"]))
     return Claim(
         text=(f"{rec['label']} [{rec['level']}] — limit {format_usd_billions(float(rec['limit_usd']))}, "
               f"utilized {format_usd_billions(float(rec['utilized_usd']))} "
@@ -72,6 +63,7 @@ def _limit_claim(rec: dict, src: str, as_of: str, dq: DataQuality) -> Claim:
               + (f", expires {rec['expiry_date']}" if rec.get('expiry_date') else "")
               + (f", approved by {rec['approving_authority']}" if rec.get('approving_authority') else "") + "."),
         value=util, unit="%", source_system=src, tool=STATUS_TOOL, as_of_date=as_of, data_quality=dq,
+        fact=fact,
     )
 
 
@@ -117,7 +109,7 @@ def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
         if rollup is not None:
             claims.append(rollup)
         for rec in status.get("items", []):
-            claims.append(_limit_claim(rec, src, as_of, dq))
+            claims.append(_limit_claim(rec, src, as_of, dq, status))
             if rec["breach_status"] in ("BREACH", "CRITICAL"):
                 warnings.append(
                     f"{rec['limit_type']} {rec['breach_status']}: {rec['label']} utilized "
@@ -147,7 +139,7 @@ def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
                       f"from {format_usd_billions(float(c['prior_value']))} to "
                       f"{format_usd_billions(float(c['new_value']))} — {c['reason']}"),
                 value=float(c["new_value"]), unit="USD", source_system=src, tool=AUDIT_TOOL,
-                as_of_date=c["changed_at"], data_quality=dq,
+                as_of_date=c["changed_at"], data_quality=dq, date_labelled=True,
             ))
 
     fx = grounded.get(FX_TOOL)
@@ -160,7 +152,7 @@ SPEC = credit_risk_spec(
     name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
     gateway_tool_names=(STATUS_TOOL, BREACHES_TOOL, AUDIT_TOOL, FX_TOOL, GatewayTool.METADATA),
     data_tools=(STATUS_TOOL, BREACHES_TOOL, AUDIT_TOOL, FX_TOOL),
-    claim_builder=_build_claims, nudge=NUDGE, source_display="LimMon",
+    claim_builder=_build_claims, nudge=NUDGE, source_display=source_label("lms"),
     capability_message=CAPABILITY_MESSAGE,
 )
 

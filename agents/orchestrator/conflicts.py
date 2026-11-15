@@ -1,45 +1,36 @@
-"""F5 — a cross-system disagreement on the same fact is flagged, never averaged (refactor plan T5.4).
+"""F5 — a cross-system disagreement on the same fact is flagged, never averaged (T5.4, T7.1).
 
-Moved as is; T7.1 rewrites it over structured claim facts instead of parsing claim text.
+Compares the structured ``Claim.fact`` the builders set (P72) — same canonical ``entity_id`` and
+as-of date, the
+MadRisk NSE against the LimMon ENTITY-level utilized amount. Claim prose is never parsed, so
+rewording a claim cannot silently disable the check (BUG-11).
 """
 
 from __future__ import annotations
 
-import re
+from chennai_platform.contracts import AgentResult, ClaimFact, ClaimMetric
 
-from chennai_platform.contracts import AgentResult
+_TOLERANCE = 0.02  # a gap above 2% of the larger figure is a conflict, not rounding
 
-from agents.domain.tool_names import GatewayTool
+
+def _facts(results: list[AgentResult], metric: ClaimMetric) -> dict[tuple[str, str], ClaimFact]:
+    """``(entity_id, as_of_date) -> fact``: two systems disagree only about the SAME date's figure."""
+    return {(c.fact.entity_id, c.as_of_date): c.fact for r in results for c in r.claims
+            if c.fact is not None and c.fact.metric == metric}
 
 
 def detect_conflicts(results: list[AgentResult]) -> list[str]:
-    """F5: same counterparty 'current exposure' differing across madrisk NSE vs LimMon utilized."""
-    nse_by_cp: dict[str, float] = {}
-    limmon_by_cp: dict[str, float] = {}
-    for r in results:
-        for c in r.claims:
-            if c.tool == GatewayTool.NSE and c.unit == "USD" and "NSE is" in c.text and c.value:
-                m = re.search(r"^(.*?) NSE is", c.text)
-                if m:
-                    nse_by_cp[m.group(1)] = c.value
-            if c.tool == GatewayTool.LIMIT_STATUS and "[ENTITY]" in c.text and c.value is not None:
-                # entity utilized is embedded; recover from the label (display name before ' —').
-                m = re.search(r"^(.*?) — Entity limit", c.text)
-                if m and "utilized" in c.text:
-                    um = re.search(r"utilized \$([\d.]+)B", c.text)
-                    if um:
-                        limmon_by_cp[m.group(1)] = float(um.group(1)) * 1e9
+    """F5: one counterparty's current exposure differing between MadRisk NSE and LimMon utilized."""
+    utilized = _facts(results, ClaimMetric.LIMIT_UTILIZED)
     conflicts: list[str] = []
-    for name, nse in nse_by_cp.items():
-        for lname, util in limmon_by_cp.items():
-            if _same_entity(name, lname) and abs(nse - util) > max(nse, util) * 0.02:
-                conflicts.append(
-                    f"Cross-system conflict for {name}: MadRisk Credit reports current exposure "
-                    f"${nse/1e9:.2f}B while LimMon reports utilized ${util/1e9:.2f}B for the same entity. "
-                    f"Both are shown with their sources; the figures do not reconcile."
-                )
+    for key, nse in _facts(results, ClaimMetric.NSE).items():
+        util = utilized.get(key)
+        if util is None or abs(nse.value - util.value) <= max(nse.value, util.value) * _TOLERANCE:
+            continue
+        name = nse.entity_name or util.entity_name or key[0]
+        conflicts.append(
+            f"Cross-system conflict for {name}: MadRisk Credit reports current exposure "
+            f"${nse.value/1e9:.2f}B while LimMon reports utilized ${util.value/1e9:.2f}B for the same entity. "
+            f"Both are shown with their sources; the figures do not reconcile."
+        )
     return conflicts
-
-
-def _same_entity(a: str, b: str) -> bool:
-    return a.split(" (")[0].strip().lower() in b.lower() or b.split(" (")[0].strip().lower() in a.lower()

@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 
-from chennai_platform.contracts import ChatProgressEvent, ChatRequest, ChatResponse
+from chennai_platform.contracts import ChatProgressEvent, ChatRequest, ChatResponse, Stage
 from chennai_platform.contracts.errors import ErrorCode
 from chennai_platform.observability import get_logger
 from chennai_platform.shared import CORRELATION_HEADER
@@ -56,7 +56,7 @@ async def chat_stream(request: Request, body: ChatRequest):
 
     events: asyncio.Queue[tuple[str, str] | None] = asyncio.Queue()
 
-    def _progress(stage: str, agent: str | None, status: str | None = None) -> None:
+    def _progress(stage: Stage, agent: str | None, status: str | None = None) -> None:
         ev = ChatProgressEvent(stage=stage, agent=agent, status=status, correlation_id=cid)
         # Unbounded queue on this same loop: put_nowait cannot block or raise, so progress
         # stays pure telemetry and can never break the answer.
@@ -65,7 +65,7 @@ async def chat_stream(request: Request, body: ChatRequest):
     async def _worker() -> None:
         response = await handle_chat(get_state_or_none(request), body, cid, agent_models,
                                      progress=_progress)
-        final = ChatProgressEvent(stage="final", correlation_id=cid).model_dump()
+        final = ChatProgressEvent(stage=Stage.FINAL, correlation_id=cid).model_dump(mode="json")
         final["response"] = response.model_dump()
         events.put_nowait(("final", json.dumps(final)))
         events.put_nowait(None)

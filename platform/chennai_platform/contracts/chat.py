@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -28,6 +29,22 @@ class ChatRequest(BaseModel):
     )
 
 
+class Stage(StrEnum):
+    """The SSE progress vocabulary (P28/P45/P58), typed in the contract since T7.4 (P75).
+
+    Values are the exact strings on the wire. The orchestrator emits every stage but ``final``,
+    which the API emits once the answer is ready.
+    """
+
+    CLASSIFYING = "classifying"
+    RESOLVING_ENTITIES = "resolving_entities"
+    AGENT_STARTED = "agent_started"
+    AGENT_FINISHED = "agent_finished"
+    SYNTHESIZING = "synthesizing"
+    EVALUATING = "evaluating"
+    FINAL = "final"
+
+
 class ChatProgressEvent(BaseModel):
     """One SSE progress event from the streaming chat endpoint (P28, revised by P45).
 
@@ -42,13 +59,7 @@ class ChatProgressEvent(BaseModel):
     when present, is the last stage before ``final``.
     """
 
-    stage: str = Field(
-        ...,
-        description=(
-            "classifying | resolving_entities | agent_started | agent_finished | "
-            "synthesizing | evaluating | final."
-        ),
-    )
+    stage: Stage  # no Field description: it would wrap the $ref and duplicate the TS type
     agent: Optional[str] = Field(
         None, description="Specialist name for agent_started/agent_finished events."
     )

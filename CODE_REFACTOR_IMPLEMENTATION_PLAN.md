@@ -1081,28 +1081,31 @@ export function useChatStream(conv: ReturnType<typeof useConversations>, agentMo
 ### Phase 7 — Additive contract changes (behaviour-affecting; gated by `make eval` + `make gate`)
 
 #### T7.1 Structured claim facts; conflict detection without regexes (BUG-11) — **ADR**
-- [ ] `Claim` gains optional `entity_id: str | None` and `metric: str | None` (additive; old results
+- [x] `Claim` gains optional `entity_id: str | None` and `metric: str | None` (additive; old results
       still validate). nse-stress sets `metric="nse"`, limmon's ENTITY row sets
       `metric="limit_utilized"`, both with the canonical `counterparty_id`.
-- [ ] `detect_conflicts` compares `value` for matching `(entity_id, metric-pair)`; the three regexes
+      *Done as a nested `Claim.fact: ClaimFact` — LimMon's `value` is a %, so the compared USD figure needs its own field (P72).*
+- [x] `detect_conflicts` compares `value` for matching `(entity_id, metric-pair)`; the three regexes
       and `_same_entity` are deleted. The F5 evaluation test must pass unchanged.
-- [ ] `_label_multi_date` stops inspecting claim text: add `Claim.date_labelled: bool` set by the builder.
+- [x] `_label_multi_date` stops inspecting claim text: add `Claim.date_labelled: bool` set by the builder.
 
 #### T7.2 Severity computed where the thresholds live (R-04, R-23) — **ADR**
-- [ ] `AgentResult` gains optional `severity`; `run_agent` and `merge` set it via `severity_for`
+- [x] `AgentResult` gains optional `severity`; `run_agent` and `merge` set it via `severity_for`
       over the latest-date `%` claims. The API passes it through and deletes its own classification.
-- [ ] UI badge semantics are unchanged; sync `interfaces/CLAUDE.md` rule 5 and `docs/scenarios.md`.
+- [x] UI badge semantics are unchanged; sync `interfaces/CLAUDE.md` rule 5 and `docs/scenarios.md`.
 
 #### T7.3 Resolve entities in code, once (R-41) — **ADR**
-- [ ] The orchestrator resolves every unambiguous entity in the question before fan-out (the
+- [x] The orchestrator resolves every unambiguous entity in the question before fan-out (the
       resolver already scans messages) and records each as a `resolve_counterparty` ledger entry.
-- [ ] `TurnRequest` gains `resolved_entities: tuple[ResolvedEntity, ...]`; `run_agent` seeds
+- [x] `TurnRequest` gains `resolved_entities: tuple[ResolvedEntity, ...]`; `run_agent` seeds
       `resolutions` from it and states them in the system message. The `resolve_counterparty` tool
       stays for names the scan missed.
-- [ ] `agents/CLAUDE.md`'s "pass canonical IDs to specialists" becomes true; `make eval-live`.
+      *Done as `resolved_entities: Mapping[alias, ResolvedEntity]`, keeping the typed alias for narration (P74).*
+- [x] `agents/CLAUDE.md`'s "pass canonical IDs to specialists" becomes true.
+- [ ] `make eval-live` — blocked: provider HTTP 429 `insufficient_quota` (P74, P76).
 
 #### T7.4 Type the progress stage in the contract (R-36) — **ADR**
-- [ ] `Stage` moves to `chennai_platform.contracts.chat`; `ChatProgressEvent.stage: Stage`. Wire
+- [x] `Stage` moves to `chennai_platform.contracts.chat`; `ChatProgressEvent.stage: Stage`. Wire
       values are unchanged, but the JSON schema gains an enum, so update the contract tests and
       regenerate `contract.generated.ts` (T6.4); `src/progress.ts` keys `PROGRESS_LABELS` by it and
       drops the legacy `agent_running` alias.
@@ -1110,30 +1113,32 @@ export function useChatStream(conv: ReturnType<typeof useConversations>, agentMo
 ### Phase 8 — Prompts as goals (behaviour-affecting; gated by `make eval-live` + `make gate`)
 
 #### T8.1 Rewrite the six specialist prompts (R-39, BUG-10) — **ADR**
-- [ ] Each prompt has exactly four parts, ≤ 1 200 characters total: **Role** (one sentence) ·
+- [x] Each prompt has exactly four parts, ≤ 1 200 characters total: **Role** (one sentence) ·
       **Goal** (what a good answer contains) · **Constraints** (what must never happen: no figure
       without a tool result this turn, read-only, the agent's specific refusals from `agents/CLAUDE.md`)
       · **Out of scope** (who to redirect to).
-- [ ] Delete every "WHAT YOU CAN DO" tool list; anything a tool description lacks moves into that
+- [x] Delete every "WHAT YOU CAN DO" tool list; anything a tool description lacks moves into that
       tool's `description` in `registry.py` (then `make gen`). LimMon's "TOOL CHOICE" paragraph
       becomes the `limits.get_breaches` exclusion "Do NOT use for one named counterparty — use limits.get_status".
-- [ ] Delete "the system appends the exact figures"; delete greeting scripts longer than one sentence.
-- [ ] Shared lines (persona, grounding rule, formatting) come from `agents/domain/persona.py`, composed
+- [x] Delete "the system appends the exact figures"; delete greeting scripts longer than one sentence.
+- [x] Shared lines (persona, grounding rule, formatting) come from `agents/domain/persona.py`, composed
       as `compose_prompt(role, goal, constraints, out_of_scope)`.
-- [ ] Update the prompt snapshots deliberately; tighten `test_prompt_budget` to 1 200.
+- [x] Update the prompt snapshots deliberately; tighten `test_prompt_budget` to 1 200.
 
 #### T8.2 Orchestrator and narration prompts (R-40, R-41)
-- [ ] `_SYNTHESIS_SYSTEM` and `_ENRICH_SINGLE_SYSTEM` are composed from shared fragments
+- [x] `_SYNTHESIS_SYSTEM` and `_ENRICH_SINGLE_SYSTEM` are composed from shared fragments
       (`GROUNDING_RULE`, `NO_PROVENANCE_LIST`); the data-quality-anomaly paragraph is deleted from
       both — the rule lives in the `atlatica_data_quality_anomalies` tool description alone.
-- [ ] Narration: every row handed to the model carries a code-computed `flag`
+- [x] Narration: every row handed to the model carries a code-computed `flag`
       (`utilization_flag`); the band definitions leave the prompt.
-- [ ] Evaluator `_SYSTEM` (1 969 characters) is cut to the budget: keep the one question, the alias
+      *Done as key `utilization_flag`, added by `AgentSpec.annotate` (P76).*
+- [x] Evaluator `_SYSTEM` (1 969 characters) is cut to the budget: keep the one question, the alias
       rule and the JSON shape; `tests/integration/test_evaluator.py`'s `MAX_PROMPT_CHARS` assertion still holds.
-- [ ] Collapse the three roster orders (T3.1) into one and the agent-side source labels (T1.3) onto
+- [x] Collapse the three roster orders (T3.1) into one and the agent-side source labels (T1.3) onto
       the canonical display names — only if `make eval-fast` routing results are unchanged; otherwise
       keep the explicit orders and say so in the ADR.
-- [ ] Acceptance for the phase: `make eval-live` (S7–S9) and `make gate` pass on the configured
+      *Done as labels collapsed onto the registry; orders KEPT — collapsing moved the lead specialist on 4 of 14 scenario questions (P76).*
+- [ ] Acceptance for the phase *(blocked: provider HTTP 429 `insufficient_quota` on `gpt-5.4-nano`; P76)*: `make eval-live` (S7–S9) and `make gate` pass on the configured
       model, and the report names that model (root §6). If a rewritten prompt regresses a scenario,
       revert that prompt alone and record the evidence in the ADR — never weaken the assertion.
 

@@ -2,6 +2,23 @@
 // chennai_platform.contracts. Do not hand-edit: change the contract, then run both.
 
 /**
+ * The SSE progress vocabulary (P28/P45/P58), typed in the contract since T7.4 (P75).
+ *
+ * Values are the exact strings on the wire. The orchestrator emits every stage but ``final``,
+ * which the API emits once the answer is ready.
+ *
+ * This interface was referenced by `ChatContract`'s JSON-Schema
+ * via the `definition` "Stage".
+ */
+export type Stage =
+  | "classifying"
+  | "resolving_entities"
+  | "agent_started"
+  | "agent_finished"
+  | "synthesizing"
+  | "evaluating"
+  | "final";
+/**
  * This interface was referenced by `ChatContract`'s JSON-Schema
  * via the `definition` "AgentStatus".
  */
@@ -52,10 +69,7 @@ export interface ChatProgressEvent {
    */
   agent?: string | null;
   correlation_id?: string | null;
-  /**
-   * classifying | resolving_entities | agent_started | agent_finished | synthesizing | evaluating | final.
-   */
-  stage: string;
+  stage: Stage;
   /**
    * Specialist outcome on agent_finished: OK | PARTIAL | FAILED | REFUSED.
    */

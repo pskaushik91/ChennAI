@@ -24,7 +24,6 @@ from chennai_platform.shared.settings import Settings
 from agents._runtime import RegistryResolver, RunContext, TurnRequest, make_gateway_client
 from agents._runtime.context import ChatLLM
 from agents._runtime.retrieval_client import RetrievalClient
-from agents.domain.thresholds import severity_for
 from agents.evaluator import EvaluatorDeps, build_roster
 from agents.load import load_agent_module, preload_all
 from agents.orchestrator.orchestrator import ManifestCache, ProgressCallback, run_orchestrator
@@ -41,7 +40,6 @@ __all__ = [
     "build_runtime",
     "link_entities",
     "preload_all",
-    "severity_for",            # re-exported from agents.domain.thresholds until T7.2
 ]
 
 # Agents whose model may be overridden per request (orchestrator + the six specialists, P29).

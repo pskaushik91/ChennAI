@@ -45,7 +45,10 @@ class _Turn:
 
 async def run_agent(spec: AgentSpec, request: TurnRequest, ctx: RunContext,
                     guard: ToolFirstGuard | None = None) -> AgentResult:
-    turn = _Turn(guard=guard or ToolFirstGuard())
+    # Entities the orchestrator already resolved in code count as this turn's resolutions, so
+    # narration knows the alias and the display name are one counterparty (T7.3). They never touch
+    # the guard: a resolution is identity, not grounded data.
+    turn = _Turn(guard=guard or ToolFirstGuard(), resolutions=dict(request.resolved_entities))
     model = ctx.model_for(spec.name, request)
     messages = _build_messages(spec, request)
     turn.final_text = await _run_data_loop(spec, ctx, model, messages, turn)
@@ -59,6 +62,8 @@ def _build_messages(spec: AgentSpec, request: TurnRequest) -> list[dict]:
     # way to know a date-stamped tool can be asked for anything but "latest", so trend and
     # comparison questions would silently collapse to a single point.
     system = f"{spec.system_prompt}\n\nREPORTING DATES: {snapshot_dates_sentence()}"
+    if request.resolved_entities:
+        system += "\n\n" + _resolved_note(request)
     if request.memory_context:
         system += (
             "\n\nCONVERSATION MEMORY (continuity only — never a substitute for a tool call; still "
@@ -67,6 +72,13 @@ def _build_messages(spec: AgentSpec, request: TurnRequest) -> list[dict]:
     return [{"role": "system", "content": system},
             *({"role": t.role, "content": t.content} for t in request.history),
             {"role": "user", "content": request.question}]
+
+
+def _resolved_note(request: TurnRequest) -> str:
+    pairs = "; ".join(f"'{alias}' = {e.counterparty_id} ({e.display_name})"
+                      for alias, e in request.resolved_entities.items())
+    return (f"RESOLVED ENTITIES (resolved in code from the question — use these canonical IDs "
+            f"directly; call {RuntimeTool.RESOLVE} only for a name not listed here): {pairs}.")
 
 
 async def _run_data_loop(spec: AgentSpec, ctx: RunContext, model: str, messages: list[dict],
@@ -106,8 +118,9 @@ async def _invoke_gateway(spec: AgentSpec, ctx: RunContext, turn: _Turn, name: s
     inv.duration_ms = round((time.monotonic() - started) * 1000, 1)
     turn.invocations.append(inv)
     if inv.ok and inv.data is not None:
-        turn.guard.record_success(name, inv.data)
-        return {"ok": True, "data": inv.data}
+        data = spec.annotate(inv.data) if spec.annotate is not None else inv.data
+        turn.guard.record_success(name, data)
+        return {"ok": True, "data": data}
     return {"ok": False, "error_code": inv.error_code, "error_message": inv.error_message}
 
 
@@ -143,6 +156,7 @@ def _to_result(spec: AgentSpec, ctx: RunContext, built: BuiltResult, narrative: 
     return AgentResult(
         agent=spec.name, status=built.status, claims=built.claims, warnings=built.warnings,
         limitations=built.limitations, correlation_id=ctx.correlation_id, narrative=narrative,
+        severity=spec.severity(built.claims) if spec.severity is not None else None,
         # P58: the ledger rides the result, so no specialist signature changes to carry it.
         tool_calls=records_for(spec.name, turn.invocations),
     )

@@ -18,7 +18,13 @@ ROOT = Path(__file__).resolve().parents[2]
 import madrisk_app.main as madrisk_main  # noqa: E402
 import marina_app.main as marina_main  # noqa: E402
 from chennai_platform.contracts import HvarResponse, NseResponse  # noqa: E402
-from chennai_platform.contracts.agent_result import AgentResult, AgentStatus, Claim  # noqa: E402
+from chennai_platform.contracts.agent_result import (  # noqa: E402
+    AgentResult,
+    AgentStatus,
+    Claim,
+    ClaimFact,
+    ClaimMetric,
+)
 from chennai_platform.contracts.faults import FAULT_ENV_FLAG, FAULT_HEADER  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from madrisk_app import db as madrisk_db  # noqa: E402
@@ -98,16 +104,23 @@ def test_f5_conflict_detected_and_flagged():
     nse = f5["expected"]["madrisk_nse_usd"]
     util = f5["expected"]["lms_utilized_usd"]
     name = "Thames Energy PLC (demo)"
+    # T7.1 (P72): conflicts are detected from the structured facts the builders set, never from the
+    # claim prose — so the fixture carries them. The assertion is unchanged.
+    cp = f5["counterparty_id"]
     nse_result = AgentResult(agent="nse-stress", status=AgentStatus.OK, correlation_id="c",
                              claims=[Claim(text=f"{name} NSE is $0.23B as of 2026-07-01.", value=nse,
                                            unit="USD", source_system="madrisk-credit",
                                            tool="credit_risk.get_nse", as_of_date="2026-07-01",
-                                           data_quality="COMPLETE")])
+                                           data_quality="COMPLETE",
+                                           fact=ClaimFact(entity_id=cp, entity_name=name,
+                                                          metric=ClaimMetric.NSE, value=nse))])
     limmon_result = AgentResult(agent="limmon", status=AgentStatus.OK, correlation_id="c",
                              claims=[Claim(text=f"{name} — Entity limit [ENTITY] — limit $0.50B, "
                                                 f"utilized ${util/1e9:.2f}B (X%).", value=100.0,
                                            unit="%", source_system="lms", tool="limits.get_status",
-                                           as_of_date="2026-07-01", data_quality="COMPLETE")])
+                                           as_of_date="2026-07-01", data_quality="COMPLETE",
+                                           fact=ClaimFact(entity_id=cp, entity_name=name,
+                                                          metric=ClaimMetric.LIMIT_UTILIZED, value=util))])
     conflicts = detect_conflicts([nse_result, limmon_result])
     assert conflicts and "conflict" in conflicts[0].lower()
 

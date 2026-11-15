@@ -8,8 +8,8 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P71 — the API is wiring over `app.state`; the UI splits by responsibility and generates its contract types.
-- **In progress:** the refactor in `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` — Phases 0–5 done and Phase 6 implemented (P64–P71). Phase 6's model-dependent browser specs are blocked at the provider, so its Playwright box stays open. Phase 7 next.
+- **Latest recorded decision:** P76 — prompts state goals and constraints; tool choice lives in tool descriptions, classifications on the rows.
+- **In progress:** the refactor in `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` — Phases 0–8 implemented (P64–P76); every deterministic tier passes. Phases 7–8 are gated on `make eval-live` + `make gate`, which cannot run at the provider, so their acceptance boxes (and Phase 6's Playwright box) stay open.
 - **Open external blockers:** the model provider's credit balance is exhausted (429 `credit_balance_exhausted`); live checks cannot run — see the Phase 1 refactor entry.
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
   a forward-looking record, never guidance for a current change.
@@ -56,6 +56,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — refactor Phase 4: the harness | — | `P69` |
 | Post-Phase-4 — refactor Phase 5: the orchestrator pipeline and the API seam | — | `P70` |
 | Post-Phase-4 — refactor Phase 6: the API's wiring and the UI split | — | `P71` |
+| Post-Phase-6 — Refactor Phases 7–8: contract additions and goal-shaped prompts | — | `P72`, `P73`, `P74`, `P75`, `P76` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1302,3 +1303,48 @@ holds. Details in **P71**.
 ### External blockers
 - The model provider's rate limit (`RateLimitError` on every live turn) is unchanged; no live-model
   check passed.
+
+## Post-Phase-6 — Refactor Phases 7–8: contract additions and goal-shaped prompts (P72–P76)
+
+Phase 7 added contract fields and Phase 8 rewrote the prompts. In Phase 7:
+
+- **T7.1:** claims carry a structured `ClaimFact`, so F5 conflict detection compares canonical
+  `entity_id`s instead of regex-parsing prose (BUG-11). `Claim.date_labelled` replaces the
+  text check in `label_multi_date`.
+- **T7.2:** `AgentResult.severity` is computed in the agent layer, and the API passes it through.
+- **T7.3:** the orchestrator resolves every unambiguous whole-word entity mention in code before
+  fan-out and records each in the ledger. Specialists receive them on
+  `TurnRequest.resolved_entities`.
+- **T7.4:** `Stage` is a contract enum, mirrored in the generated UI types. The `agent_running`
+  alias is retired.
+
+In Phase 8:
+
+- All six specialist prompts are composed as Role · Goal · Constraints · Out of scope, each at most
+  1 200 characters. Tool choice moved into tool descriptions.
+- Every utilization row now carries a code-computed `utilization_flag`, so the narration prompt no
+  longer states the bands.
+- The orchestrator's two answer prompts share one composed grounding fragment, and the evaluator
+  prompt is 1 116 characters.
+- Source labels come from the canonical registry.
+- The three roster orders were kept: collapsing them changed the lead specialist on 4 of 14
+  scenario questions.
+
+A grounding review found two T7.3 regressions, and both are fixed with tests:
+- A code-side resolution alone no longer passes the evaluator's `tool_called` check.
+- Narration names only resolved entities whose rows were fetched.
+
+Short aliases now match exact case.
+
+Playwright, with the stack restarted on the new code, passed 32 and failed 18. The 18 are exactly
+the model-dependent titles in `docs/refactor-baseline.md`.
+
+Verified: `make test` 636 passed / 1 skipped, `make test-structure` 21 (the prompt allowlist is now
+empty), `make eval-fast` 40, `make gen-check` 8, `make lint`, `make typecheck-ui`, and
+`make ui-test` 137. Details in **P72–P76**.
+
+### External blockers
+- The model provider rejects every call with HTTP 429 `insufficient_quota` /
+  `credit_balance_exhausted` on the configured model, `gpt-5.4-nano`. `make gate` and
+  `make eval-live` failed on every turn with `RateLimitError`, so Phases 7–8 are **not** live-accepted
+  and the prompt rewrites are unverified against a real model.

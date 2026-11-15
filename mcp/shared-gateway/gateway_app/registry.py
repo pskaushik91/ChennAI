@@ -214,7 +214,7 @@ TOOLS: dict[str, ToolSpec] = {
             "utilization/NSE/limit'), aggregates ('average/median/sum', 'how many above X%'), "
             "filters/segments ('banks only', 'in warning/breach'), and tables. It always returns "
             "every counterparty (no truncation); perform the ranking/aggregation/filtering yourself "
-            "over the returned rows. "
+            "over the returned rows. Call it ONCE per question. "
             "Do NOT use for: a single counterparty's detail (use credit_risk.get_nse) or a product "
             "breakdown (use credit_risk.get_exposure_products)."
         ),
@@ -268,7 +268,8 @@ TOOLS: dict[str, ToolSpec] = {
             "Return the COMPLETE set of limit breaches across ALL counterparties from LimMon, "
             "optionally filtered by severity (WARNING/BREACH/CRITICAL). Use for: 'which counterparties "
             "are in breach today', cross-counterparty breach summaries. "
-            "Do NOT use for: one counterparty's full hierarchy (use limits.get_status)."
+            "Do NOT use for: one named counterparty, even 'does <cp> have breaches?' — use "
+            "limits.get_status (this returns ALL counterparties and would mix in unrelated breaches)."
         ),
         input_model=GetBreachesInput, output_model=BreachesResponse,
         upstream="limmon", path="/api/v1/breaches", query_builder=_generic_query,
@@ -365,7 +366,8 @@ TOOLS: dict[str, ToolSpec] = {
             "Get FX mid-rates (USD per 1 unit of a quote currency: EUR/GBP/JPY/SGD) from Marina, "
             "optionally for one quote_currency and/or as-of date (latest on or before). USD is the "
             "base/reporting currency. Use for: 'what EUR/USD rate was used', converting a native "
-            "booking-currency figure, explaining an FX-driven change. "
+            "booking-currency figure, explaining an FX-driven change. Data tools already report "
+            "USD figures; use this only to state or explain the rate applied. "
             "Do NOT use for: exposure/limit/RWA figures (use the relevant data tool)."
         ),
         input_model=GetFxRatesInput, output_model=FxRatesResponse,

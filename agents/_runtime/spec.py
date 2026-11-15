@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Final
+from typing import Any, Final
 
 from chennai_platform.contracts import AgentStatus, Claim
 
@@ -52,3 +52,9 @@ class AgentSpec:
     # `products` is deliberately absent: it is a breakdown nested inside one record.
     row_list_keys: tuple[str, ...] = DEFAULT_ROW_LIST_KEYS
     max_iters: int = 5
+    # claims -> the result's risk flag. Domain-supplied (the harness knows no thresholds); None
+    # leaves ``AgentResult.severity`` unset.
+    severity: Callable[[list[Claim]], str | None] | None = None
+    # A successful tool result -> what the guard records and the model sees, e.g. with a
+    # code-computed flag added per row (domain-supplied; None passes the result through).
+    annotate: Callable[[Any], Any] | None = None

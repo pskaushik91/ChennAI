@@ -8,7 +8,7 @@ from gateway_app.registry import TOOLS
 
 from agents.domain.labels import SOURCE_LABELS, source_label
 from agents.domain.persona import NARRATION_SYSTEM
-from agents.domain.thresholds import bands_sentence, severity_for, utilization_flag
+from agents.domain.thresholds import annotate_utilization, severity_for, utilization_flag
 from agents.domain.tool_names import (
     DOMAIN_SOURCE,
     GatewayTool,
@@ -32,9 +32,16 @@ def test_severity_is_the_worst_flag_and_none_when_empty() -> None:
     assert severity_for([85.0]) == "OK"
 
 
-def test_bands_sentence_is_the_narration_prompts_own_wording() -> None:
-    """Since T4.4 the narration prompt is rendered from it; the prompt snapshot pins the bytes."""
-    assert bands_sentence() in NARRATION_SYSTEM
+def test_rows_carry_the_code_computed_flag_instead_of_the_prompt_bands() -> None:
+    """T8.2 (P76): the bands left the narration prompt; every row carries its flag instead."""
+    data = {"items": [{"utilization_pct": 90.0}, {"utilization_pct": 101.0, "nested": {"utilization_pct": 3}}],
+            "utilization_pct": 40, "utilization_flag": "KEEP"}
+    out = annotate_utilization(data)
+    assert [r["utilization_flag"] for r in out["items"]] == ["WARNING", "BREACH"]
+    assert out["items"][1]["nested"]["utilization_flag"] == "OK"
+    assert out["utilization_flag"] == "KEEP"            # an existing flag is never overwritten
+    assert "utilization_flag" not in data["items"][0]   # the input is not mutated
+    assert "85" not in NARRATION_SYSTEM and "100" not in NARRATION_SYSTEM
 
 
 def test_gateway_tool_enum_equals_the_registry() -> None:
@@ -46,10 +53,10 @@ def test_domain_source_matches_every_registered_tool() -> None:
         assert DOMAIN_SOURCE[name.split(".")[0]] == spec.source_system, name
 
 
-def test_labels_are_todays_exact_strings() -> None:
+def test_labels_are_the_registry_display_names() -> None:
     assert dict(SOURCE_LABELS) == {
         "madrisk-credit": "MadRisk Credit", "stress-analyzer": "Stress Analyzer", "lms": "LimMon",
-        "marina": "Marina Data", "atlas-lineage": "Atlas/Lineage", "work-management": "JIRA/Confluence",
+        "marina": "Marina Data", "atlas-lineage": "Atlas / Lineage", "work-management": "JIRA / Confluence (Quill)",
     }
     assert source_label("unknown-system") == "unknown-system"
     assert tool_source_label("limits.get_status") == "LimMon"

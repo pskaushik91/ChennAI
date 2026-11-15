@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from chennai_platform.contracts import AgentResult, EvaluationCheck
+from chennai_platform.contracts import AgentResult, EvaluationCheck, ToolCallRecord
 
 from agents._runtime.ledger import classify_kind
 from agents.domain.tool_names import KnowledgeTool, RuntimeTool
@@ -32,9 +32,18 @@ def _fmt(names: list[str], limit: int = 4) -> str:
     return head + (f", and {len(names) - limit} more" if len(names) > limit else "")
 
 
+def _is_code_resolution(call: ToolCallRecord) -> bool:
+    """The orchestrator's in-code entity resolution (P74): identity, not a lookup of any data."""
+    return call.agent == "orchestrator" and call.kind == "runtime" and call.tool in RESOLUTION_TOOLS
+
+
 def _tool_called(result: AgentResult) -> EvaluationCheck:
-    """1. Did anything actually run? The pivot the whole audit rests on."""
-    calls = result.tool_calls
+    """1. Did anything actually run? The pivot the whole audit rests on.
+
+    The orchestrator's code-side resolutions do not count: a turn whose only record is one of them
+    fetched nothing, and must not pass as grounded (P74 review).
+    """
+    calls = [c for c in result.tool_calls if not _is_code_resolution(c)]
     tools = sorted({c.tool for c in calls})
     return EvaluationCheck(
         name="tool_called", passed=bool(calls),
