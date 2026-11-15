@@ -1,5 +1,5 @@
 /** The chat shell: layout and wiring only (T6.3). State lives in the two hooks. */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchModelsInfo } from "./api";
 import type { AgentModel, AgentModels, ModelsInfo } from "./types";
 import { useChatStream } from "./hooks/useChatStream";
@@ -9,6 +9,7 @@ import { MessageList } from "./components/MessageList";
 import { ModelPane } from "./components/ModelPane";
 import { Sidebar } from "./components/Sidebar";
 import { AboutHub } from "./components/AboutHub";
+import { AgentCanvas } from "./components/canvas/AgentCanvas";
 import { TopBar } from "./components/TopBar";
 import type { Theme } from "./components/ThemeToggle";
 
@@ -31,11 +32,18 @@ export function App({
   const [input, setInput] = useState("");
   const [paneOpen, setPaneOpen] = useState(false);
   const [hubOpen, setHubOpen] = useState(false);
+  const [canvasOpen, setCanvasOpen] = useState(false);
   // Which models this deployment runs (P59). Fetched once; the pane degrades to
   // "not configured" if the call fails, and nothing else depends on it.
   const [modelsInfo, setModelsInfo] = useState<ModelsInfo | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const modelsBtnRef = useRef<HTMLButtonElement>(null);
+  const canvasBtnRef = useRef<HTMLButtonElement>(null);
+  // Stable, because the canvas's focus trap re-runs (and re-focuses) when its onClose changes.
+  const closeCanvas = useCallback(() => {
+    setCanvasOpen(false);
+    canvasBtnRef.current?.focus(); // return focus to the trigger (WS4)
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -109,6 +117,8 @@ export function App({
           paneOpen={paneOpen}
           onToggleTheme={onToggleTheme}
           onOpenAbout={() => setHubOpen(true)}
+          onOpenCanvas={() => setCanvasOpen(true)}
+          canvasRef={canvasBtnRef}
           onToggleModels={() => setPaneOpen((o) => !o)}
           onSignOut={onSignOut}
         />
@@ -139,6 +149,7 @@ export function App({
         />
       )}
       {hubOpen && <AboutHub onClose={() => setHubOpen(false)} />}
+      {canvasOpen && <AgentCanvas onClose={closeCanvas} />}
     </div>
   );
 }

@@ -393,10 +393,10 @@ Layout and look:
 - Loading and error states: a neutral "Loading agents…" and "The agent configuration is
   unavailable." with a Retry button — never a blank modal.
 
-- [ ] vitest: renders eight nodes from a fixture; clicking a node shows its inspector; arrow keys
+- [x] vitest: renders eight nodes from a fixture; clicking a node shows its inspector; arrow keys
       move between tabs; Tools tab lists a fixture tool; the evaluator's Model tab says view only;
       error state shows Retry; no text matching `/sk-|api[_-]?key|base_url/i` is rendered.
-- [ ] Implement. `make typecheck-ui && make ui-test`.
+- [x] Implement. `make typecheck-ui && make ui-test`.
 
 ### T1.7 Browser checks and records
 **Files:** create `interfaces/analyst-ui/e2e/agent-canvas.spec.ts`; modify `interfaces/CLAUDE.md`,

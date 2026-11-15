@@ -1,0 +1,345 @@
+/* Agent Canvas (Phase 1). Reuses the shared modal chrome (.arch-overlay / .arch-modal / .arch-head)
+   and the hub tab buttons. Root rule 12: flat surfaces, no gradients, no single-side accent borders.
+   Amber, red and gray badges are reserved for risk and limitations, so canvas state is BLUE. */
+
+.arch-modal.canvas-modal {
+  width: min(1440px, 96vw);
+  height: min(88vh, 900px);
+}
+
+.canvas-state {
+  padding: 32px 22px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.canvas-state p {
+  margin: 0;
+}
+
+.canvas-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  overflow: hidden;
+}
+@media (max-width: 1099px) {
+  .canvas-body {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+}
+
+/* ---- tree ---- */
+.canvas-tree {
+  position: relative;
+  padding: 28px 24px 32px;
+  overflow: auto;
+  background: var(--bg);
+}
+.canvas-links {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.canvas-link {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+.canvas-link-audit {
+  stroke-dasharray: 5 4;
+}
+.canvas-link-label {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.canvas-root,
+.canvas-specialists {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* Top row: orchestrator centred, evaluator to its right; specialists span the row below. The
+   orchestrator <li> keeps its nested list (the structure assistive tech reads) but lays out its
+   children directly on this grid. */
+.canvas-root {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas:
+    ". orch eval"
+    "spec spec spec";
+  row-gap: 56px;
+  column-gap: 24px;
+  align-items: center;
+}
+.canvas-orchestrator {
+  display: contents;
+}
+.canvas-orchestrator > .canvas-node {
+  grid-area: orch;
+}
+.canvas-evaluator {
+  grid-area: eval;
+  justify-self: end;
+}
+.canvas-specialists {
+  grid-area: spec;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 40px 14px;
+}
+@media (max-width: 640px) {
+  .canvas-root {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "orch" "eval" "spec";
+    row-gap: 40px;
+  }
+  .canvas-evaluator {
+    justify-self: center;
+  }
+}
+
+.canvas-node {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-width: 150px;
+  max-width: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.canvas-specialists .canvas-node {
+  max-width: none;
+}
+.canvas-node:hover {
+  background: var(--surface-2);
+  border-color: var(--muted);
+}
+.canvas-node.selected {
+  outline: 1.5px solid var(--blue);
+  outline-offset: 0;
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+.canvas-node-evaluator {
+  border-style: dashed;
+}
+.canvas-node-orchestrator {
+  min-width: 220px;
+}
+.canvas-node-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.canvas-node-label {
+  font-weight: 700;
+  font-size: 14px;
+}
+/* A plain text label, deliberately not a badge: gray badges mean "limitation" (UI requirement 5). */
+.canvas-node-kind {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.canvas-node-model {
+  font-size: 12px;
+  color: var(--blue-text);
+  overflow-wrap: anywhere;
+}
+.canvas-node-tools {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---- inspector ---- */
+.canvas-inspector {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+@media (max-width: 1099px) {
+  .canvas-inspector {
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
+.canvas-inspector-empty {
+  padding: 28px 22px;
+  color: var(--muted);
+}
+.canvas-inspector-empty p {
+  margin: 0;
+}
+.canvas-inspector-head {
+  padding: 18px 22px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.canvas-inspector-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+.canvas-inspector-purpose {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.canvas-tabs {
+  padding: 8px 22px 12px;
+}
+.canvas-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 22px 24px;
+}
+
+.canvas-section + .canvas-section {
+  margin-top: 18px;
+}
+.canvas-section-label {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.canvas-section-label ~ .canvas-section-label {
+  margin-top: 16px;
+}
+.canvas-section-text {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Blue outline tag: a canvas state marker, never a risk or limitation colour. */
+.canvas-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--blue-text);
+  border: 1px solid var(--blue);
+  border-radius: 999px;
+  padding: 1px 8px;
+  margin-left: 8px;
+}
+.canvas-section-label .canvas-tag {
+  margin-left: 0;
+}
+.canvas-note {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.canvas-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.canvas-model {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.canvas-model-list,
+.canvas-rules,
+.canvas-tool-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.canvas-model-list li {
+  font-size: 13px;
+}
+.canvas-rules li {
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+.canvas-tool-group + .canvas-tool-group {
+  margin-top: 12px;
+}
+.canvas-tool-source {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.canvas-tool-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+.canvas-tool-name {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--text);
+}
+.canvas-tool-desc {
+  color: var(--muted);
+  line-height: 1.45;
+}
+.canvas-settings {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.canvas-settings dt {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.canvas-settings dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}

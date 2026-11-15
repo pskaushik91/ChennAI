@@ -1,0 +1,56 @@
+// A hand-built GET /api/v1/agents payload for the canvas component tests. Deliberately avoids any
+// text matching the leak pattern the tests assert against (e.g. no "risk-weighted").
+import type { AgentCanvasResponse, AgentNode } from "../../types";
+
+function specialist(name: string, label: string, tools: AgentNode["tools"]): AgentNode {
+  return {
+    name, label, kind: "specialist", purpose: `${label} questions`,
+    default_model: "model-alpha", model_editable: true,
+    prompt_sections: [
+      { id: "role", label: "Role", text: `${label} specialist`, editable: true, max_chars: 200 },
+      { id: "goal", label: "Goal", text: `Answer ${label} questions.`, editable: true, max_chars: 900 },
+      { id: "out_of_scope", label: "Out of scope", text: "Everything else.", editable: true, max_chars: 300 },
+    ],
+    locked_rules: ["Fetch with a tool before stating any figure.", "Never approve a limit change."],
+    max_extra_instructions: 5, tools, keywords: [name], max_iters: 5, timeout_seconds: 90,
+    override: null, modified: false,
+  };
+}
+
+const runtime: AgentNode["tools"] = [
+  { name: "resolve_counterparty", kind: "runtime", source_system: null, description: "Resolve a name." },
+  { name: "calculate", kind: "runtime", source_system: null, description: "Evaluate an expression." },
+];
+
+export const CANVAS: AgentCanvasResponse = {
+  revision: 0, writable: false, store_available: true, correlation_id: "c-1",
+  selectable_models: ["model-alpha", "model-beta"],
+  nodes: [
+    {
+      name: "orchestrator", label: "Orchestrator", kind: "orchestrator", purpose: "Routes each turn.",
+      default_model: "model-alpha", model_editable: true,
+      prompt_sections: [
+        { id: "conversation", label: "Conversation persona", text: "You are ChennAI.", editable: true, max_chars: 600 },
+        { id: "router", label: "Router", text: "You triage one user turn.", editable: false, max_chars: 25 },
+      ],
+      locked_rules: ["Use every figure exactly as written."], max_extra_instructions: 0,
+      tools: [{ name: "atlatica_get_lineage", kind: "knowledge", source_system: "Atlatica", description: "Trace a figure." }],
+      keywords: [], max_iters: null, timeout_seconds: null, override: null, modified: false,
+    },
+    specialist("nse-stress", "NSE / Stress", [
+      { name: "credit_risk.get_nse", kind: "gateway", source_system: "MadRisk", description: "Get NSE." }, ...runtime]),
+    specialist("limmon", "LimMon Limits", [
+      { name: "limits.get_breaches", kind: "gateway", source_system: "LimMon", description: "List breaches." }, ...runtime]),
+    specialist("jira", "JIRA", runtime),
+    specialist("capital-rwa", "Capital & RWA", runtime),
+    specialist("gsst-hvar", "GSST / HVAR", runtime),
+    specialist("release-notes", "Release Notes", runtime),
+    {
+      name: "evaluator", label: "Grounding evaluator", kind: "evaluator", purpose: "Audits answers.",
+      default_model: "audit-model", model_editable: false,
+      prompt_sections: [{ id: "system", label: "Audit prompt", text: "You audit one aspect.", editable: false, max_chars: 21 }],
+      locked_rules: [], max_extra_instructions: 0, tools: [], keywords: [], max_iters: null,
+      timeout_seconds: 60, override: null, modified: false,
+    },
+  ],
+};
