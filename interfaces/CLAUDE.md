@@ -44,7 +44,8 @@ one turn is `chat_service.handle_chat`. Module map and test seeding: **P71**.
 - `GET /api/v1/agents` — the Agent Canvas (P80): `AgentCanvasResponse` with the orchestrator, the six
   specialists and the evaluator, each with its model, prompt sections, locked rules, tools and
   settings, from `agents.public.describe_agents`. Read-only in this phase (`revision=0`,
-  `writable=false`); an unconfigured API is 503 `UPSTREAM_UNAVAILABLE`. It shows answering models
+  `writable=false`); an unconfigured API is 503 `UPSTREAM_UNAVAILABLE`, a failure building the
+  nodes 500 `INTERNAL_ERROR`. It shows answering models
   and prompt text by design; never a key, base URL, tool result or stack trace.
 - **Refuse to return a response missing mandatory provenance fields** — contract validation on the way
   out is this component's grounding duty. Pass orchestrator results through faithfully; never

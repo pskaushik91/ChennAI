@@ -1412,9 +1412,11 @@ orchestrator, the six specialists and the evaluator; `GET /api/v1/agents` serves
 `AgentCanvasResponse`, which now shows the answering models (superseding P59 for that payload only).
 The UI gained an **Agent Canvas** top-bar button: a tree with measured connectors and an inspector with
 Model, Prompt, Tools and Settings tabs, read-only. Verified with the stack up: `make lint`,
-`make test-structure` 21, `make test` 684 passed / 1 skipped, `make eval-fast` 54, `make gen-check`,
+`make test-structure` 21, `make test` 686 passed / 1 skipped, `make eval-fast` 54, `make gen-check`,
 `make typecheck-ui`, `make ui-test` 151, Playwright 54/54 including the new 4-test
-`e2e/agent-canvas.spec.ts` (axe clean in both themes). No live-LLM call is involved in this phase.
+`e2e/agent-canvas.spec.ts` (axe clean in both themes); the full Playwright run drove the live model
+(`gpt-5.4-nano` via OpenRouter) on its chat specs, while the canvas makes no LLM call. Open for
+Phase 2: whether to lock grounding wording that sits in editable prompt parts.
 Details in **P80**.
 
 ### External blockers

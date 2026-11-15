@@ -3614,7 +3614,8 @@ a canvas that cannot say which model an agent runs on cannot describe the agent.
   accessor for the audit prompt.
 - **`GET /api/v1/agents`** (`interfaces/api/api_app/routes/agents.py`) returns
   `AgentCanvasResponse`: `revision=0`, `writable=false`, `store_available=true` are constants until
-  Phase 2; an unconfigured API is 503 `UPSTREAM_UNAVAILABLE`. New contract models in
+  Phase 2; an unconfigured API is 503 `UPSTREAM_UNAVAILABLE`, and a failure building the nodes is
+  500 `INTERNAL_ERROR` with the exception type logged, never echoed. New contract models in
   `platform/chennai_platform/contracts/agent_config.py`, generated into the UI's types.
 - **The API now shows each agent's answering model and its prompt text** — supersedes P59's "the
   answering models remain redacted" **for the API payload only**. `OPENAI_MODEL` stays in
@@ -3637,13 +3638,14 @@ a canvas that cannot say which model an agent runs on cannot describe the agent.
   static fold is now empty); no limit loosened, no allowlist entry added.
 - Anyone who can reach the API can read every agent's prompt and model. There is no auth (root
   rule 10); the prompts are fictional-demo configuration, not secrets.
-- Verified with the stack up: `make lint` clean, `make test-structure` 21 passed, `make test` 684
-  passed / 1 skipped / 0 failed (baseline before the change: 654 / 1 / 0), `make eval-fast` 54
+- Verified with the stack up, at the final commit: `make lint` clean, `make test-structure` 21
+  passed, `make test` 686 passed / 1 skipped / 0 failed (baseline before the change: 654 / 1 / 0), `make eval-fast` 54
   passed, `make gen-check` 8 artifacts current, `make typecheck-ui` clean, `make ui-test` 151
   passed (baseline 137). Playwright: the new `e2e/agent-canvas.spec.ts` (4 tests: open, eight
   nodes, LimMon's `limits.` tools, keyboard-only open → select → tab → Escape with focus returned,
   axe clean in dark and light themes, zero console errors) and then the full suite, 54 / 54 at the
-  default workers against the live stack.
+  default workers against the live stack. That full run drives the live model on its chat specs
+  (`gpt-5.4-nano`, the configured default via OpenRouter, P78); the canvas itself makes no LLM call.
 
 **Not built (recorded, not claimed):**
 
@@ -3654,15 +3656,16 @@ a canvas that cannot say which model an agent runs on cannot describe the agent.
   defaults.
 - The plan expected `make gen` to add the route to "the generated REST surface"; the generated
   artifacts list the simulators' and gateway's routes, not the public API's, so nothing changed.
-- **Grounding wording still sits in parts Phase 2 will make editable** (found in review; moving it
-  would change prompt bytes, which Phase 1 forbids). Specialist `goal` texts carry rules: LimMon's
-  "the overall status is the worst in the hierarchy" (P46), GSST/HVAR's "state any STALE data
-  quality plainly", NSE's base/stressed/uplift reconciliation and "as returned" FX, JIRA's and
-  Release Notes' ticket reference on every item, Capital & RWA's "say when it does not".
-  `SYNTHESIS_STYLE` holds "keep every source's material findings", and neither `SYNTHESIS_RULES`
-  nor `ENRICH_RULES` has a no-advice line. Added instructions render as ordinary constraint bullets.
-  Phase 2 must move these into locked lines (a deliberate prompt change with regenerated snapshots)
-  before any section becomes editable.
+- **Open for Phase 2 — review finding, decision not taken.** The grounding review found
+  rule-like wording in parts Phase 2 would make editable: specialist `goal` texts (LimMon's "the
+  overall status is the worst in the hierarchy", P46; GSST/HVAR's "state any STALE data quality
+  plainly"; NSE's base/stressed/uplift reconciliation and "as returned" FX; JIRA's and Release
+  Notes' ticket reference on every item; Capital & RWA's "say when it does not"), `SYNTHESIS_STYLE`'s
+  "keep every source's material findings", no no-advice line in `SYNTHESIS_RULES` / `ENRICH_RULES`,
+  and added instructions rendered as ordinary constraint bullets. Moving that wording into locked
+  lines conflicts with the plan as settled: decision E keeps `goal` editable, §1 already accepts the
+  wording-degradation risk with named mitigations, and §4 / T2.3 forbid regenerating a snapshot.
+  Which way to go is the user's call before T2.3.
 
 **Supersedes:** P59, in part — the answering models are now shown in the `/api/v1/agents` payload.
 P59's evaluator decisions stand unchanged.
