@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from chennai_platform.contracts import (
     AgentConsulted,
@@ -34,7 +35,7 @@ from agents.domain.thresholds import severity_of_claims
 from agents.domain.tool_names import KnowledgeTool
 from agents.orchestrator import knowledge_tools
 from agents.orchestrator.conflicts import detect_conflicts
-from agents.orchestrator.prompts import ENRICH_SINGLE_SYSTEM, SYNTHESIS_SYSTEM
+from agents.orchestrator.prompts import ENRICH_SINGLE_SYSTEM, SYNTHESIS_SYSTEM, synthesis_system
 
 logger = get_logger("orchestrator")
 
@@ -115,6 +116,16 @@ def _knowledge_record(call: ToolCall, result: dict) -> ToolCallRecord:
     )
 
 
+@dataclass(frozen=True)
+class Writer:
+    """Who writes the answer: the client, the model, and the system prompt — ``None`` means the
+    default for that step (the saved orchestrator edit is resolved by the caller, P81)."""
+
+    llm: ChatLLM
+    model: str
+    system: str | None = None
+
+
 async def _run_enrichment_loop(
     llm: ChatLLM, model: str, messages: list[dict], retrieval: RetrievalClient | None,
     as_of_fallback: str, ledger: list[ToolCallRecord] | None = None,
@@ -164,7 +175,7 @@ def _fact_block(results: list[AgentResult]) -> str | None:
 
 
 async def synthesize(
-    llm: ChatLLM, model: str, question: str, results: list[AgentResult],
+    writer: Writer, question: str, results: list[AgentResult],
     retrieval: RetrievalClient | None = None, ledger: list[ToolCallRecord] | None = None,
 ) -> tuple[str | None, list[Claim]]:
     """Cross-domain: one flowing narrative restating the specialists' grounded claim texts,
@@ -174,14 +185,15 @@ async def synthesize(
         return None, []
     as_of_fallback = next((c.as_of_date for r in results for c in r.claims), ANCHOR_AS_OF_DATE)
     messages: list[dict] = [
-        {"role": "system", "content": SYNTHESIS_SYSTEM},
+        {"role": "system", "content": writer.system or SYNTHESIS_SYSTEM},
         {"role": "user", "content": f"User question: {question}\n\nGrounded facts:\n{fact_block}"},
     ]
-    return await _run_enrichment_loop(llm, model, messages, retrieval, as_of_fallback, ledger)
+    return await _run_enrichment_loop(writer.llm, writer.model, messages, retrieval, as_of_fallback,
+                                      ledger)
 
 
 async def enrich_single(
-    llm: ChatLLM, model: str, question: str, result: AgentResult, retrieval: RetrievalClient,
+    writer: Writer, question: str, result: AgentResult, retrieval: RetrievalClient,
     ledger: list[ToolCallRecord] | None = None,
 ) -> tuple[str | None, list[Claim]]:
     """Single-domain: keep the specialist's own (richer) narrative and only weave in Atlatica
@@ -190,13 +202,14 @@ async def enrich_single(
     # The specialist's narrative already states every grounded figure; feed only that as the answer
     # to enrich (no separate fact block — that invited the model to echo scaffolding into the reply).
     messages: list[dict] = [
-        {"role": "system", "content": ENRICH_SINGLE_SYSTEM},
+        {"role": "system", "content": writer.system or ENRICH_SINGLE_SYSTEM},
         {"role": "user", "content": (
             f"User question: {question}\n\nThe answer to return (enrich only; preserve it exactly):\n"
             f"{result.narrative or ''}"
         )},
     ]
-    return await _run_enrichment_loop(llm, model, messages, retrieval, as_of_fallback, ledger)
+    return await _run_enrichment_loop(writer.llm, writer.model, messages, retrieval, as_of_fallback,
+                                      ledger)
 
 
 def sectioned_narrative(results: list[AgentResult], agents: list[str]) -> str | None:
@@ -240,7 +253,8 @@ async def merge(results: list[AgentResult], agents: list[str], request: TurnRequ
     narrative: str | None = None
     atlatica_claims: list[Claim] = []
     if claims:
-        narrative, atlatica_claims = await synthesize(ctx.llm, model, request.question, results,
+        writer = Writer(ctx.llm, model, synthesis_system(request.override_for("orchestrator")))
+        narrative, atlatica_claims = await synthesize(writer, request.question, results,
                                                       ctx.retrieval, ledger)
     if narrative is None:
         narrative = sectioned_narrative(results, agents)

@@ -173,7 +173,7 @@ async def test_cross_domain_synthesis_receives_the_code_computed_findings():
                       data_quality=DataQuality.COMPLETE)],
         warnings=[BREACH_WARNING], limitations=[], correlation_id="c")
     llm = CapturingLLM()
-    await synthesis.synthesize(llm, "m", "NSE and limits for Deutsche Bank?", [limmon_result])
+    await synthesis.synthesize(synthesis.Writer(llm, "m"), "NSE and limits for Deutsche Bank?", [limmon_result])
     assert BREACH_WARNING in llm.prompt_text
     assert "MATERIAL FINDINGS" in llm.prompt_text
 
@@ -187,5 +187,5 @@ async def test_synthesis_prompt_unchanged_when_no_findings_exist():
                       as_of_date="2026-07-01", data_quality=DataQuality.COMPLETE)],
         warnings=[], limitations=[], correlation_id="c")
     llm = CapturingLLM()
-    await synthesis.synthesize(llm, "m", "NSE for Goldman?", [result])
+    await synthesis.synthesize(synthesis.Writer(llm, "m"), "NSE for Goldman?", [result])
     assert "MATERIAL FINDINGS" not in llm.prompt_text

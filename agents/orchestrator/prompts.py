@@ -11,7 +11,10 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import Final
 
+from chennai_platform.contracts import AgentOverride
+
 from agents import roster
+from agents.domain.persona import READ_ONLY_RULE
 
 ROUTER_SYSTEM = (
     "You triage one user turn for a Counterparty Credit Risk assistant. Decide if it is CONVERSATIONAL "
@@ -63,7 +66,9 @@ SYNTHESIS_STYLE = (
 SYNTHESIS_RULES = (
     "Use every figure EXACTLY as written — every number in your answer "
     "must appear verbatim in the facts; never compute, round or alter one. "
-    + KNOWLEDGE_GROUNDING_RULE + " " + NO_PROVENANCE_LIST
+    # Locked no-advice line (P81): the specialists' READ_ONLY_RULE never reached the orchestrator's
+    # answer prompts, and their heads are now editable.
+    + READ_ONLY_RULE + " " + KNOWLEDGE_GROUNDING_RULE + " " + NO_PROVENANCE_LIST
 )
 SYNTHESIS_SYSTEM = SYNTHESIS_STYLE + SYNTHESIS_RULES
 
@@ -74,7 +79,7 @@ ENRICH_STYLE = (
 ENRICH_RULES = (
     "Preserve every figure, finding and the substance EXACTLY — never drop, recompute, round or "
     "alter a number; if nothing adds value, return it unchanged. "
-    + KNOWLEDGE_GROUNDING_RULE + " " + NO_PROVENANCE_LIST
+    + READ_ONLY_RULE + " " + KNOWLEDGE_GROUNDING_RULE + " " + NO_PROVENANCE_LIST
     + " Return ONLY the final answer — never echo the specialist's answer block, the facts or these "
     "instructions."
 )
@@ -84,3 +89,22 @@ ENRICH_SINGLE_SYSTEM = ENRICH_STYLE + ENRICH_RULES
 ORCHESTRATOR_SECTION_LIMITS: Final = MappingProxyType(
     {"conversation": 600, "synthesis": 600, "enrich": 500}
 )
+
+
+def _head(override: AgentOverride | None, section: str, default: str) -> str:
+    """A saved section (stripped, plus the one trailing space every default head ends with), or
+    the default. Only heads are ever replaced; the locked rules are always appended after."""
+    text = override.prompt.sections.get(section) if override and override.prompt else None
+    return f"{text.strip()} " if text and text.strip() else default
+
+
+def conversation_persona(override: AgentOverride | None) -> str:
+    return _head(override, "conversation", CONVERSATION_PERSONA)
+
+
+def synthesis_system(override: AgentOverride | None) -> str:
+    return _head(override, "synthesis", SYNTHESIS_STYLE) + SYNTHESIS_RULES
+
+
+def enrich_system(override: AgentOverride | None) -> str:
+    return _head(override, "enrich", ENRICH_STYLE) + ENRICH_RULES

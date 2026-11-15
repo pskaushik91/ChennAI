@@ -79,4 +79,5 @@ def test_the_editable_conversation_head_has_no_format_field() -> None:
 def test_the_sent_conversation_prompt_is_unchanged() -> None:
     from agents.orchestrator.conversation import _system_prompt
 
-    assert _system_prompt("M", None) == prompts.CONVERSATION_SYSTEM.format(manifest="M")
+    persona = prompts.conversation_persona(None)
+    assert _system_prompt("M", None, persona) == prompts.CONVERSATION_SYSTEM.format(manifest="M")

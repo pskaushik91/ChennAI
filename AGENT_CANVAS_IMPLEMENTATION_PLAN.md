@@ -469,18 +469,18 @@ component mirrors it.
   default. `conversation.py`, `synthesis.synthesize` and `synthesis.enrich_single` take the
   resolved system string from their callers, which pass `request.override_for("orchestrator")`.
   The router keeps `ROUTER_SYSTEM`.
-- [ ] Tests with a recording LLM double (see `_RecordingLLM` in `test_prompt_snapshots.py`):
+- [x] Tests with a recording LLM double (see `_RecordingLLM` in `test_prompt_snapshots.py`):
       no override → the sent system prompt is byte-equal to today's; a `goal` override appears in
       the sent prompt and every locked rule is still present; an extra instruction is a `- ` line;
       a saved model is used, and a request `agent_models` entry beats it; an orchestrator
       `conversation` override containing `{not_a_field}` produces a reply without raising and the
       manifest is still substituted; a specialist override does not leak into another specialist.
-- [ ] **Added 2026-11-15 (P80 review): lock a no-advice sentence into `SYNTHESIS_RULES` and
+- [x] **Added 2026-11-15 (P80 review): lock a no-advice sentence into `SYNTHESIS_RULES` and
       `ENRICH_RULES` before their heads become editable.** Neither carries one today, and
       `READ_ONLY_RULE` reaches only the specialists. This is a deliberate prompt change and the
       stated exception to §4's no-regenerate rule: regenerate exactly those two snapshots, run
       `make eval`, and make one live turn. Strike this item if the user decides against it.
-- [ ] Implement. `pytest tests/integration/test_prompt_snapshots.py -q` still passes untouched
+- [x] Implement. `pytest tests/integration/test_prompt_snapshots.py -q` still passes untouched
       (apart from the two snapshots the item above regenerates).
 
 ### T2.4 API: load, validate, save, stamp

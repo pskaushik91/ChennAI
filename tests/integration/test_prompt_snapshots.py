@@ -145,7 +145,7 @@ async def _conversation_system() -> str:
 async def _synthesis_fact_block() -> str:
     results, _ = _two_agent_results()
     llm = _RecordingLLM()
-    await synthesis.synthesize(llm, "snapshot-model", "How exposed are we to Goldman?", results)
+    await synthesis.synthesize(synthesis.Writer(llm, "snapshot-model"), "How exposed are we to Goldman?", results)
     return llm.calls[0]["messages"][1]["content"]
 
 

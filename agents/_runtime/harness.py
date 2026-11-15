@@ -64,11 +64,21 @@ async def run_agent(spec: AgentSpec, request: TurnRequest, ctx: RunContext,
     return _to_result(spec, ctx, built, narrative, turn)
 
 
+def _base_prompt(spec: AgentSpec, request: TurnRequest) -> str:
+    """The spec's prompt, recomposed from its parts when a saved edit applies (P81). Locked rules
+    always come from the spec; an edit can only replace sections and add instructions."""
+    override = request.override_for(spec.name)
+    prompt = override.prompt if override else None
+    if prompt is None or spec.compose is None or not (prompt.sections or prompt.extra_instructions):
+        return spec.system_prompt
+    return spec.compose({**spec.prompt_sections, **prompt.sections}, prompt.extra_instructions)
+
+
 def _build_messages(spec: AgentSpec, request: TurnRequest) -> list[dict]:
     # Every specialist is told which reporting dates exist (P41). Without this the model has no
     # way to know a date-stamped tool can be asked for anything but "latest", so trend and
     # comparison questions would silently collapse to a single point.
-    system = f"{spec.system_prompt}\n\nREPORTING DATES: {snapshot_dates_sentence()}"
+    system = f"{_base_prompt(spec, request)}\n\nREPORTING DATES: {snapshot_dates_sentence()}"
     if request.resolved_entities:
         system += "\n\n" + resolved_entities_note(request.resolved_entities)
     if request.memory_context:
