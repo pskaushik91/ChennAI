@@ -109,7 +109,7 @@ export function AgentInspector({ node, selectable }: { node: AgentNode | null; s
             type="button"
             id={`canvas-tab-${t.id}`}
             aria-selected={t.id === tab}
-            aria-controls={`canvas-panel-${t.id}`}
+            aria-controls="canvas-panel"
             tabIndex={t.id === tab ? 0 : -1}
             className={`hub-tab ${t.id === tab ? "active" : ""}`.trim()}
             onClick={() => setTab(t.id)}
@@ -122,7 +122,7 @@ export function AgentInspector({ node, selectable }: { node: AgentNode | null; s
       <div
         className="canvas-panel"
         role="tabpanel"
-        id={`canvas-panel-${tab}`}
+        id="canvas-panel"
         aria-labelledby={`canvas-tab-${tab}`}
         tabIndex={0}
       >

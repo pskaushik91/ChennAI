@@ -29,7 +29,12 @@ async def agents(request: Request, state: AppState | None = Depends(get_state_or
     if state is None:
         return error_response(request, ErrorCode.UPSTREAM_UNAVAILABLE,
                               "The agent configuration is unavailable.", 503)
-    nodes = await describe_agents(state.runtime)
+    try:
+        nodes = await describe_agents(state.runtime)
+    except Exception as e:  # noqa: BLE001 — never a raw 500 or a trace; the type only (P45)
+        logger.error("agent canvas failed: %s", type(e).__name__, extra={"correlation_id": cid})
+        return error_response(request, ErrorCode.INTERNAL_ERROR,
+                              "The agent configuration could not be built.", 500)
     logger.info("agent canvas served nodes=%d", len(nodes), extra={"correlation_id": cid})
     return AgentCanvasResponse(revision=0, writable=False, store_available=True,
                                selectable_models=sorted(allowed_models()), nodes=nodes,

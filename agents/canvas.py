@@ -2,8 +2,9 @@
 
 ``describe_agents`` reads only code defaults — the specs, the roster, the orchestrator's prompt
 parts and the evaluator's audit prompt — plus the gateway's tool descriptions for each specialist's
-scope. It never raises because the gateway is down: the tool names come from the specs, so only
-the descriptions go missing. Saved edits are the API's to attach; this module knows no store.
+scope. It never raises because the gateway is down or lists malformed descriptors: the tool names
+come from the specs, so only the descriptions go missing. A specialist that fails to import does
+raise; the API maps that to an error envelope. Saved edits are the API's to attach; this module knows no store.
 
 The API reaches it only through ``agents.public``.
 """
@@ -55,10 +56,10 @@ async def _listed_descriptions(gateway: Any, agent: str) -> dict[str, str]:
     """Tool name -> description from the gateway's listing for ``agent``; empty when it is down."""
     try:
         listed = await gateway.list_tools(agent)
+        return {d["name"]: d.get("description", "") for d in listed if d.get("name")}
     except Exception as e:  # noqa: BLE001 — the canvas degrades to names, never errors
         logger.info("canvas: tool listing for %s failed: %s", agent, type(e).__name__)
         return {}
-    return {d["name"]: d.get("description", "") for d in listed}
 
 
 def _specialist_tools(spec: AgentSpec, described: Mapping[str, str]) -> list[ToolInfo]:

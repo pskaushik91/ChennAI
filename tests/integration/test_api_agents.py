@@ -48,3 +48,27 @@ def test_an_unconfigured_api_is_503_with_the_error_envelope(monkeypatch, tmp_pat
     assert r.status_code == 503
     error = r.json()["error"]
     assert error["code"] == "UPSTREAM_UNAVAILABLE" and error["correlation_id"]
+
+
+class _BadListingGateway:
+    async def list_tools(self, agent: str | None = None) -> list[dict[str, Any]]:
+        return [{"description": "no name"}, {"name": "limits.get_breaches"}]
+
+
+def test_a_malformed_tool_listing_still_serves_the_canvas() -> None:
+    client = api_client(runtime=make_runtime(llm=object(), model="scripted",
+                                             gateway=_BadListingGateway()))
+    assert client.get("/api/v1/agents").status_code == 200
+
+
+def test_a_failing_describe_is_an_error_envelope_not_a_trace(monkeypatch, client) -> None:
+    import api_app.routes.agents as route
+
+    async def broken(_runtime: Any) -> list:
+        raise ImportError("secret detail /path/to/module")
+
+    monkeypatch.setattr(route, "describe_agents", broken)
+    r = client.get("/api/v1/agents")
+    assert r.status_code == 500
+    assert r.json()["error"]["code"] == "INTERNAL_ERROR"
+    assert "secret detail" not in r.text and "ImportError" not in r.text

@@ -11,15 +11,8 @@ OpenAI tool conversion), `narration.py`, `results.py` (generic assembly only), `
 the HTTP and stdio transports), the resolver and the guard. The harness holds **no credit-risk
 default**: the persona, the calculator's field hint and the failed-tool labeller arrive on the spec
 from `domain/persona.py::credit_risk_spec`, and shared claim builders live in `domain/claims.py`.
-A specialist's prompt is held as parts (P80): `PARTS = PromptParts(role, goal, constraints,
-out_of_scope)` and `SYSTEM_PROMPT = compose_parts(PARTS)`; `credit_risk_spec(prompt_parts=PARTS)`
-also fills the spec's generic `prompt_sections`, `locked_rules` and `compose`. Every constraint line
-is a **locked rule** — the shared four plus each agent's own — and only role, goal and out-of-scope
-are sections; added instructions land after the constraints, before `FORMAT_RULE`. The
-orchestrator's three answer prompts are likewise an editable head plus locked rules
-(`*_PERSONA`/`*_STYLE` + `*_RULES` in `orchestrator/prompts.py`); only the rules part is ever
-`.format`ted. `agents/canvas.py::describe_agents` (exported by `agents.public`) describes all eight
-agents for the Agent Canvas from these code defaults.
+Prompts are held as editable parts plus **locked rules** (every constraint line); the Agent Canvas
+describes all eight agents from them via `agents/canvas.py` (P80).
 A specialist module is data plus `answer, build_spec = specialist_entry(SPEC)`; `answer(request,
 ctx, guard=None)`. Every LLM call goes through `chennai_platform.shared.llm.chat_complete`. Credit-risk
 constants live once in `domain/` (P66): `thresholds.py` (the utilization bands and

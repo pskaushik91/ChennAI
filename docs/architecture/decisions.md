@@ -3654,6 +3654,15 @@ a canvas that cannot say which model an agent runs on cannot describe the agent.
   defaults.
 - The plan expected `make gen` to add the route to "the generated REST surface"; the generated
   artifacts list the simulators' and gateway's routes, not the public API's, so nothing changed.
+- **Grounding wording still sits in parts Phase 2 will make editable** (found in review; moving it
+  would change prompt bytes, which Phase 1 forbids). Specialist `goal` texts carry rules: LimMon's
+  "the overall status is the worst in the hierarchy" (P46), GSST/HVAR's "state any STALE data
+  quality plainly", NSE's base/stressed/uplift reconciliation and "as returned" FX, JIRA's and
+  Release Notes' ticket reference on every item, Capital & RWA's "say when it does not".
+  `SYNTHESIS_STYLE` holds "keep every source's material findings", and neither `SYNTHESIS_RULES`
+  nor `ENRICH_RULES` has a no-advice line. Added instructions render as ordinary constraint bullets.
+  Phase 2 must move these into locked lines (a deliberate prompt change with regenerated snapshots)
+  before any section becomes editable.
 
 **Supersedes:** P59, in part — the answering models are now shown in the `/api/v1/agents` payload.
 P59's evaluator decisions stand unchanged.
