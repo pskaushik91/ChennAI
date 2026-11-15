@@ -4,7 +4,12 @@
 import type { ChatProgressEvent, ChatResponse, ModelsResponse, Stage } from "./contract.generated";
 
 export type {
+  AgentCanvasResponse,
   AgentConsulted,
+  AgentNode,
+  AgentOverride,
+  PromptSection,
+  ToolInfo,
   ChatResponse,
   ChatTurn,
   DataQuality,

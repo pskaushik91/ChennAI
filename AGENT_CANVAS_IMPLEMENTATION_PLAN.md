@@ -354,7 +354,7 @@ list); test `tests/integration/test_api_agents.py`. Read [interfaces/CLAUDE.md](
 - `fetchAgentCanvas(): Promise<AgentCanvasResponse>` — throws an `Error` with the envelope's
   message on a non-200, never a raw payload.
 - `useAgentCanvas()` → `{ canvas, status: "loading" | "ready" | "error", error, reload }`.
-- [ ] Tests first (mock `fetch`): success, 503, network failure. Then implement.
+- [x] Tests first (mock `fetch`): success, 503, network failure. Then implement.
 
 ### T1.6 The canvas UI
 **Files:** create under `interfaces/analyst-ui/src/components/canvas/`: `AgentCanvas.tsx` (overlay

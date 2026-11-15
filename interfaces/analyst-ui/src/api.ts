@@ -1,5 +1,12 @@
 import { API_BASE_DEFAULT } from "./endpoints.generated";
-import type { AgentModels, ChatResponse, ChatTurn, ModelsInfo, ProgressEventData } from "./types";
+import type {
+  AgentCanvasResponse,
+  AgentModels,
+  ChatResponse,
+  ChatTurn,
+  ModelsInfo,
+  ProgressEventData,
+} from "./types";
 
 // The default comes from config/services.toml via `make gen` (P66); VITE_API_BASE_URL overrides it.
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? API_BASE_DEFAULT;
@@ -117,6 +124,26 @@ export async function sendChatStream(
   if (final) return final;
   // Stream ended without a final payload — fall back to the non-streaming endpoint.
   return sendChat(message, history, conversationId, agentModels, signal);
+}
+
+/** Shown when the API cannot be reached at all; never the browser's own error text. */
+export const CANVAS_UNREACHABLE = "The agent configuration is unavailable.";
+
+/**
+ * The agent hierarchy for the Agent Canvas (GET /api/v1/agents). Throws an `Error` carrying the
+ * error envelope's message on a non-200, or a fixed message when the API cannot be reached —
+ * never a raw payload.
+ */
+export async function fetchAgentCanvas(signal?: AbortSignal): Promise<AgentCanvasResponse> {
+  let resp: Response;
+  try {
+    resp = await fetch(`${API_BASE}/api/v1/agents`, { signal });
+  } catch (e) {
+    if ((e as { name?: string })?.name === "AbortError") throw e;
+    throw new Error(CANVAS_UNREACHABLE);
+  }
+  if (!resp.ok) await raiseTransportError(resp);
+  return (await resp.json()) as AgentCanvasResponse;
 }
 
 /**
