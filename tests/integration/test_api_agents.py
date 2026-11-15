@@ -21,8 +21,13 @@ class _FakeGateway:
 
 
 @pytest.fixture()
-def client() -> TestClient:
-    return api_client(runtime=make_runtime(llm=object(), model="scripted", gateway=_FakeGateway()))
+def client(tmp_path) -> TestClient:
+    from agentconfig import AgentConfigStore
+
+    store = AgentConfigStore(tmp_path / "canvas.db")
+    yield api_client(runtime=make_runtime(llm=object(), model="scripted", gateway=_FakeGateway()),
+                     agent_config=store)
+    store.close()
 
 
 def test_the_canvas_lists_eight_agents_with_nothing_saved(client: TestClient) -> None:
@@ -31,7 +36,7 @@ def test_the_canvas_lists_eight_agents_with_nothing_saved(client: TestClient) ->
     assert r.headers["X-Correlation-ID"] == "canvas-1"
     body = AgentCanvasResponse.model_validate(r.json())
     assert len(body.nodes) == 8
-    assert body.revision == 0 and body.writable is False and body.store_available is True
+    assert body.revision == 0 and body.writable is True and body.store_available is True
     assert body.selectable_models == sorted(allowed_models())
     assert body.correlation_id == "canvas-1"
     assert all(n.override is None and not n.modified for n in body.nodes)

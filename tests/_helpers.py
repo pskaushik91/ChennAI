@@ -146,7 +146,8 @@ def make_runtime(*, llm: Any, model: str, gateway: Any = None, resolver: Any = N
                         evaluator=evaluator)
 
 
-def api_client(*, runtime: Any, memory: Any = None, config: Any = None) -> Any:
+def api_client(*, runtime: Any, memory: Any = None, config: Any = None,
+               agent_config: Any = None) -> Any:
     """A ``TestClient`` over a FRESH API app whose ``app.state`` is pre-seeded (T6.1).
 
     A fresh app per call, so no seeded state leaks between tests through the module-level ``app``.
@@ -159,7 +160,7 @@ def api_client(*, runtime: Any, memory: Any = None, config: Any = None) -> Any:
 
     app = create_app()
     app.state.chennai = AppState(
-        runtime=runtime, memory=memory, settings=load_settings(),
+        runtime=runtime, memory=memory, settings=load_settings(), agent_config=agent_config,
         config=config or SimpleNamespace(openai_model="scripted", evaluator_enabled=False,
                                          evaluator_model=None))
     return TestClient(app)

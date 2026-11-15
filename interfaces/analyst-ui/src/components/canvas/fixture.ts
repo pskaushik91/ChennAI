@@ -13,7 +13,7 @@ function specialist(name: string, label: string, tools: AgentNode["tools"]): Age
       { id: "out_of_scope", label: "Out of scope", text: "Everything else.", editable: true, max_chars: 300 },
     ],
     locked_rules: ["Fetch with a tool before stating any figure.", "Never approve a limit change."],
-    max_extra_instructions: 5, tools, keywords: [name], max_iters: 5, timeout_seconds: 90,
+    max_extra_instructions: 5, max_extra_instruction_chars: 240, tools, keywords: [name], max_iters: 5, timeout_seconds: 90,
     override: null, modified: false,
   };
 }
@@ -44,7 +44,7 @@ export const CANVAS: AgentCanvasResponse = {
         { id: "conversation", label: "Conversation persona", text: "You are ChennAI.", editable: true, max_chars: 600 },
         { id: "router", label: "Router", text: "You triage one user turn.", editable: false, max_chars: 25 },
       ],
-      locked_rules: ["Use every figure exactly as written."], max_extra_instructions: 0,
+      locked_rules: ["Use every figure exactly as written."], max_extra_instructions: 0, max_extra_instruction_chars: 0,
       tools: [{ name: "atlatica_get_lineage", kind: "knowledge", source_system: "Atlatica", description: "Trace a figure." }],
       keywords: [], max_iters: null, timeout_seconds: null, override: null, modified: false,
     },
@@ -53,7 +53,7 @@ export const CANVAS: AgentCanvasResponse = {
       name: "evaluator", label: "Grounding evaluator", kind: "evaluator", purpose: "Audits answers.",
       default_model: "audit-model", model_editable: false,
       prompt_sections: [{ id: "system", label: "Audit prompt", text: "You audit one aspect.", editable: false, max_chars: 21 }],
-      locked_rules: [], max_extra_instructions: 0, tools: [], keywords: [], max_iters: null,
+      locked_rules: [], max_extra_instructions: 0, max_extra_instruction_chars: 0, tools: [], keywords: [], max_iters: null,
       timeout_seconds: 60, override: null, modified: false,
     },
   ],

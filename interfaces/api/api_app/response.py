@@ -7,7 +7,13 @@ claim-derived ("tools that grounded a claim"); the complete ledger travels separ
 
 from __future__ import annotations
 
-from chennai_platform.contracts import ChatResponse, DataQuality, ErrorState, ProvenanceItem
+from chennai_platform.contracts import (
+    AgentConfigStamp,
+    ChatResponse,
+    DataQuality,
+    ErrorState,
+    ProvenanceItem,
+)
 from chennai_platform.contracts.agent_result import AgentResult, AgentStatus
 
 _CONTEXT_SOURCE = "atlatica"  # the knowledge layer's source_system on context claims
@@ -51,7 +57,7 @@ def _message(result: AgentResult) -> tuple[str, ErrorState | None]:
     return lim, ErrorState(code=code, message=lim)
 
 
-def result_to_chat(result: AgentResult) -> ChatResponse:
+def result_to_chat(result: AgentResult, agent_config: AgentConfigStamp | None = None) -> ChatResponse:
     message, error_state = _message(result)
     return ChatResponse(
         message_markdown=message,
@@ -72,6 +78,7 @@ def result_to_chat(result: AgentResult) -> ChatResponse:
         tool_calls=result.tool_calls,
         agents_consulted=result.agents_consulted,
         evaluation=result.evaluation,
+        agent_config=agent_config,
     )
 
 

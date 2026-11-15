@@ -17,6 +17,7 @@ from chennai_platform.shared.config import Config, load_config
 from chennai_platform.shared.settings import Settings, load_settings
 from fastapi import FastAPI, Request
 
+from agentconfig import AgentConfigStore
 from agents.public import AgentRuntime, agent_loaded, build_runtime, preload_all
 from memory import ConversationMemory
 
@@ -29,13 +30,25 @@ class AppState:
     memory: ConversationMemory | None
     config: Config
     settings: Settings
+    # Saved Agent Canvas edits (P81). None means no store: every turn runs on the code defaults
+    # and the canvas reports ``store_available=false``.
+    agent_config: AgentConfigStore | None = None
+
+
+def _agent_config_store() -> AgentConfigStore | None:
+    """The store is optional: one that cannot open must never stop the API answering."""
+    try:
+        return AgentConfigStore()
+    except Exception as e:  # noqa: BLE001
+        logger.info("agent config store unavailable: %s", type(e).__name__)
+        return None
 
 
 def build_state() -> AppState:
     """Raises when the LLM config is missing; nothing is built in that case."""
     settings, config = load_settings(), load_config()
     return AppState(runtime=build_runtime(config, settings), memory=ConversationMemory(),
-                    config=config, settings=settings)
+                    config=config, settings=settings, agent_config=_agent_config_store())
 
 
 def state_of(app: FastAPI) -> AppState:
@@ -66,11 +79,13 @@ async def _close(state: AppState) -> None:
         await state.runtime.aclose()
     except Exception:  # noqa: BLE001
         logger.info("gateway shutdown incomplete", exc_info=False)
-    if state.memory is not None:
+    for name, closable in (("memory", state.memory), ("agent config", state.agent_config)):
+        if closable is None:
+            continue
         try:
-            state.memory.close()
+            closable.close()
         except Exception:  # noqa: BLE001
-            logger.info("memory shutdown incomplete", exc_info=False)
+            logger.info("%s shutdown incomplete", name, exc_info=False)
 
 
 @asynccontextmanager

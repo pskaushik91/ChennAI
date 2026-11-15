@@ -87,6 +87,10 @@ export interface AgentNode {
    * Rule lines always applied; never editable.
    */
   locked_rules: string[];
+  /**
+   * Longest added instruction accepted.
+   */
+  max_extra_instruction_chars: number;
   max_extra_instructions: number;
   max_iters?: number | null;
   model_editable: boolean;

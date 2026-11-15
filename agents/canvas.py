@@ -23,7 +23,7 @@ from chennai_platform.shared.settings import Settings
 from agents import roster
 from agents._runtime import AgentSpec
 from agents._runtime.tools import calculator_tool, resolve_tool
-from agents.domain.persona import MAX_EXTRA_INSTRUCTIONS, SECTION_LIMITS
+from agents.domain.persona import EXTRA_INSTRUCTION_CHARS, MAX_EXTRA_INSTRUCTIONS, SECTION_LIMITS
 from agents.domain.tool_names import tool_source_label
 from agents.evaluator import EvaluatorDeps, system_prompt
 from agents.load import load_agent_module
@@ -80,6 +80,7 @@ def _specialist_node(info: roster.AgentInfo, spec: AgentSpec, described: Mapping
                      default_model=model, model_editable=True, prompt_sections=sections,
                      locked_rules=list(spec.locked_rules),
                      max_extra_instructions=MAX_EXTRA_INSTRUCTIONS,
+                     max_extra_instruction_chars=EXTRA_INSTRUCTION_CHARS,
                      tools=_specialist_tools(spec, described), keywords=list(info.keywords),
                      max_iters=spec.max_iters, timeout_seconds=settings.timeouts.specialist)
 

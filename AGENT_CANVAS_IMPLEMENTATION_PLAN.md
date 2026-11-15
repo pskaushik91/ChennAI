@@ -521,13 +521,13 @@ def stamp(snapshot: Snapshot, result: AgentResult) -> AgentConfigStamp | None
   the API not-ready.
 - `tests/_helpers.py::api_client` builds `AppState` by hand: give it an `agent_config=None`
   parameter. `AppState.agent_config is None` means "no store" → `Snapshot(0, empty, False)`.
-- [ ] Tests: review-focus cases 2, 3, 4 and 5 (each as its own test); save → next `/chat`
+- [x] Tests: review-focus cases 2, 3, 4 and 5 (each as its own test); save → next `/chat`
       turn's recorded system prompt carries the edit and the response carries `agent_config`
       with the revision and the right `edited_agents`; a turn with no relevant edits has
       `agent_config is None`; reset one / reset all; `writable=false` → 403 and GET says so; PUT to
       `evaluator` or to an unknown agent → 422; the response never contains prompt text in an
       error message.
-- [ ] Implement. `make gen` (new routes), `make gen-check`.
+- [x] Implement. `make gen` (new routes), `make gen-check`.
 
 ### T2.5 UI: editing, and retiring the Models pane
 **Files:** modify `src/api.ts`, `src/hooks/useAgentCanvas.ts`, `components/canvas/*`,

@@ -1,41 +1,177 @@
-"""``GET /api/v1/agents`` — the agent hierarchy for the Agent Canvas (read-only in Phase 1).
+"""The Agent Canvas routes: read the agents (P80), and save or reset their edits (P81).
 
-Each node's model, prompt sections, locked rules and tools come from ``agents.public``; this route
-adds only the deployment facts. Model names and prompt text are shown by design; no key, base URL,
-tool result or stack trace ever is.
+``GET /api/v1/agents`` serves every agent's code defaults plus its saved edits. ``PUT`` replaces
+one agent's whole override; ``DELETE`` resets one agent or all of them. Every write names the
+revision it was based on (409 ``CONFLICT`` when someone saved first), is refused with 403
+``READ_ONLY`` when the deployment switched writes off, and returns the fresh canvas. Model names and
+prompt text are shown by design; no key, base URL, tool result, stack trace — or, in an error,
+any submitted text — ever is.
 """
 
 from __future__ import annotations
 
-from chennai_platform.contracts import AgentCanvasResponse
+from chennai_platform.contracts import (
+    AgentCanvasResponse,
+    AgentConfigDocument,
+    AgentConfigUpdate,
+    AgentNode,
+    AgentOverride,
+)
 from chennai_platform.contracts.errors import ErrorCode
 from chennai_platform.observability import get_logger
 from chennai_platform.shared.config import allowed_models
 from chennai_platform.shared.service import correlation_id_of, error_response
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse
 
+from agentconfig import StaleRevision
 from agents.public import describe_agents
+from api_app.agent_config import (
+    AgentConfigError,
+    Snapshot,
+    is_empty,
+    load_snapshot,
+    validate_override,
+)
 from api_app.deps import AppState, get_state_or_none
 
 logger = get_logger("chennai-api")
 router = APIRouter()
 
 
-@router.get("/api/v1/agents", response_model=AgentCanvasResponse)
-async def agents(request: Request, state: AppState | None = Depends(get_state_or_none)):  # noqa: B008
-    """Every agent with its code defaults. Saved editing arrives in Phase 2, so for now nothing
-    is saved (``revision=0``) and nothing is writable."""
-    cid = correlation_id_of(request)
-    if state is None:
-        return error_response(request, ErrorCode.UPSTREAM_UNAVAILABLE,
-                              "The agent configuration is unavailable.", 503)
+class _Refused(Exception):
+    """A write refused with an error envelope (status, code, message)."""
+
+    def __init__(self, status: int, code: ErrorCode, message: str) -> None:
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+
+
+async def _nodes(state: AppState) -> list[AgentNode]:
     try:
-        nodes = await describe_agents(state.runtime)
+        return await describe_agents(state.runtime)
     except Exception as e:  # noqa: BLE001 — never a raw 500 or a trace; the type only (P45)
-        logger.error("agent canvas failed: %s", type(e).__name__, extra={"correlation_id": cid})
-        return error_response(request, ErrorCode.INTERNAL_ERROR,
-                              "The agent configuration could not be built.", 500)
-    logger.info("agent canvas served nodes=%d", len(nodes), extra={"correlation_id": cid})
-    return AgentCanvasResponse(revision=0, writable=False, store_available=True,
+        logger.error("agent canvas failed: %s", type(e).__name__)
+        raise _Refused(500, ErrorCode.INTERNAL_ERROR,
+                       "The agent configuration could not be built.") from None
+
+
+def _canvas(state: AppState, snapshot: Snapshot, nodes: list[AgentNode], cid: str) -> AgentCanvasResponse:
+    for node in nodes:
+        override = snapshot.document.agents.get(node.name)
+        node.override = None if is_empty(override) else override
+        node.modified = node.override is not None
+    return AgentCanvasResponse(revision=snapshot.revision, writable=state.settings.agent_config_writable,
+                               store_available=snapshot.available,
                                selectable_models=sorted(allowed_models()), nodes=nodes,
                                correlation_id=cid)
+
+
+def _write(state: AppState, document: AgentConfigDocument, expected: int, action: str,
+           changed: list[str], cid: str) -> None:
+    """Append one revision, mapping the store's failures to refusals."""
+    if not state.settings.agent_config_writable:
+        raise _Refused(403, ErrorCode.READ_ONLY, "Editing is switched off for this deployment.")
+    if state.agent_config is None:
+        raise _Refused(503, ErrorCode.UPSTREAM_UNAVAILABLE, "Saved configuration is unavailable.")
+    try:
+        revision = state.agent_config.save(document, expected, action, changed)
+    except StaleRevision:
+        raise _Refused(409, ErrorCode.CONFLICT,
+                       "Someone else saved first. Review and save again.") from None
+    except Exception as e:  # noqa: BLE001
+        logger.info("agent config save failed: %s", type(e).__name__, extra={"correlation_id": cid})
+        raise _Refused(503, ErrorCode.UPSTREAM_UNAVAILABLE, "Saved configuration is unavailable.") from None
+    logger.info("agent config %s revision=%d agents=%s", action, revision, ",".join(changed),
+                extra={"correlation_id": cid})
+
+
+def _current(state: AppState, cid: str) -> Snapshot:
+    snapshot = load_snapshot(state, cid)
+    if not snapshot.available and state.agent_config is not None:
+        raise _Refused(503, ErrorCode.UPSTREAM_UNAVAILABLE, "Saved configuration is unavailable.")
+    return snapshot
+
+
+def _refusal(request: Request, e: _Refused) -> JSONResponse:
+    return error_response(request, e.code, e.message, e.status)
+
+
+def _unconfigured(request: Request) -> JSONResponse:
+    return error_response(request, ErrorCode.UPSTREAM_UNAVAILABLE,
+                          "The agent configuration is unavailable.", 503)
+
+
+@router.get("/api/v1/agents", response_model=AgentCanvasResponse)
+async def agents(request: Request, state: AppState | None = Depends(get_state_or_none)):  # noqa: B008
+    """Every agent with its code defaults and saved edits."""
+    if state is None:
+        return _unconfigured(request)
+    cid = correlation_id_of(request)
+    try:
+        nodes = await _nodes(state)
+    except _Refused as e:
+        return _refusal(request, e)
+    return _canvas(state, load_snapshot(state, cid), nodes, cid)
+
+
+@router.put("/api/v1/agents/{agent}", response_model=AgentCanvasResponse)
+async def save_agent(request: Request, agent: str, body: AgentConfigUpdate,
+                     state: AppState | None = Depends(get_state_or_none)):  # noqa: B008
+    """Replace ``agent``'s whole override; an empty one resets it."""
+    if state is None:
+        return _unconfigured(request)
+    cid = correlation_id_of(request)
+    try:
+        nodes = await _nodes(state)
+        node = next((n for n in nodes if n.name == agent), None)
+        if node is None or node.kind == "evaluator":
+            raise _Refused(422, ErrorCode.VALIDATION_ERROR, "That agent cannot be edited.")
+        try:
+            override = validate_override(node, body.override)
+        except AgentConfigError as e:
+            raise _Refused(422, ErrorCode.VALIDATION_ERROR, str(e)) from None
+        snapshot = _current(state, cid)
+        saved = dict(snapshot.document.agents)
+        saved.pop(agent, None)
+        if not is_empty(override):
+            saved[agent] = override
+        action = "reset" if is_empty(override) else "save"
+        _write(state, AgentConfigDocument(agents=saved), body.expected_revision, action, [agent], cid)
+        return _canvas(state, _current(state, cid), nodes, cid)
+    except _Refused as e:
+        return _refusal(request, e)
+
+
+@router.delete("/api/v1/agents/{agent}", response_model=AgentCanvasResponse)
+async def reset_agent(request: Request, agent: str, expected_revision: int = Query(...),  # noqa: B008
+                      state: AppState | None = Depends(get_state_or_none)):  # noqa: B008
+    """Drop ``agent``'s saved edits, so it follows the code again."""
+    return await _reset(request, state, expected_revision, agent)
+
+
+@router.delete("/api/v1/agents", response_model=AgentCanvasResponse)
+async def reset_all(request: Request, expected_revision: int = Query(...),  # noqa: B008
+                    state: AppState | None = Depends(get_state_or_none)):  # noqa: B008
+    """Drop every saved edit."""
+    return await _reset(request, state, expected_revision, None)
+
+
+async def _reset(request: Request, state: AppState | None, expected: int, agent: str | None):
+    if state is None:
+        return _unconfigured(request)
+    cid = correlation_id_of(request)
+    try:
+        nodes = await _nodes(state)
+        if agent is not None and agent not in {n.name for n in nodes}:
+            raise _Refused(422, ErrorCode.VALIDATION_ERROR, "Unknown agent.")
+        snapshot = _current(state, cid)
+        saved: dict[str, AgentOverride] = dict(snapshot.document.agents)
+        changed = [agent] if agent is not None else sorted(saved)
+        for name in changed:
+            saved.pop(name, None)
+        action = "reset" if agent is not None else "reset_all"
+        _write(state, AgentConfigDocument(agents=saved), expected, action, changed, cid)
+        return _canvas(state, _current(state, cid), nodes, cid)
+    except _Refused as e:
+        return _refusal(request, e)

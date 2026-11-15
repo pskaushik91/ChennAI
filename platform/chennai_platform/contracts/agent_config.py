@@ -75,6 +75,7 @@ class AgentNode(BaseModel):
     prompt_sections: list[PromptSection]
     locked_rules: list[str] = Field(..., description="Rule lines always applied; never editable.")
     max_extra_instructions: int
+    max_extra_instruction_chars: int = Field(0, description="Longest added instruction accepted.")
     tools: list[ToolInfo]
     keywords: list[str]
     max_iters: Optional[int] = None

@@ -13,6 +13,7 @@ from chennai_platform.contracts import ChatRequest, ChatResponse
 from chennai_platform.observability import get_logger
 
 from agents.public import ProgressCallback, TurnRequest, link_entities
+from api_app.agent_config import effective_overrides, load_snapshot, stamp
 from api_app.deps import AppState
 from api_app.memory_facts import extract_facts
 from api_app.response import internal_error, result_to_chat
@@ -55,10 +56,15 @@ async def handle_chat(state: AppState | None, body: ChatRequest, correlation_id:
         history = [{"role": t.role, "content": t.content} for t in (body.history or [])]
         memory_context = await _remember_user_turn(state, conversation_id, body.message,
                                                    correlation_id)
+        # Loaded once, at the start: a save during this turn applies from the next one (P81).
+        snapshot = load_snapshot(state, correlation_id)
+        overrides = effective_overrides(snapshot)
+        logger.info("agent config revision=%d edited=%s", snapshot.revision,
+                    ",".join(sorted(overrides)) or "-", extra={"correlation_id": correlation_id})
         result = await state.runtime.run_turn(
-            TurnRequest.build(body.message, history, memory_context, dict(agent_models)),
+            TurnRequest.build(body.message, history, memory_context, dict(agent_models), overrides),
             correlation_id, progress=progress)
-        response = result_to_chat(result)
+        response = result_to_chat(result, agent_config=stamp(snapshot, overrides, result))
         _remember_reply(state, conversation_id, response.message_markdown)
         return response
     except Exception as e:  # sanitized — never leak internals/secrets
