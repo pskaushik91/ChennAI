@@ -340,12 +340,12 @@ orchestrator, the six specialists in `roster.ROSTER` order, evaluator.
 ### T1.4 `GET /api/v1/agents`
 **Files:** create `interfaces/api/api_app/routes/agents.py`; modify `api_app/main.py` (router
 list); test `tests/integration/test_api_agents.py`. Read [interfaces/CLAUDE.md](interfaces/CLAUDE.md).
-- [ ] Tests (`tests/_helpers.api_client`): 200 with eight nodes, `revision == 0`,
+- [x] Tests (`tests/_helpers.api_client`): 200 with eight nodes, `revision == 0`,
       `writable is False`, `store_available is True`, `selectable_models == sorted(allowed_models())`,
       a correlation ID echoed in the header; unconfigured app → 503 with the error envelope.
-- [ ] Implement using `get_state_or_none`, `correlation_id_of`, `error_response`. In this phase
+- [x] Implement using `get_state_or_none`, `correlation_id_of`, `error_response`. In this phase
       `revision=0`, `writable=False` and `store_available=True` are constants; T2.4 makes them real.
-- [ ] `make gen` (the route appears in the generated REST surface) and `make gen-check`.
+- [x] `make gen` (the route appears in the generated REST surface) and `make gen-check`.
 
 ### T1.5 UI data layer
 **Files:** modify `interfaces/analyst-ui/src/types.ts` (re-export the generated canvas types),
