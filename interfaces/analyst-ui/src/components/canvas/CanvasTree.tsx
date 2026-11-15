@@ -27,15 +27,25 @@ function measure(root: HTMLElement): Links | null {
   const orch = boxOf(orchEl, origin);
   const specs = Array.from(root.querySelectorAll(".canvas-specialists .canvas-node"))
     .map((el) => boxOf(el, origin));
+  // One horizontal bus per row of specialists, joined by a vertical spine from the orchestrator.
+  // The grid keeps the orchestrator's centre in a column gap, so the spine never crosses a card.
   const tree: string[] = [];
-  if (specs.length) {
-    const firstTop = Math.min(...specs.map((s) => s.top));
-    const busY = orch.bottom + (firstTop - orch.bottom) / 2;
-    const xs = specs.map((s) => s.cx);
-    tree.push(`M ${orch.cx} ${orch.bottom} V ${busY}`);
-    tree.push(`M ${Math.min(...xs, orch.cx)} ${busY} H ${Math.max(...xs, orch.cx)}`);
-    for (const s of specs) tree.push(`M ${s.cx} ${busY} V ${s.top}`);
+  const rows = new Map<number, Box[]>();
+  for (const s of specs) {
+    const key = Math.round(s.top);
+    rows.set(key, [...(rows.get(key) ?? []), s]);
   }
+  let prevBottom = orch.bottom;
+  let lastBus: number | null = null;
+  for (const [top, row] of [...rows.entries()].sort((a, b) => a[0] - b[0])) {
+    const busY = prevBottom + (top - prevBottom) / 2;
+    const xs = row.map((s) => s.cx);
+    tree.push(`M ${Math.min(...xs, orch.cx)} ${busY} H ${Math.max(...xs, orch.cx)}`);
+    for (const s of row) tree.push(`M ${s.cx} ${busY} V ${s.top}`);
+    prevBottom = Math.max(...row.map((s) => s.bottom));
+    lastBus = busY;
+  }
+  if (lastBus !== null) tree.unshift(`M ${orch.cx} ${orch.bottom} V ${lastBus}`);
   const evalEl = root.querySelector('[data-node-kind="evaluator"] .canvas-node');
   let audit: Links["audit"] = null;
   if (evalEl) {

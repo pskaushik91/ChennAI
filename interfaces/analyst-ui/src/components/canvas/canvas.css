@@ -36,6 +36,7 @@
 /* ---- tree ---- */
 .canvas-tree {
   position: relative;
+  container-type: inline-size;
   padding: 28px 24px 32px;
   overflow: auto;
   background: var(--bg);
@@ -91,11 +92,19 @@
   grid-area: eval;
   justify-self: end;
 }
+/* Two columns (three rows) when narrow, one row of six when wide. Either way the orchestrator's
+   centre falls in a column gap, which is where the connector spine runs. */
 .canvas-specialists {
   grid-area: spec;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 40px 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 28px;
+}
+@container (min-width: 840px) {
+  .canvas-specialists {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 40px 12px;
+  }
 }
 @media (max-width: 640px) {
   .canvas-root {
@@ -112,7 +121,7 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  min-width: 150px;
+  min-width: 0;
   max-width: 240px;
   display: flex;
   flex-direction: column;
@@ -135,11 +144,13 @@
   background: var(--surface-2);
   border-color: var(--muted);
 }
+/* Opaque: the connector layer sits beneath every card. The tint is an inset shadow over the
+   solid surface, so no line shows through a selected card. */
 .canvas-node.selected {
   outline: 1.5px solid var(--blue);
   outline-offset: 0;
   border-color: var(--blue);
-  background: var(--blue-soft);
+  box-shadow: inset 0 0 0 999px var(--blue-soft);
 }
 .canvas-node-evaluator {
   border-style: dashed;
@@ -149,6 +160,7 @@
 }
 .canvas-node-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
