@@ -3,6 +3,15 @@
 If a shape crosses a component boundary it is defined here and only here.
 """
 
+from .agent_config import (
+    AgentCanvasResponse,
+    AgentConfigDocument,
+    AgentNode,
+    AgentOverride,
+    PromptOverride,
+    PromptSection,
+    ToolInfo,
+)
 from .agent_errors import AgentErrorCode
 from .agent_result import AgentConsulted, AgentResult, AgentStatus, Claim, ClaimFact, ClaimMetric
 from .chat import (
@@ -295,4 +304,12 @@ __all__ = [
     "ToolCallRecord",
     "ExpectationsManifest",
     "ScenarioExpectation",
+    # agent canvas
+    "AgentCanvasResponse",
+    "AgentConfigDocument",
+    "AgentNode",
+    "AgentOverride",
+    "PromptOverride",
+    "PromptSection",
+    "ToolInfo",
 ]

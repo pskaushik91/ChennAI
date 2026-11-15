@@ -1,0 +1,96 @@
+"""Agent Canvas contract: what the API serves about each agent, and the edits saved against it.
+
+Phase 1 is read-only: ``GET /api/v1/agents`` returns an ``AgentCanvasResponse`` describing the
+orchestrator, the six specialists and the grounding evaluator. The override models are defined
+now so the canvas shape is stable when saved editing arrives; nothing writes them yet.
+"""
+
+from __future__ import annotations
+
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+
+class PromptOverride(BaseModel):
+    """A sparse replacement of an agent's editable prompt sections."""
+
+    sections: dict[str, str] = Field(
+        default_factory=dict, description="Section id → replacement text (only changed sections)."
+    )
+    extra_instructions: list[str] = Field(
+        default_factory=list,
+        description="Instructions added to the agent's constraints (specialists only).",
+    )
+
+
+class AgentOverride(BaseModel):
+    """Saved edits for one agent. Every absent field means "follow the code default"."""
+
+    model: Optional[str] = Field(None, description="Model replacing the default, or null.")
+    prompt: Optional[PromptOverride] = None
+    max_iters: Optional[int] = Field(None, description="Max tool iterations (specialists, 1–8).")
+    enabled: Optional[bool] = Field(None, description="False switches the agent off.")
+
+
+class AgentConfigDocument(BaseModel):
+    """The whole saved configuration at one revision."""
+
+    agents: dict[str, AgentOverride] = Field(
+        default_factory=dict,
+        description="Agent name ('orchestrator', a specialist, 'evaluator') → its saved edits.",
+    )
+
+
+class PromptSection(BaseModel):
+    """One named part of an agent's system prompt, as the code defines it."""
+
+    id: str
+    label: str
+    text: str = Field(..., description="The code default text of this section.")
+    editable: bool
+    max_chars: int = Field(..., description="Longest replacement the API accepts.")
+
+
+class ToolInfo(BaseModel):
+    """A tool an agent may call. Shown read-only: tool scope is fixed by the platform."""
+
+    name: str
+    kind: Literal["gateway", "runtime", "knowledge"]
+    source_system: Optional[str] = None
+    description: Optional[str] = Field(None, description="First sentence of the tool's description.")
+
+
+class AgentNode(BaseModel):
+    """One node of the agent hierarchy, with its code defaults and any saved edits."""
+
+    name: str = Field(..., description="Wire name: 'orchestrator', a specialist, or 'evaluator'.")
+    label: str
+    kind: Literal["orchestrator", "specialist", "evaluator"]
+    purpose: str
+    default_model: Optional[str] = Field(
+        None, description="The model the agent runs on with no edits, or null when unconfigured."
+    )
+    model_editable: bool
+    prompt_sections: list[PromptSection]
+    locked_rules: list[str] = Field(..., description="Rule lines always applied; never editable.")
+    max_extra_instructions: int
+    tools: list[ToolInfo]
+    keywords: list[str]
+    max_iters: Optional[int] = None
+    timeout_seconds: Optional[float] = None
+    override: Optional[AgentOverride] = Field(None, description="Saved edits for this node.")
+    modified: bool = False
+
+
+class AgentCanvasResponse(BaseModel):
+    """GET /api/v1/agents — the agent hierarchy for the Agent Canvas."""
+
+    revision: int = Field(..., description="Saved-configuration revision; 0 when nothing saved.")
+    writable: bool
+    store_available: bool
+    selectable_models: list[str]
+    nodes: list[AgentNode] = Field(
+        ..., description="Orchestrator, the specialists in roster order, then the evaluator."
+    )
+    correlation_id: str

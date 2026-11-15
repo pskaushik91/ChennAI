@@ -47,6 +47,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from chennai_platform.contracts import (
+    AgentCanvasResponse,
     ChatProgressEvent,
     ChatRequest,
     ChatResponse,
@@ -392,7 +393,8 @@ def render_chat_schema() -> str:
     """
     models = [(ChatRequest, "validation"), (ChatResponse, "serialization"),
               (ChatProgressEvent, "serialization"), (ModelsResponse, "serialization"),
-              (ConversationDeleteResponse, "serialization")]
+              (ConversationDeleteResponse, "serialization"),
+              (AgentCanvasResponse, "serialization")]
     refs, top = models_json_schema(models, schema_generator=_SentFieldsRequired,
                                    ref_template="#/$defs/{model}")
     for model_schema in top["$defs"].values():

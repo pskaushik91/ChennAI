@@ -1,5 +1,46 @@
 {
   "$defs": {
+    "AgentCanvasResponse": {
+      "description": "GET /api/v1/agents \u2014 the agent hierarchy for the Agent Canvas.",
+      "properties": {
+        "correlation_id": {
+          "type": "string"
+        },
+        "nodes": {
+          "description": "Orchestrator, the specialists in roster order, then the evaluator.",
+          "items": {
+            "$ref": "#/$defs/AgentNode"
+          },
+          "type": "array"
+        },
+        "revision": {
+          "description": "Saved-configuration revision; 0 when nothing saved.",
+          "type": "integer"
+        },
+        "selectable_models": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "store_available": {
+          "type": "boolean"
+        },
+        "writable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "revision",
+        "writable",
+        "store_available",
+        "selectable_models",
+        "nodes",
+        "correlation_id"
+      ],
+      "title": "AgentCanvasResponse",
+      "type": "object"
+    },
     "AgentConsulted": {
       "description": "A specialist the orchestrator ran this turn, and how it ended (P58).\n\nRecorded explicitly rather than derived from the ledger: a REFUSED or timed-out specialist\nmakes no tool calls, so ``distinct(tool_calls[].agent)`` would under-report the fan-out.",
       "properties": {
@@ -15,6 +56,179 @@
         "status"
       ],
       "title": "AgentConsulted",
+      "type": "object"
+    },
+    "AgentNode": {
+      "description": "One node of the agent hierarchy, with its code defaults and any saved edits.",
+      "properties": {
+        "default_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The model the agent runs on with no edits, or null when unconfigured."
+        },
+        "keywords": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "orchestrator",
+            "specialist",
+            "evaluator"
+          ],
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "locked_rules": {
+          "description": "Rule lines always applied; never editable.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "max_extra_instructions": {
+          "type": "integer"
+        },
+        "max_iters": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "model_editable": {
+          "type": "boolean"
+        },
+        "modified": {
+          "default": false,
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Wire name: 'orchestrator', a specialist, or 'evaluator'.",
+          "type": "string"
+        },
+        "override": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentOverride"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Saved edits for this node."
+        },
+        "prompt_sections": {
+          "items": {
+            "$ref": "#/$defs/PromptSection"
+          },
+          "type": "array"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/ToolInfo"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "kind",
+        "purpose",
+        "model_editable",
+        "prompt_sections",
+        "locked_rules",
+        "max_extra_instructions",
+        "tools",
+        "keywords",
+        "modified"
+      ],
+      "title": "AgentNode",
+      "type": "object"
+    },
+    "AgentOverride": {
+      "description": "Saved edits for one agent. Every absent field means \"follow the code default\".",
+      "properties": {
+        "enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "False switches the agent off."
+        },
+        "max_iters": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Max tool iterations (specialists, 1\u20138)."
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model replacing the default, or null."
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PromptOverride"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "AgentOverride",
       "type": "object"
     },
     "AgentStatus": {
@@ -440,6 +654,62 @@
       "title": "ModelsResponse",
       "type": "object"
     },
+    "PromptOverride": {
+      "description": "A sparse replacement of an agent's editable prompt sections.",
+      "properties": {
+        "extra_instructions": {
+          "description": "Instructions added to the agent's constraints (specialists only).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sections": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Section id \u2192 replacement text (only changed sections).",
+          "type": "object"
+        }
+      },
+      "required": [
+        "sections",
+        "extra_instructions"
+      ],
+      "title": "PromptOverride",
+      "type": "object"
+    },
+    "PromptSection": {
+      "description": "One named part of an agent's system prompt, as the code defines it.",
+      "properties": {
+        "editable": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "max_chars": {
+          "description": "Longest replacement the API accepts.",
+          "type": "integer"
+        },
+        "text": {
+          "description": "The code default text of this section.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "text",
+        "editable",
+        "max_chars"
+      ],
+      "title": "PromptSection",
+      "type": "object"
+    },
     "ProvenanceItem": {
       "description": "Per-claim provenance surfaced to the UI.",
       "properties": {
@@ -548,12 +818,60 @@
       ],
       "title": "ToolCallRecord",
       "type": "object"
+    },
+    "ToolInfo": {
+      "description": "A tool an agent may call. Shown read-only: tool scope is fixed by the platform.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "First sentence of the tool's description."
+        },
+        "kind": {
+          "enum": [
+            "gateway",
+            "runtime",
+            "knowledge"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source_system": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "name",
+        "kind"
+      ],
+      "title": "ToolInfo",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "GENERATED by scripts/gen_artifacts.py from chennai_platform.contracts - do not hand-edit; run `make gen`.",
   "properties": {
+    "AgentCanvasResponse": {
+      "$ref": "#/$defs/AgentCanvasResponse"
+    },
     "ChatProgressEvent": {
       "$ref": "#/$defs/ChatProgressEvent"
     },
@@ -575,7 +893,8 @@
     "ChatResponse",
     "ChatProgressEvent",
     "ModelsResponse",
-    "ConversationDeleteResponse"
+    "ConversationDeleteResponse",
+    "AgentCanvasResponse"
   ],
   "title": "ChatContract",
   "type": "object"
