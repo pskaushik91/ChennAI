@@ -475,7 +475,13 @@ component mirrors it.
       a saved model is used, and a request `agent_models` entry beats it; an orchestrator
       `conversation` override containing `{not_a_field}` produces a reply without raising and the
       manifest is still substituted; a specialist override does not leak into another specialist.
-- [ ] Implement. `pytest tests/integration/test_prompt_snapshots.py -q` still passes untouched.
+- [ ] **Added 2026-11-15 (P80 review): lock a no-advice sentence into `SYNTHESIS_RULES` and
+      `ENRICH_RULES` before their heads become editable.** Neither carries one today, and
+      `READ_ONLY_RULE` reaches only the specialists. This is a deliberate prompt change and the
+      stated exception to §4's no-regenerate rule: regenerate exactly those two snapshots, run
+      `make eval`, and make one live turn. Strike this item if the user decides against it.
+- [ ] Implement. `pytest tests/integration/test_prompt_snapshots.py -q` still passes untouched
+      (apart from the two snapshots the item above regenerates).
 
 ### T2.4 API: load, validate, save, stamp
 **Files:** create `interfaces/api/api_app/agent_config.py`; modify `deps.py` (`AppState.agent_config:

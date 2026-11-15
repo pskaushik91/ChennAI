@@ -3656,16 +3656,21 @@ a canvas that cannot say which model an agent runs on cannot describe the agent.
   defaults.
 - The plan expected `make gen` to add the route to "the generated REST surface"; the generated
   artifacts list the simulators' and gateway's routes, not the public API's, so nothing changed.
-- **Open for Phase 2 — review finding, decision not taken.** The grounding review found
+- **Grounding wording in editable parts — resolved: the plan is kept.** The grounding review found
   rule-like wording in parts Phase 2 would make editable: specialist `goal` texts (LimMon's "the
-  overall status is the worst in the hierarchy", P46; GSST/HVAR's "state any STALE data quality
-  plainly"; NSE's base/stressed/uplift reconciliation and "as returned" FX; JIRA's and Release
-  Notes' ticket reference on every item; Capital & RWA's "say when it does not"), `SYNTHESIS_STYLE`'s
-  "keep every source's material findings", no no-advice line in `SYNTHESIS_RULES` / `ENRICH_RULES`,
-  and added instructions rendered as ordinary constraint bullets. Moving that wording into locked
-  lines conflicts with the plan as settled: decision E keeps `goal` editable, §1 already accepts the
-  wording-degradation risk with named mitigations, and §4 / T2.3 forbid regenerating a snapshot.
-  Which way to go is the user's call before T2.3.
+  overall status is the worst in the hierarchy", GSST/HVAR's "state any STALE data quality
+  plainly", NSE's reconciliation and "as returned" FX, the ticket reference on every JIRA and
+  Release Notes item), `SYNTHESIS_STYLE`'s "keep every source's material findings", and added
+  instructions rendered as ordinary bullets. The user deferred to an advisory review, which kept
+  the plan as settled: decision E keeps `goal` editable, §1 accepts the wording risk, and code
+  already carries most of it (LimMon's worst-status rollup is the code-built leading claim and its
+  locked constraint forbids "no breach"; data quality and ticket keys travel in claims and
+  provenance). One gap is real: a read-only check of `orchestrator/synthesis.py`,
+  `_runtime/narration.py` and `_runtime/results.py` found no no-advice instruction on the
+  orchestrator's answer path — `READ_ONLY_RULE` reaches only the specialists. T2.3 of the plan now
+  carries a dated item to lock one into `SYNTHESIS_RULES` and `ENRICH_RULES` (two snapshots
+  regenerated, `make eval`, one live turn) before their heads become editable. Not implemented
+  here: the heads are not editable yet, so nothing is newly exposed.
 
 **Supersedes:** P59, in part — the answering models are now shown in the `/api/v1/agents` payload.
 P59's evaluator decisions stand unchanged.
