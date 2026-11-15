@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import type { AgentNode } from "../../types";
 import { AgentNodeCard } from "./AgentNodeCard";
+import { effectiveModel } from "./draft";
 
 interface Links {
   width: number;
@@ -65,11 +66,15 @@ function measure(root: HTMLElement): Links | null {
  */
 export function CanvasTree({
   nodes,
+  selectable,
   selected,
+  unsaved,
   onSelect,
 }: {
   nodes: AgentNode[];
+  selectable: string[];
   selected: string | null;
+  unsaved: string[];
   onSelect: (name: string) => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -95,7 +100,8 @@ export function CanvasTree({
   }, [nodes]);
 
   const card = (n: AgentNode) => (
-    <AgentNodeCard node={n} selected={selected === n.name} onSelect={onSelect} />
+    <AgentNodeCard node={n} model={effectiveModel(n, selectable)} selected={selected === n.name}
+                   unsaved={unsaved.includes(n.name)} onSelect={onSelect} />
   );
 
   return (

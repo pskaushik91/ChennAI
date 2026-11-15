@@ -1,9 +1,13 @@
-import { test, expect } from "./fixtures";
-import { fmtViolations, seriousOrCritical } from "./helpers";
+import type { APIRequestContext } from "@playwright/test";
 
-// Agent Canvas, Phase 1 (read-only): opened from the top bar, eight agents from GET /api/v1/agents,
-// an inspector per agent, keyboard-only operation, axe clean in both themes, zero console errors.
-// Drives the real stack (`make dev-up`); no LLM call is made.
+import { API_BASE_DEFAULT } from "../src/endpoints.generated";
+import { test, expect } from "./fixtures";
+import { ask, fmtViolations, seriousOrCritical } from "./helpers";
+
+// Agent Canvas: opened from the top bar, eight agents from GET /api/v1/agents, an inspector per
+// agent, keyboard-only operation, axe clean in both themes, zero console errors (P80) — and saved
+// editing (P81), whose one test writes server-wide state, so it resets the configuration through
+// the API before and after itself. Drives the real stack (`make dev-up`).
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -84,3 +88,68 @@ for (const theme of ["dark", "light"] as const) {
     expect(v, fmtViolations(v)).toHaveLength(0);
   });
 }
+
+const API = process.env.VITE_API_BASE_URL ?? API_BASE_DEFAULT;
+
+async function resetAgentConfig(request: APIRequestContext) {
+  const canvas = await (await request.get(`${API}/api/v1/agents`)).json();
+  if (canvas.nodes.some((n: { modified: boolean }) => n.modified)) {
+    const r = await request.delete(`${API}/api/v1/agents?expected_revision=${canvas.revision}`);
+    expect(r.status()).toBe(200);
+  }
+}
+
+test.describe("saved editing (P81)", () => {
+  test.describe.configure({ mode: "serial" });
+  test.beforeEach(async ({ request }) => resetAgentConfig(request));
+  test.afterEach(async ({ request }) => resetAgentConfig(request));
+
+  test("edit LimMon's goal, see Edited and the answer chip, then reset", async ({ page }) => {
+    test.setTimeout(240_000);
+    const consoleErrors = trackConsole(page);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Agent Canvas" }).click();
+    const dialog = page.getByRole("dialog", { name: "Agent Canvas" });
+    await dialog.getByRole("button", { name: /^LimMon Limits,/ }).click();
+    await dialog.getByRole("tab", { name: "Prompt" }).click();
+    const goal = dialog.getByRole("textbox", { name: /Goal/ });
+    await goal.press("End");
+    await goal.type(" Keep the answer brief.");
+    let v = await seriousOrCritical(page);
+    expect(v, fmtViolations(v)).toHaveLength(0);
+
+    await dialog.getByRole("button", { name: "Save for everyone" }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await confirm.getByRole("button", { name: "Save for everyone" }).click();
+    const limmon = dialog.getByRole("button", { name: /^LimMon Limits,.*edited$/ });
+    await expect(limmon).toBeVisible();
+    await expect(limmon.locator(".canvas-marker")).toHaveText("Edited");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    // `.pending` is the in-flight placeholder, which also carries `.assistant`.
+    const answers = page.locator(".bubble.assistant:not(.pending)");
+    await ask(page, "Has Deutsche Bank breached any of its trading limits?");
+    await expect(answers).toHaveCount(1, { timeout: 150_000 });
+    const edited = answers.last();
+    await expect(edited.locator(".config-stamp")).toContainText(/Custom agent configuration · rev \d+/,
+                                                                 { timeout: 150_000 });
+
+    await page.getByRole("button", { name: "Agent Canvas" }).click();
+    await dialog.getByRole("button", { name: /^LimMon Limits,/ }).click();
+    await dialog.getByRole("button", { name: "Reset to default" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Reset for everyone" }).click();
+    await expect(dialog.getByRole("button", { name: /^LimMon Limits, Specialist, model [^,]+$/ })).toBeVisible();
+    v = await seriousOrCritical(page);
+    expect(v, fmtViolations(v)).toHaveLength(0);
+    await page.keyboard.press("Escape");
+
+    await ask(page, "Has Deutsche Bank breached any of its trading limits?");
+    await expect(answers).toHaveCount(2, { timeout: 150_000 });
+    const plain = answers.last();
+    await expect(plain.locator(".markdown")).not.toBeEmpty();
+    await expect(plain.locator(".config-stamp")).toHaveCount(0);
+    expect(consoleErrors, consoleErrors.join("; ")).toHaveLength(0);
+  });
+});

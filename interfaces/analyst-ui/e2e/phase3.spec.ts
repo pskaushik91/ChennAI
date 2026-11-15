@@ -1,11 +1,11 @@
 import { test, expect, expandProvenance } from "./fixtures";
 import { ask } from "./helpers";
 
-// Phase-3 browser flows (WS5): per-agent model pane, multi-conversation sidebar +
+// Phase-3 browser flows (WS5): the agent list (now the Agent Canvas, P81), multi-conversation sidebar +
 // history persistence, and streaming render. Drives the REAL stack with the live LLM
 // (`make dev-up`); Phase-2 flows live in chat.spec.ts and must also stay green.
 
-test("model pane lists orchestrator + 6 agents and applies a per-agent Luna override", async ({
+test("the Agent Canvas lists every agent, and a chat request carries no agent_models (P81)", async ({
   page,
 }) => {
   const consoleErrors: string[] = [];
@@ -13,31 +13,25 @@ test("model pane lists orchestrator + 6 agents and applies a per-agent Luna over
   page.on("pageerror", (e) => consoleErrors.push(e.message));
   await page.goto("/");
 
-  await page.getByRole("button", { name: "Models" }).click();
-  const pane = page.locator(".model-pane");
-  await expect(pane).toBeVisible();
+  // The Models pane is gone: per-agent models are saved server-side in the Agent Canvas.
+  await expect(page.getByRole("button", { name: /^Models$/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Agent Canvas" }).click();
+  const tree = page.getByRole("list", { name: "Agent hierarchy" });
   for (const agent of [
     "Orchestrator", "NSE / Stress", "LimMon Limits", "JIRA",
-    "Capital & RWA", "GSST / HVAR", "Release Notes",
+    "Capital & RWA", "GSST / HVAR", "Release Notes", "Grounding evaluator",
   ]) {
-    await expect(pane.getByText(agent)).toBeVisible();
+    await expect(tree.getByRole("button", { name: new RegExp(`^${agent.replace(/[/&]/g, ".")},`) })).toBeVisible();
   }
-  // Default: 7 nano selections.
-  await expect(pane.locator('.model-choice.selected:has-text("nano")')).toHaveCount(7);
-
-  // Set NSE/Stress to Luna and capture the outgoing request body.
-  await pane.locator('[data-agent="nse-stress"][data-model="gpt-5.6-luna"]').click();
-  await expect(pane.locator('.model-choice.selected:has-text("Luna")')).toHaveCount(1);
+  await page.keyboard.press("Escape");
 
   const requestPromise = page.waitForRequest(
     (r: any) => r.url().includes("/api/v1/chat") && r.method() === "POST",
   );
   const assistant = await ask(page, "What is our Goldman Sachs NSE utilization?");
-  const request = await requestPromise;
-  const body = JSON.parse(request.postData() ?? "{}");
-  expect(body.agent_models).toEqual({ "nse-stress": "gpt-5.6-luna" });
+  const body = JSON.parse((await requestPromise).postData() ?? "{}");
+  expect(body).not.toHaveProperty("agent_models");
 
-  // The API honored the override: a grounded provenance-carrying answer came back.
   await expect(assistant.locator(".markdown")).toContainText(/utilization/i, { timeout: 120000 });
   await expect(assistant.locator(".provenance")).toContainText("madrisk-credit");
   expect(consoleErrors, `console errors: ${consoleErrors.join("; ")}`).toHaveLength(0);
@@ -175,12 +169,14 @@ test("a conversation can be deleted from the sidebar, with confirmation", async 
   expect(consoleErrors, `console errors: ${consoleErrors.join("; ")}`).toHaveLength(0);
 });
 
-test("model toggle shows the full model names", async ({ page }) => {
+test("the canvas Model tab lists the allowed models with the default marked", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Models" }).click();
-  const pane = page.locator(".model-pane");
-  await expect(pane.locator('.model-choice[data-model="gpt-5.4-nano"]').first()).toHaveText("GPT 5.4 nano");
-  await expect(pane.locator('.model-choice[data-model="gpt-5.6-luna"]').first()).toHaveText("GPT 5.6 Luna");
+  await page.getByRole("button", { name: "Agent Canvas" }).click();
+  const dialog = page.getByRole("dialog", { name: "Agent Canvas" });
+  await dialog.getByRole("button", { name: /^NSE \/ Stress,/ }).click();
+  const models = dialog.getByRole("group", { name: "Model" });
+  expect(await models.getByRole("radio").count()).toBeGreaterThan(0);
+  await expect(models.locator(".canvas-radio.selected .canvas-tag")).toHaveText("Default");
 });
 
 test("System Architecture overlay shows the flowchart and block details on hover", async ({ page }) => {

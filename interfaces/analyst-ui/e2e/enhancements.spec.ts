@@ -67,10 +67,14 @@ test("a11y — light theme has no serious/critical violations across panes/modal
   await page.getByRole("button", { name: /switch to light theme/i }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
-  // Model pane + a second conversation in the sidebar.
-  await page.getByRole("button", { name: /^Models$/i }).click();
-  await page.getByRole("button", { name: /New chat/i }).click();
+  // The Agent Canvas with an inspector open, then a second conversation in the sidebar.
+  await page.getByRole("button", { name: "Agent Canvas" }).click();
+  await page.getByRole("dialog", { name: "Agent Canvas" }).getByRole("button", { name: /^JIRA,/ }).click();
   let v = await seriousOrCritical(page);
+  expect(v, v.map((x: any) => `${x.id}: ${x.nodes.length}`).join("; ")).toHaveLength(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /New chat/i }).click();
+  v = await seriousOrCritical(page);
   expect(v, v.map((x: any) => `${x.id}: ${x.nodes.length}`).join("; ")).toHaveLength(0);
 
   // About ChennAI hub — System Architecture tab in light theme.

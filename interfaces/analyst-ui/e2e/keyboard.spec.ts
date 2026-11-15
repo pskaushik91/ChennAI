@@ -1,10 +1,10 @@
 import { test, expect } from "./fixtures";
 
 // Phase 4 (WS4): full keyboard-only operability — no mouse events. Tab/Shift-Tab/Enter/arrows/Esc
-// must suffice to send an S1 question, open the model pane and set one agent to Luna, create/
+// must suffice to send an S1 question, open the Agent Canvas and select an agent, create/
 // switch/rename a conversation, and start a New chat. Drives the real stack (`make dev-up`).
 
-test("keyboard-only — send a question, use the model pane, and manage conversations", async ({
+test("keyboard-only — send a question, use the agent canvas, and manage conversations", async ({
   page,
 }) => {
   const consoleErrors: string[] = [];
@@ -20,25 +20,21 @@ test("keyboard-only — send a question, use the model pane, and manage conversa
   const assistant = page.locator(".bubble.assistant").last();
   await expect(assistant.locator(".badge-warning")).toHaveText("WARNING", { timeout: 90000 });
 
-  // Open the model pane from the keyboard (focus the Models button, Enter).
-  const modelsBtn = page.getByRole("button", { name: /^Models$/i });
-  await modelsBtn.focus();
+  // Open the Agent Canvas from the keyboard, select an agent, and leave with Escape (P81).
+  const canvasBtn = page.getByRole("button", { name: "Agent Canvas" });
+  await canvasBtn.focus();
   await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: /Model selection/i });
-  await expect(dialog).toBeVisible();
-  // Focus moved into the dialog (Esc-closable, focus-trapped).
-  await expect(page.getByRole("button", { name: /Close model pane/i })).toBeFocused();
-
-  // Set the NSE / Stress agent to Luna via keyboard (activate its radio).
-  const lunaRadio = dialog.locator('[data-agent="nse-stress"][data-model="gpt-5.6-luna"]');
-  await lunaRadio.focus();
+  const dialog = page.getByRole("dialog", { name: "Agent Canvas" });
+  await expect(dialog).toBeFocused();
+  const nse = dialog.getByRole("button", { name: /^NSE \/ Stress,/ });
+  await nse.focus();
   await page.keyboard.press("Enter");
-  await expect(lunaRadio).toHaveAttribute("aria-checked", "true");
+  await expect(nse).toHaveAttribute("aria-pressed", "true");
 
-  // Esc closes the pane and returns focus to the Models trigger.
+  // Esc closes the canvas and returns focus to its trigger.
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(modelsBtn).toBeFocused();
+  await expect(canvasBtn).toBeFocused();
 
   // Create a new conversation from the keyboard; composer regains focus.
   const newChat = page.getByRole("button", { name: /New chat/i });

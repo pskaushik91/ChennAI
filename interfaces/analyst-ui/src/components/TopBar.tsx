@@ -1,25 +1,19 @@
-/** The brand mark and the top-bar actions: theme, About, Agent Canvas, Models, Sign out (T6.3). */
-import { forwardRef, type RefObject } from "react";
+/** The brand mark and the top-bar actions: theme, About, Agent Canvas, Sign out (T6.3). */
+import { forwardRef } from "react";
 import { ThemeToggle, type Theme } from "./ThemeToggle";
 
-/** The forwarded ref is the Models button, so closing the pane can return focus to it (WS4). */
+/** The forwarded ref is the Agent Canvas button, so closing the canvas returns focus to it (WS4).
+ *  The Models pane it replaced is gone: model choice is saved per agent in the canvas (P81). */
 export const TopBar = forwardRef<
   HTMLButtonElement,
   {
     theme: Theme;
-    paneOpen: boolean;
     onToggleTheme: () => void;
     onOpenAbout: () => void;
     onOpenCanvas: () => void;
-    /** The Agent Canvas button, so closing the canvas can return focus to it. */
-    canvasRef?: RefObject<HTMLButtonElement>;
-    onToggleModels: () => void;
     onSignOut: () => void;
   }
->(function TopBar(
-  { theme, paneOpen, onToggleTheme, onOpenAbout, onOpenCanvas, canvasRef, onToggleModels, onSignOut },
-  ref,
-) {
+>(function TopBar({ theme, onToggleTheme, onOpenAbout, onOpenCanvas, onSignOut }, ref) {
   return (
     <header className="topbar">
       <div className="brand">
@@ -36,17 +30,8 @@ export const TopBar = forwardRef<
         <button className="topbar-btn" onClick={onOpenAbout} aria-haspopup="dialog">
           About ChennAI
         </button>
-        <button ref={canvasRef} className="topbar-btn" onClick={onOpenCanvas} aria-haspopup="dialog">
+        <button ref={ref} className="topbar-btn" onClick={onOpenCanvas} aria-haspopup="dialog">
           Agent Canvas
-        </button>
-        <button
-          ref={ref}
-          className="topbar-btn models-toggle"
-          onClick={onToggleModels}
-          aria-expanded={paneOpen}
-          aria-haspopup="dialog"
-        >
-          Models
         </button>
         {/* Last in the group on purpose: keeps existing name-anchored selectors unambiguous and
             makes the tab-order change purely additive. */}

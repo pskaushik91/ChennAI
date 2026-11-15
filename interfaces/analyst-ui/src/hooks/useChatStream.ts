@@ -4,7 +4,7 @@
 import { useRef, useState } from "react";
 import { sendChatStream } from "../api";
 import { applyProgress } from "../progress";
-import type { AgentModels, ChatMessage, ChatTurn, ProgressEventData } from "../types";
+import type { ChatMessage, ChatTurn, ProgressEventData } from "../types";
 import { DEFAULT_TITLE, type ConversationsState } from "./useConversations";
 
 const AUTO_TITLE_CHARS = 34;
@@ -26,7 +26,7 @@ function autoTitle(title: string, text: string): string | undefined {
 
 const newId = () => crypto.randomUUID();
 
-export function useChatStream(conv: ConversationsState, agentModels: AgentModels) {
+export function useChatStream(conv: ConversationsState) {
   const [busy, setBusy] = useState(false);
   // In-flight streaming request, so the Stop button can abort it.
   const abortRef = useRef<AbortController | null>(null);
@@ -57,7 +57,7 @@ export function useChatStream(conv: ConversationsState, agentModels: AgentModels
     };
     try {
       const response = await sendChatStream(
-        trimmed, history, active.id, agentModels, onProgress, controller.signal,
+        trimmed, history, active.id, onProgress, controller.signal,
       );
       const answer: ChatMessage = { id: newId(), kind: "assistant", response };
       answerArrived.current = true;

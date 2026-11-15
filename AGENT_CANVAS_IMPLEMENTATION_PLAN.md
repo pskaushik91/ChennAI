@@ -556,10 +556,10 @@ reuse the chrome of `ClearAllDialog.tsx`); delete `components/ModelPane.tsx` and
 - Remove the Models button, `ModelPane`, `agentModels` state and the `agent_models` request field
   from the UI (`useChatStream`, `api.ts`); drop `ALLOWED_MODELS` / `DEFAULT_MODEL` / `AgentModel`
   from `types.ts`. `New chat` no longer resets models.
-- [ ] vitest: editing marks dirty and enables Save; counter blocks over-limit; Save sends the
+- [x] vitest: editing marks dirty and enables Save; counter blocks over-limit; Save sends the
       sparse override and the current revision; 409 keeps the draft; Discard restores; read-only
       mode disables inputs; closing with a draft prompts.
-- [ ] Rewrite the model-pane steps in the three e2e specs to drive the canvas; implement.
+- [x] Rewrite the model-pane steps in the three e2e specs to drive the canvas; implement.
 
 ### T2.6 The answer marker
 **Files:** create `components/ConfigStamp.tsx` (+ test); modify `components/AssistantBubble.tsx`.
@@ -567,7 +567,7 @@ reuse the chrome of `ClearAllDialog.tsx`); delete `components/ModelPane.tsx` and
   "Custom agent configuration · rev {n}", with the edited agents' labels in its accessible
   description. It renders on conversational answers too (which have no provenance block), never
   names a model, and is not amber, red, gray or purple.
-- [ ] vitest: renders with a stamp, absent without one, lists agent labels.
+- [x] vitest: renders with a stamp, absent without one, lists agent labels.
 
 ### T2.7 Acceptance hygiene and records
 **Files:** modify `scripts/live_smoke.py`, `tests/CLAUDE.md`, `interfaces/CLAUDE.md`,
