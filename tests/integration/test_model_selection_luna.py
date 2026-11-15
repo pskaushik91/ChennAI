@@ -24,8 +24,8 @@ from chennai_platform.contracts import AgentResult, AgentStatus
 
 from agents._runtime.resolver import RegistryResolver
 from agents.load import load_agent_module
-from agents.orchestrator import orchestrator as orch
-from tests._helpers import answer_via
+from agents.orchestrator import fanout
+from tests._helpers import answer_via, orchestrate_via
 
 pytestmark = pytest.mark.anyio
 
@@ -130,12 +130,12 @@ def recording_specialists(monkeypatch):
                                narrative=f"{name} ok")
         return SimpleNamespace(answer=answer)
 
-    monkeypatch.setattr(orch, "load_agent_module", fake_load)
+    monkeypatch.setattr(fanout, "load_agent_module", fake_load)
     return calls
 
 
 async def _run_orchestrator(question, llm, agent_models=None, model="default-model"):
-    return await orch.run_orchestrator(
+    return await orchestrate_via(
         question=question, history=None, llm=llm, model=model,
         correlation_id="luna-orch", gateway=SimpleNamespace(), resolver=RegistryResolver(),
         retrieval=None, memory_context=None, agent_models=agent_models, progress=None,

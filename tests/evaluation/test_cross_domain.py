@@ -35,7 +35,7 @@ from scenarios import (
 
 from agents._runtime import RegistryResolver
 from agents._runtime.gateway import GatewayToolClient
-from agents.orchestrator.orchestrator import run_orchestrator
+from tests._helpers import orchestrate_via  # noqa: E402
 
 
 def _stack_up() -> bool:
@@ -83,7 +83,7 @@ def _plans() -> dict[str, dict[str, list[tuple[str, dict]]]]:
 async def _run(scenario_id: str) -> tuple[EvalTrace, object]:
     scenario = SCENARIOS[scenario_id]
     trace = EvalTrace()
-    result = await run_orchestrator(
+    result = await orchestrate_via(
         question=scenario.question, history=None,
         llm=EvalLLM(route_agents=list(scenario.expected_agents),
                     tool_plan=_plans()[scenario_id]),

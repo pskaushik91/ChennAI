@@ -929,34 +929,34 @@ Each split is a move with no logic change. After each: `make eval-fast`, `tests/
 `test_streaming_routing.py`, `tests/evaluation/test_cross_domain.py`.
 
 #### T5.1 `prompts.py` and `routing.py` (R-25)
-- [ ] Move the four orchestrator prompts to `agents/orchestrator/prompts.py` unchanged (snapshot-tested).
-- [ ] `routing.py`: `classify(question) -> list[str]`; `async llm_route(request, ctx, model) ->
+- [x] Move the four orchestrator prompts to `agents/orchestrator/prompts.py` unchanged (snapshot-tested).
+- [x] `routing.py`: `classify(question) -> list[str]`; `async llm_route(request, ctx, model) ->
       RouteDecision | None` where `RouteDecision` is `Conversational | Data(agents: tuple[str, ...])`;
       `async decide_route(request, ctx, model) -> RouteDecision` holding the "empty → LLM / multi → refine" rule.
-- [ ] Fix the stale `agent_running:<name>` line in the module docstring (BUG-10).
-- [ ] **Breaks:** `orch.classify` patches (`test_orchestrator_parallel.py:107`).
+- [x] Fix the stale `agent_running:<name>` line in the module docstring (BUG-10).
+- [x] **Breaks:** `orch.classify` patches (`test_orchestrator_parallel.py:107`).
 
 #### T5.2 `conversation.py` (R-34, BUG-3)
-- [ ] `async capability_manifest(gateway) -> str` with **no module cache**; the cached value lives on
+- [x] `async capability_manifest(gateway) -> str` with **no module cache**; the cached value lives on
       the per-process `AgentRuntime` (T5.6) and is stored only when the tool list was non-empty.
-- [ ] Test first: gateway unreachable on call 1, reachable on call 2 → call 2's manifest lists tools.
+- [x] Test first: gateway unreachable on call 1, reachable on call 2 → call 2's manifest lists tools.
 
 #### T5.3 `lineage.py` and `entities.py` (R-31, BUG-6)
-- [ ] `lineage.py`: `is_lineage_context`, `lineage_context_reply`, split into `_find_anchor`,
+- [x] `lineage.py`: `is_lineage_context`, `lineage_context_reply`, split into `_find_anchor`,
       `_chain_claim`, `_owner_and_document_claims`.
-- [ ] Test first (BUG-6): with a lineage chain that contains no FX node, the claim text contains no
+- [x] Test first (BUG-6): with a lineage chain that contains no FX node, the claim text contains no
       FX sentence. The sentence is emitted only when both node names are present in the returned edges.
-- [ ] The default anchor concept ID comes from `data.canonical` (add `default_lineage_anchor()` to
+- [x] The default anchor concept ID comes from `data.canonical` (add `default_lineage_anchor()` to
       its loader), not a literal; same for `ingest.verify`.
-- [ ] `entities.py`: `detect_ambiguous`, `clarification`.
+- [x] `entities.py`: `detect_ambiguous`, `clarification`.
 
 #### T5.4 `synthesis.py` and `conflicts.py` (R-30, R-31)
-- [ ] `synthesis.py`: `synthesize`, `enrich_single`, `merge`, `sectioned_narrative`,
+- [x] `synthesis.py`: `synthesize`, `enrich_single`, `merge`, `sectioned_narrative`,
       `atlatica_claim`. The enrichment loop is `run_tool_loop` with a `dispatch` that calls
       `knowledge_tools.dispatch` and appends the `ToolCallRecord`.
-- [ ] `atlatica_claim` becomes a dict of per-tool builders instead of an `if/elif` chain.
-- [ ] `conflicts.py`: `detect_conflicts` moves as is (rewritten in T7.1).
-- [ ] **Breaks:** `orch._synthesize`, `orch._enrich_single`, `orch._merge` references in tests
+- [x] `atlatica_claim` becomes a dict of per-tool builders instead of an `if/elif` chain.
+- [x] `conflicts.py`: `detect_conflicts` moves as is (rewritten in T7.1).
+- [x] **Breaks:** `orch._synthesize`, `orch._enrich_single`, `orch._merge` references in tests
       (9 sites) → `agents.orchestrator.synthesis.<name>`; `from …orchestrator import _detect_ambiguous,
       _detect_conflicts` (one test).
 
@@ -973,13 +973,13 @@ async def run_orchestrator(request: TurnRequest, ctx: RunContext, *,
                            guard_factory: GuardFactory | None = None,
                            evaluator: EvaluatorDeps | None = None) -> AgentResult
 ```
-- [ ] `_orchestrate` becomes a pipeline of named steps, each returning `AgentResult | None`
+- [x] `_orchestrate` becomes a pipeline of named steps, each returning `AgentResult | None`
       ("handled" or "continue"): `_route` → `_try_lineage` → `_try_clarify` → `_run_and_combine`.
-- [ ] `Stage` lives in `agents/orchestrator/orchestrator.py` for now and replaces the literal stage
+- [x] *(Lives in `progress.py`, re-exported by `orchestrator.py`: `fanout.py` emits stages and is imported by the pipeline — P70.)* `Stage` lives in `agents/orchestrator/orchestrator.py` for now and replaces the literal stage
       strings there (`EvaluatorDeps` comes from T4.7). `ChatProgressEvent.stage` stays `str` until
       T7.4 — typing a contract field is a contract change.
-- [ ] `MAX_CONCURRENT_SPECIALISTS` / `SPECIALIST_TIMEOUT_SECONDS` are read from `ctx.settings`.
-- [ ] **Breaks:** `orch.load_agent_module` patches (6 sites in 5 files) → `agents.orchestrator.fanout`;
+- [x] `MAX_CONCURRENT_SPECIALISTS` / `SPECIALIST_TIMEOUT_SECONDS` are read from `ctx.settings`.
+- [x] **Breaks:** `orch.load_agent_module` patches (6 sites in 5 files) → `agents.orchestrator.fanout`;
       `orch._orchestrate` (`test_orchestrator_audit.py:64`); the two settings patches; every
       `run_orchestrator(question=…, history=…, llm=…)` call in tests and scripts (≈20 sites) —
       add `tests/_helpers.py::make_ctx(llm, gateway=None, …)` and `make_request(question, …)` first.
@@ -1000,7 +1000,7 @@ def link_entities(runtime: AgentRuntime, message: str) -> list[LinkedEntity]
 MODEL_SELECTABLE_AGENTS: frozenset[str]
 severity_for                                         # re-exported from agents.domain.thresholds until T7.2
 ```
-- [ ] After this task the only `agents` import in `interfaces/api` is `agents.public`; remove the
+- [x] After this task the only `agents` import in `interfaces/api` is `agents.public`; remove the
       `test_no_private_cross_imports` and `test_single_gateway_factory_call` allowlist entries.
 
 ### Phase 6 — The API and the UI

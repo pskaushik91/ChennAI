@@ -21,8 +21,9 @@ from scenarios import SCENARIOS
 
 from agents._runtime import RegistryResolver
 from agents.load import load_agent_module
-from agents.orchestrator.orchestrator import classify, run_orchestrator
+from agents.orchestrator.routing import classify
 from agents.roster import specialist_names
+from tests._helpers import orchestrate_via  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 
@@ -129,7 +130,7 @@ async def test_cross_domain_fan_out_runs_and_attributes_each_specialist(scenario
     trace = EvalTrace()
     gateway = FakeGateway(_CANNED)
 
-    await run_orchestrator(
+    await orchestrate_via(
         question=scenario.question, history=None,
         llm=EvalLLM(route_agents=list(scenario.expected_agents), tool_plan=plan),
         model="none", correlation_id=f"eval-{scenario_id}", gateway=gateway,
@@ -160,7 +161,7 @@ async def test_a_failing_specialist_does_not_discard_the_others_grounding():
     # limits.get_status is absent from the canned set → UPSTREAM_UNAVAILABLE for limmon only.
     gateway = FakeGateway({"credit_risk.get_nse": _CANNED["credit_risk.get_nse"]})
 
-    await run_orchestrator(
+    await orchestrate_via(
         question=scenario.question, history=None,
         llm=EvalLLM(route_agents=list(scenario.expected_agents), tool_plan=_PLANS["S7"]),
         model="none", correlation_id="eval-S7-partial", gateway=gateway,

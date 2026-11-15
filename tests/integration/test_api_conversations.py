@@ -40,10 +40,8 @@ def seeded():
     def _seed(memory):
         _STATE.clear()
         _STATE.update({
-            "resolver": SimpleNamespace(), "gateway": SimpleNamespace(),
-            "retrieval": SimpleNamespace(), "memory": memory,
-            "config": SimpleNamespace(openai_model="scripted"), "model": "scripted",
-            "llm": SimpleNamespace(),
+            "runtime": SimpleNamespace(), "memory": memory,
+            "config": SimpleNamespace(openai_model="scripted"),
         })
         return TestClient(app)
 

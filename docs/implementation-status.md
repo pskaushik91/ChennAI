@@ -8,8 +8,8 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P69 — the harness is split by responsibility over typed run state, one LLM call site and one tool loop; stdio errors are structured results.
-- **In progress:** the refactor in `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` — Phases 0–4 done (P64–P69); Phase 5 next.
+- **Latest recorded decision:** P70 — the orchestrator is a four-step pipeline over nine single-purpose modules; `agents/public.py` is the API's only seam.
+- **In progress:** the refactor in `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` — Phases 0–5 done (P64–P70); Phase 6 next.
 - **Open external blockers:** the model provider's credit balance is exhausted (429 `credit_balance_exhausted`); live checks cannot run — see the Phase 1 refactor entry.
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
   a forward-looking record, never guidance for a current change.
@@ -54,6 +54,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — refactor Phase 2: one scaffold, one HTTP helper, framework dependencies | — | `P67` |
 | Post-Phase-4 — refactor Phase 3: one roster, importable specialists | — | `P68` |
 | Post-Phase-4 — refactor Phase 4: the harness | — | `P69` |
+| Post-Phase-4 — refactor Phase 5: the orchestrator pipeline and the API seam | — | `P70` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1244,3 +1245,26 @@ Details in **P69**.
 ### External blockers
 - The model provider's live-turn failure (`RateLimitError`; see the Phase 1–3 entries) is
   unchanged.
+
+## Post-Phase-4 — refactor Phase 5: the orchestrator pipeline and the API seam (P70)
+
+The 893-line `agents/orchestrator/orchestrator.py` is now the turn pipeline only
+(`_route → _try_lineage → _try_clarify → _run_and_combine`, T5.5). It sits over `prompts.py`,
+`routing.py`, `conversation.py`, `lineage.py`, `entities.py`, `synthesis.py`, `conflicts.py`,
+`fanout.py` and `progress.py` (T5.1–T5.4). `run_orchestrator(request, ctx, *, …)` takes the typed
+run state, and fan-out limits come from `ctx.settings`. `agents/public.py` is the only agent-layer
+import in `interfaces/api` (T5.6). Three defects were fixed:
+- **BUG-3:** the capability manifest is cached only once it lists tools.
+- **BUG-6:** the lineage claim's FX sentence appears only when the chain holds both FX nodes, and
+  the default anchor comes from `data.canonical`.
+- **BUG-2**, a task early: `/ready` reuses the runtime's gateway client.
+- A defect found in review that HEAD shared: a turn that fell through to the specialists dropped
+  the lineage and entity lookups made before fan-out from `tool_calls`. They now lead the ledger.
+
+Verified with the stack up: `make test` 604 passed / 1 skipped (596 + eight new defect tests);
+`make lint`, `make test-structure`, `make eval-fast` and `make gen-check` clean. A 12-turn
+deterministic wire transcript matched the pre-change tree byte for byte, apart from parallel finish
+order. The structure allowlist is down from 22 entries to 12. Details in **P70**.
+
+### External blockers
+- The model provider's live-turn failure (see the Phase 1–4 entries) is unchanged; no live check ran.

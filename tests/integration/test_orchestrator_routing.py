@@ -13,11 +13,9 @@ import pytest
 pytestmark = pytest.mark.anyio
 
 from agents._runtime import RegistryResolver  # noqa: E402
-from agents.orchestrator.orchestrator import (  # noqa: E402
-    _detect_ambiguous,
-    classify,
-    run_orchestrator,
-)
+from agents.orchestrator.entities import detect_ambiguous  # noqa: E402
+from agents.orchestrator.routing import classify  # noqa: E402
+from tests._helpers import orchestrate_via  # noqa: E402
 
 
 @pytest.mark.parametrize("q,expected", [
@@ -61,8 +59,8 @@ async def test_greeting_yields_single_orchestrator_reply(monkeypatch):
     def _boom_load(name):
         raise AssertionError(f"a greeting must not invoke specialist '{name}'")
 
-    monkeypatch.setattr("agents.orchestrator.orchestrator.load_agent_module", _boom_load)
-    result = await run_orchestrator(
+    monkeypatch.setattr("agents.orchestrator.fanout.load_agent_module", _boom_load)
+    result = await orchestrate_via(
         question="Hi", history=None, llm=_ConversationalLLM(), model="none",
         correlation_id="cid-greet", gateway=SimpleNamespace(), resolver=RegistryResolver(),
         retrieval=None, memory_context=None,
@@ -75,7 +73,7 @@ async def test_greeting_yields_single_orchestrator_reply(monkeypatch):
 
 async def test_ambiguous_alias_detected():
     resolver = RegistryResolver()
-    amb = await _detect_ambiguous("What is Meridian's exposure?", resolver, retrieval=None)
+    amb = await detect_ambiguous("What is Meridian's exposure?", resolver, retrieval=None)
     assert amb is not None
     alias, candidates = amb
     assert alias == "meridian" and len(candidates) >= 2
@@ -87,7 +85,7 @@ async def test_ambiguous_clarification_short_circuits_llm():
         def __getattr__(self, _):
             raise AssertionError("LLM must not be called for an ambiguous entity")
 
-    result = await run_orchestrator(
+    result = await orchestrate_via(
         question="What is Meridian's NSE utilization?", history=None, llm=Boom(),
         model="none", correlation_id="cid-1", gateway=None,
         resolver=RegistryResolver(), retrieval=None, memory_context=None,

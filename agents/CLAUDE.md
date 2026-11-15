@@ -163,17 +163,24 @@ Not a specialist: no MCP scope, no `AGENT_SCOPES` entry, calls no tools.
   `MAX_PROMPT_CHARS`; at 13.7k a live evaluation took 96s (P60).
 
 ### `orchestrator/` — the coordinator
-The single entry point [interfaces/api](../interfaces/CLAUDE.md) invokes. Classifies the turn,
-resolves entities, routes and decomposes, then synthesizes **only grounded sub-agent results** into
-one answer.
+Reached by [interfaces/api](../interfaces/CLAUDE.md) **only through `agents/public.py`** (T5.6, P70):
+`build_runtime(config, settings)` wires the per-process clients once (the one `make_gateway_client()`
+call), and `AgentRuntime.run_turn(request, correlation_id, progress)` runs a turn; `ready()` probes
+that runtime's own gateway. Classifies the turn, resolves entities, routes and decomposes, then
+synthesizes **only grounded sub-agent results** into one answer. `orchestrator.py` is the pipeline
+only — `_route → _try_lineage → _try_clarify → _run_and_combine`, each returning an answer or None —
+over `routing.py`, `conversation.py` (manifest; cached on the runtime only once it lists tools),
+`lineage.py`, `entities.py`, `fanout.py`, `synthesis.py`, `conflicts.py`, `progress.py` (`Stage`,
+the one emitter) and `prompts.py`.
 - **Routing:** deterministic keyword routing is the fast path; an **LLM classifier** is invoked
   **only** when that is ambiguous, zero-match, or cross-domain (P28), and falls back to deterministic
   on model error.
 - **Entity resolution first** for questions naming business entities. `RESOLVED` → pass canonical IDs
   to specialists. `AMBIGUOUS` → return a clarification listing candidates and **never auto-pick**
   (F2). `NOT_FOUND` → honest limitation.
-- **Parallel fan-out (P45, implemented):** `asyncio.gather` bounded by `MAX_CONCURRENT_SPECIALISTS`
-  (4), each task wrapped in `asyncio.wait_for(SPECIALIST_TIMEOUT_SECONDS)` (90 s). A task that times
+- **Parallel fan-out (P45, implemented):** `fanout.run_specialists` — `asyncio.gather` bounded by
+  `ctx.settings.max_concurrent_specialists` (4), each task wrapped in `asyncio.wait_for` of
+  `ctx.settings.timeouts.specialist` (90 s; both from `config/services.toml`). A task that times
   out or raises is isolated into an `AgentResult(status=FAILED, …)` so the turn degrades to `PARTIAL`
   rather than failing; only the exception *type* is ever user-visible. `CancelledError` is re-raised,
   never converted into a fake limitation.
@@ -185,10 +192,10 @@ one answer.
 - **Progress events** fire in order through a callback for the API's SSE endpoint:
   `classifying → resolving_entities → agent_started/agent_finished (one pair per specialist,
   interleaved) → synthesizing → evaluating → final`.
-- **`run_orchestrator` is a thin wrapper over `_orchestrate`** (P58). The body has five return
-  points — conversational, lineage, clarification, single-domain, merge — so the audit is attached
-  in one place after it. `_merge` and the single-domain path also record `agents_consulted` before
-  `r.agent = "orchestrator"` erases which specialist ran.
+- **`run_orchestrator(request, ctx, *, progress, guard_factory, evaluator, manifest)`** attaches
+  the grounding audit once, after whichever pipeline step answered (P58). `synthesis.merge` and the
+  single-domain path record `agents_consulted` before `r.agent = "orchestrator"` erases which
+  specialist ran. `evaluator=None` leaves `evaluation` null on every turn.
 - Per-agent model selection (`agent_models`, P29) is threaded from the request to each specialist and
   to the orchestrator's own classify/synthesis calls.
 

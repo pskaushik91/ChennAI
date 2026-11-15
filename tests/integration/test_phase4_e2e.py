@@ -16,6 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 from agents._runtime.gateway import StdioGatewayToolClient  # noqa: E402
+from tests._helpers import orchestrate_via  # noqa: E402
 
 GATEWAY = "http://127.0.0.1:8300"
 RETRIEVAL = "http://127.0.0.1:8200"
@@ -109,7 +110,6 @@ async def test_s17_orchestrator_lineage_context_no_llm():
     with no LLM call and provenance tagged to atlatica."""
     from agents._runtime import make_gateway_client
     from agents._runtime.retrieval_client import RetrievalClient
-    from agents.orchestrator.orchestrator import run_orchestrator
 
     class _NoLLM:
         class chat:
@@ -119,7 +119,7 @@ async def test_s17_orchestrator_lineage_context_no_llm():
                     raise AssertionError("lineage-context path must not call the LLM")
 
     s17 = MANIFEST["S17"]["expected"]
-    r = await run_orchestrator(
+    r = await orchestrate_via(
         question="Where does the FX rate used in NSE reporting come from, and which desk and "
                  "document cover it?",
         history=None, llm=_NoLLM(), model="scripted", correlation_id="t-s17-orch",

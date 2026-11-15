@@ -30,6 +30,7 @@ from chennai_platform.observability import get_logger
 from chennai_platform.shared.http import sync_client
 from chennai_platform.shared.settings import load_settings
 
+from data.canonical import default_lineage_anchor
 from knowledge.atlatica.embedding import Embedder, default_embedder
 from knowledge.atlatica.graph_store import NODE_COLUMNS, SCHEMA, connect, graph_db_path
 
@@ -316,7 +317,7 @@ def verify(export: dict[str, Any], counts: dict[str, int]) -> list[str]:
     if n_entities == 0:
         problems.append("no entity mappings ingested")
     # NSE lineage chain must be present and end at SLAM Feed.
-    nse_chain = export["lineage"].get("ATTR-NSE", [])
+    nse_chain = export["lineage"].get(default_lineage_anchor(), [])
     nodes = {e["from_node"] for e in nse_chain} | {e["to_node"] for e in nse_chain}
     if "SLAM Feed" not in nodes or "MadRisk Credit" not in nodes:
         problems.append("NSE lineage chain incomplete (missing SLAM Feed / MadRisk Credit)")

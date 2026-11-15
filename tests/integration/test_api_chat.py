@@ -14,7 +14,7 @@ from api_app.main import _STATE, app
 from fastapi.testclient import TestClient
 
 from agents._runtime import GatewayToolClient, RegistryResolver
-from agents.load import load_agent_module
+from tests._helpers import make_runtime  # noqa: E402
 
 
 def _tc(cid, name, args):
@@ -44,17 +44,14 @@ class ScriptedLLM:
 
 
 def _inject_scripted():
-    _STATE["agent"] = load_agent_module("nse-stress")
-    _STATE["resolver"] = RegistryResolver()
-    _STATE["gateway"] = GatewayToolClient()
     _STATE["config"] = SimpleNamespace(openai_model="scripted")
-    _STATE["model"] = "scripted"
-    _STATE["llm"] = ScriptedLLM([
+    _STATE["runtime"] = make_runtime(model="scripted", gateway=GatewayToolClient(),
+                                     resolver=RegistryResolver(), llm=ScriptedLLM([
         _msg(tool_calls=[_tc("c1", "resolve_counterparty", {"name": "Goldman"})]),
         _msg(tool_calls=[_tc("c2", "credit_risk.get_nse",
                              {"counterparty_id": "GS_001_NYC", "as_of_date": "2026-07-01"})]),
         _msg(content="I have the data."),
-    ])
+    ]))
 
 
 def test_chat_s1_contract_payload():
@@ -82,15 +79,12 @@ def test_severity_from_values_not_prose():
     # Severity is computed from grounded utilization VALUES, not from any text. The scripted LLM
     # says nothing about severity; the code derives it from the % values. At the anchor the
     # overview contains the S16 FX-driven breach (BNP_008_PAR > 100%), so severity is BREACH.
-    _STATE["agent"] = load_agent_module("nse-stress")
-    _STATE["resolver"] = RegistryResolver()
-    _STATE["gateway"] = GatewayToolClient()
     _STATE["config"] = SimpleNamespace(openai_model="scripted")
-    _STATE["model"] = "scripted"
-    _STATE["llm"] = ScriptedLLM([
+    _STATE["runtime"] = make_runtime(model="scripted", gateway=GatewayToolClient(),
+                                     resolver=RegistryResolver(), llm=ScriptedLLM([
         _msg(tool_calls=[_tc("c1", "credit_risk.get_utilization_overview", {"as_of_date": "2026-07-01"})]),
         _msg(content="Here is the overview."),
-    ])
+    ]))
     client = TestClient(app)
     # Phrase routes to nse-stress (utilization overview); severity is derived from the % values.
     r = client.post("/api/v1/chat", json={"message": "show the utilization overview for all counterparties"})

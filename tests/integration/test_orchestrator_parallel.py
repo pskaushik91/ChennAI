@@ -15,15 +15,18 @@ All LLMs are deterministic doubles; no stack and no live model needed.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import time
 from types import SimpleNamespace
 
 import pytest
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
+from chennai_platform.shared.settings import load_settings
 
 from agents._runtime import RegistryResolver
-from agents.orchestrator import orchestrator as orch
+from agents.orchestrator import fanout, routing
+from tests._helpers import orchestrate_via  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 
@@ -97,12 +100,20 @@ def _install(monkeypatch, specs: dict[str, dict], tracker: _Tracker | None = Non
 
         return SimpleNamespace(answer=answer)
 
-    monkeypatch.setattr(orch, "load_agent_module", fake_load)
-    monkeypatch.setattr(orch, "classify", lambda q: list(specs))
+    monkeypatch.setattr(fanout, "load_agent_module", fake_load)
+    monkeypatch.setattr(routing, "classify", lambda q: list(specs))
+
+
+def _settings(timeouts: dict | None = None, **fields):
+    """Loaded settings with the fan-out limits overridden (T5.5: read from ctx.settings)."""
+    base = load_settings()
+    if timeouts:
+        fields["timeouts"] = dataclasses.replace(base.timeouts, **timeouts)
+    return dataclasses.replace(base, **fields)
 
 
 async def _run(llm=None, **kw):
-    return await orch.run_orchestrator(
+    return await orchestrate_via(
         question="cross-domain question", history=None, llm=llm or _LLM(),
         model="default-model", correlation_id="cid-parallel", gateway=SimpleNamespace(),
         resolver=RegistryResolver(), retrieval=None, memory_context=None, **kw)
@@ -130,10 +141,9 @@ async def test_specialists_run_concurrently(monkeypatch):
 
 async def test_semaphore_caps_concurrency(monkeypatch):
     tracker = _Tracker()
-    monkeypatch.setattr(orch, "MAX_CONCURRENT_SPECIALISTS", 2)
     _install(monkeypatch, {n: {"delay": 0.1} for n in
                            ("nse-stress", "limmon", "capital-rwa", "jira", "gsst-hvar")}, tracker)
-    await _run()
+    await _run(settings=_settings(max_concurrent_specialists=2))
     assert tracker.peak == 2, f"cap of 2 not honoured, peak was {tracker.peak}"
 
 
@@ -160,13 +170,12 @@ async def test_results_preserve_routed_order_regardless_of_finish_order(monkeypa
 # ---- failure isolation ------------------------------------------------------
 
 async def test_slow_specialist_times_out_into_a_limitation(monkeypatch):
-    monkeypatch.setattr(orch, "SPECIALIST_TIMEOUT_SECONDS", 0.15)
     _install(monkeypatch, {
         "nse-stress": {"delay": 0.0, "source": "madrisk-credit"},
         "limmon": {"delay": 5.0, "source": "lms"},
     })
 
-    result = await _run()
+    result = await _run(settings=_settings(timeouts={'specialist': 0.15}))
 
     assert result.status == AgentStatus.PARTIAL
     # The specialist that answered is fully preserved...

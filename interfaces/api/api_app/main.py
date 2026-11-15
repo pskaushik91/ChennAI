@@ -18,7 +18,7 @@ import asyncio
 import json
 import re
 from contextlib import asynccontextmanager
-from typing import Any, Optional
+from typing import Any
 
 from chennai_platform.contracts import (
     ChatProgressEvent,
@@ -38,8 +38,6 @@ from chennai_platform.shared.errors import error_body
 from chennai_platform.shared.llm import (
     CallOptions,
     chat_complete,
-    get_async_llm_client,
-    get_evaluator_client,
     parse_json_reply,
 )
 from chennai_platform.shared.service import install_common
@@ -49,13 +47,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from agents._runtime import RegistryResolver, make_gateway_client
-from agents._runtime.retrieval_client import RetrievalClient
-from agents.domain.thresholds import severity_for
-from agents.evaluator import build_roster
-from agents.load import load_agent_module, preload_all
-from agents.orchestrator.orchestrator import run_orchestrator
-from agents.roster import model_selectable_agents
+from agents.public import (
+    MODEL_SELECTABLE_AGENTS,
+    TurnRequest,
+    agent_loaded,
+    build_runtime,
+    link_entities,
+    preload_all,
+    severity_for,
+)
 from memory import ConversationMemory
 
 logger = get_logger("chennai-api")
@@ -65,29 +65,16 @@ _STATE: dict = {}
 
 
 def _ensure_ready() -> dict:
-    if "resolver" not in _STATE:
-        _STATE["resolver"] = RegistryResolver()
-        _STATE["gateway"] = make_gateway_client()
-        _STATE["retrieval"] = RetrievalClient()
+    """``memory`` (no config needed), then ``config`` and the one ``AgentRuntime`` (T5.6)."""
+    if "memory" not in _STATE:
         _STATE["memory"] = ConversationMemory()
-    if "config" not in _STATE:
+    if "runtime" not in _STATE:
         cfg = load_config()
         _STATE["config"] = cfg
-        _STATE["model"] = cfg.openai_model
-        _STATE["llm"] = get_async_llm_client(cfg)
-        # P58: the independent grounding evaluator, on its own provider. None when unconfigured,
-        # which simply leaves `evaluation` null on every response.
-        _STATE["evaluator_llm"] = get_evaluator_client(cfg)
-        _STATE["evaluator_model"] = cfg.evaluator_model
-        _STATE["evaluator_reasoning_effort"] = cfg.evaluator_reasoning_effort
+        # Every agent-side client, the evaluator (P58; None when unconfigured) and the manifest
+        # cache live on the runtime, built once per process.
+        _STATE["runtime"] = build_runtime(cfg, load_settings())
     return _STATE
-
-
-def _evaluator_roster(state: dict) -> Optional[dict]:
-    """The evaluator's compact agent roster, built once and cached (never per turn)."""
-    if "evaluator_roster" not in state:
-        state["evaluator_roster"] = build_roster() if state.get("evaluator_llm") else None
-    return state["evaluator_roster"]
 
 
 _FACT_SYSTEM = (
@@ -142,17 +129,6 @@ async def _extract_facts(llm, model: str, message: str) -> list[dict]:
     if isinstance(data.note, str) and data.note.strip():
         facts.append({"key": f"note:{data.note.strip()[:40]}", "value": data.note.strip()})
     return facts
-
-
-def _linked_entities(resolver: RegistryResolver, message: str) -> list[dict]:
-    """Deterministic entity-linking against the canonical registry (grounded, no LLM)."""
-    out: list[dict] = []
-    for res in resolver.scan_message(message):
-        if res.status == "resolved" and res.counterparty_id:
-            out.append(
-                {"counterparty_id": res.counterparty_id, "display_name": resolver.display_name(res.counterparty_id)}
-            )
-    return out
 
 
 def _severity_from_claims(result: AgentResult) -> str | None:
@@ -245,7 +221,7 @@ def _facts_markdown(result: AgentResult) -> str:
 
 
 # Agents whose model may be overridden per request (orchestrator + the six specialists, P29).
-_MODEL_AGENTS = model_selectable_agents()
+_MODEL_AGENTS = MODEL_SELECTABLE_AGENTS
 
 
 class _AgentModelsError(ValueError):
@@ -298,10 +274,10 @@ async def _lifespan(app: FastAPI):
     try:
         yield
     finally:
-        gateway = _STATE.get("gateway")
-        if gateway is not None and hasattr(gateway, "aclose"):
+        runtime = _STATE.get("runtime")
+        if runtime is not None:
             try:
-                await gateway.aclose()
+                await runtime.aclose()
             except Exception:  # noqa: BLE001 — shutdown must not raise out of the lifespan
                 logger.info("gateway shutdown incomplete", exc_info=False)
         # memory/CLAUDE.md has always said the API "closes it on shutdown"; until P49 it did not,
@@ -317,14 +293,14 @@ async def _lifespan(app: FastAPI):
 def _ready_checks() -> dict:
     """The API's three readiness probes; a probe that raises reports False (install_common).
 
-    The gateway probe still builds a client per call — BUG-2, fixed in T6.1, not here.
+    The gateway probe reuses the runtime's one client instead of spawning one per call (BUG-2,
+    landed with T5.6). It therefore needs the runtime, so an unconfigured API reports it False too.
     """
     async def gateway() -> bool:
-        await make_gateway_client().list_tools("nse-stress")
-        return True
+        return (await _ensure_ready()["runtime"].ready())["gateway"]
 
     return {
-        "agent_loaded": lambda: bool(load_agent_module("nse-stress")),
+        "agent_loaded": agent_loaded,
         "config": lambda: bool(load_config()),
         "gateway": gateway,
     }
@@ -368,6 +344,7 @@ def create_app() -> FastAPI:
         """Shared chat core for the JSON and SSE endpoints. Sanitized on failure."""
         try:
             state = _ensure_ready()
+            runtime = state["runtime"]
             history = [{"role": t.role, "content": t.content} for t in (body.history or [])]
 
             # Per-conversation memory (libSQL KG): record the user turn (entities + light facts),
@@ -377,30 +354,16 @@ def create_app() -> FastAPI:
             memory_context = None
             if memory is not None:
                 try:
-                    entities = _linked_entities(state["resolver"], body.message)
-                    facts = await _extract_facts(state["llm"], state["model"], body.message)
+                    entities = link_entities(runtime, body.message)
+                    facts = await _extract_facts(runtime.llm, runtime.model, body.message)
                     memory.add_turn(conversation_id, "user", body.message, entities, facts)
                     memory_context = memory.context(conversation_id) or None
                 except Exception as me:  # memory is enhancement, not correctness
                     logger.info("memory skipped: %s", type(me).__name__, extra={"correlation_id": cid})
 
-            result = await run_orchestrator(
-                question=body.message,
-                history=history,
-                llm=state["llm"],
-                model=state["model"],
-                correlation_id=cid,
-                gateway=state.get("gateway"),
-                resolver=state.get("resolver"),
-                retrieval=state.get("retrieval"),
-                memory_context=memory_context,
-                agent_models=agent_models,
-                progress=progress,
-                evaluator_llm=state.get("evaluator_llm"),
-                evaluator_model=state.get("evaluator_model"),
-                evaluator_roster=_evaluator_roster(state),
-                evaluator_reasoning_effort=state.get("evaluator_reasoning_effort"),
-            )
+            result = await runtime.run_turn(
+                TurnRequest.build(body.message, history, memory_context, agent_models), cid,
+                progress=progress)
             response = _result_to_chat(result)
             if memory is not None:
                 try:

@@ -27,7 +27,8 @@ from marina_app import db as marina_db  # noqa: E402
 from agents._runtime import RegistryResolver, ToolFirstGuard  # noqa: E402
 from agents._runtime.gateway import ToolInvocation  # noqa: E402
 from agents.load import load_agent_module  # noqa: E402
-from agents.orchestrator.orchestrator import _detect_ambiguous, _detect_conflicts  # noqa: E402
+from agents.orchestrator.conflicts import detect_conflicts  # noqa: E402
+from agents.orchestrator.entities import detect_ambiguous  # noqa: E402
 from tests._helpers import answer_via  # noqa: E402
 
 MANIFEST = ROOT / "data" / "seeds" / "_out" / "manifest.json"
@@ -65,7 +66,7 @@ def test_f1_fault_hook_off_by_default():
 
 # ---- F2: ambiguous alias --------------------------------------------------
 async def test_f2_ambiguous_alias_not_autopicked():
-    amb = await _detect_ambiguous("How exposed are we to Meridian?", RegistryResolver(), retrieval=None)
+    amb = await detect_ambiguous("How exposed are we to Meridian?", RegistryResolver(), retrieval=None)
     assert amb is not None and len(amb[1]) >= 2
 
 
@@ -107,7 +108,7 @@ def test_f5_conflict_detected_and_flagged():
                                                 f"utilized ${util/1e9:.2f}B (X%).", value=100.0,
                                            unit="%", source_system="lms", tool="limits.get_status",
                                            as_of_date="2026-07-01", data_quality="COMPLETE")])
-    conflicts = _detect_conflicts([nse_result, limmon_result])
+    conflicts = detect_conflicts([nse_result, limmon_result])
     assert conflicts and "conflict" in conflicts[0].lower()
 
 

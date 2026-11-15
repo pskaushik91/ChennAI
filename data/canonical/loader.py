@@ -21,6 +21,16 @@ PRODUCT_ID_RE = re.compile(r"^PRD-[A-Z]+$")
 SCENARIO_ID_RE = re.compile(r"^SCN-[A-Z0-9\-]+$")
 PORTFOLIO_ID_RE = re.compile(r"^PF-\d{2}$")
 
+# The atlas-lineage attribute a lineage question anchors on when retrieval names none: the reported
+# metric, NSE. data/seeds/gen_atlas.py creates the attribute; every reader OUTSIDE data/ (the
+# orchestrator's lineage path, Atlatica's ingestion check) takes the ID from here (BUG-6, T5.3).
+_DEFAULT_LINEAGE_ANCHOR = "ATTR-NSE"
+
+
+def default_lineage_anchor() -> str:
+    """The canonical attribute ID of the reported metric (NSE)."""
+    return _DEFAULT_LINEAGE_ANCHOR
+
 
 @dataclass
 class Resolution:

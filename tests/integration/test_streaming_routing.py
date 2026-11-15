@@ -16,7 +16,8 @@ import pytest
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
 
 from agents._runtime import RegistryResolver
-from agents.orchestrator import orchestrator as orch
+from agents.orchestrator import fanout, synthesis
+from tests._helpers import make_ctx, make_request, make_runtime, orchestrate_via  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 
@@ -72,12 +73,12 @@ def fake_agents(monkeypatch):
                                narrative=f"{name} ok")
         return SimpleNamespace(answer=answer)
 
-    monkeypatch.setattr(orch, "load_agent_module", fake_load)
+    monkeypatch.setattr(fanout, "load_agent_module", fake_load)
     return calls
 
 
 async def _run(question, llm, *, agent_models=None, progress=None):
-    return await orch.run_orchestrator(
+    return await orchestrate_via(
         question=question, history=None, llm=llm, model="default-model",
         correlation_id="ws3-test", gateway=SimpleNamespace(), resolver=RegistryResolver(),
         retrieval=None, memory_context=None, agent_models=agent_models, progress=progress,
@@ -191,8 +192,10 @@ async def test_synthesize_restates_grounded_figures():
     narrative = ("For Goldman, NSE is $2.37B as of 2026-07-01, and the FX Derivatives sub-limit "
                  "is in HARD breach ($0.31B vs $0.30B).")
     llm = OrchestratorLLM(synthesis=narrative)
-    merged = await orch._merge(_cross_domain_results(), "Goldman NSE and limit breaches?",
-                         "c", ["nse-stress", "limmon"], llm, "default-model")
+    merged = await synthesis.merge(_cross_domain_results(), ["nse-stress", "limmon"],
+                                   make_request("Goldman NSE and limit breaches?"),
+                                   make_ctx(llm=llm, model="default-model", correlation_id="c",
+                                            gateway=SimpleNamespace()), "default-model")
     assert merged.narrative == narrative
     # Provenance is code-derived: both specialists' claims are preserved for the API layer.
     assert {c.source_system for c in merged.claims} == {"madrisk-credit", "lms"}
@@ -200,8 +203,10 @@ async def test_synthesize_restates_grounded_figures():
 
 
 async def test_synthesize_falls_back_to_sections_on_llm_error():
-    merged = await orch._merge(_cross_domain_results(), "Goldman NSE and limit breaches?",
-                         "c", ["nse-stress", "limmon"], BoomLLM(), "default-model")
+    merged = await synthesis.merge(_cross_domain_results(), ["nse-stress", "limmon"],
+                                   make_request("Goldman NSE and limit breaches?"),
+                                   make_ctx(llm=BoomLLM(), model="default-model", correlation_id="c",
+                                            gateway=SimpleNamespace()), "default-model")
     # Deterministic sectioned fallback (source-labelled) still produces a grounded, traceable answer.
     assert merged.narrative and "---" in merged.narrative
     assert "MadRisk Credit" in merged.narrative and "LimMon" in merged.narrative
@@ -259,15 +264,13 @@ def _api_client_with_scripted_llm():
                     message=_msg(content="Grounded narrative."))])
             return SimpleNamespace(choices=[SimpleNamespace(message=self._script.pop(0))])
 
-    _STATE["resolver"] = RegistryResolver()
-    _STATE["gateway"] = GatewayToolClient()
     _STATE["config"] = SimpleNamespace(openai_model="scripted")
-    _STATE["model"] = "scripted"
-    _STATE["llm"] = ScriptedLLM([
+    _STATE["runtime"] = make_runtime(model="scripted", gateway=GatewayToolClient(),
+                                     resolver=RegistryResolver(), llm=ScriptedLLM([
         _msg(tool_calls=[_tc("c1", "credit_risk.get_nse",
                              {"counterparty_id": "GS_001_NYC", "as_of_date": "2026-07-01"})]),
         _msg(content="I have the data."),
-    ])
+    ]))
     return TestClient(app)
 
 
@@ -323,17 +326,17 @@ def test_disallowed_model_rejected_on_both_endpoints():
 
 @needs_stack
 def test_agent_models_reach_orchestrator(monkeypatch):
-    import api_app.main as api_main
+    from api_app.main import _STATE
 
     captured: dict = {}
 
-    def fake_orchestrator(**kwargs):
-        captured.update(kwargs)
+    async def fake_run_turn(request, correlation_id, progress=None):
+        captured["agent_models"] = dict(request.agent_models)
         return AgentResult(agent="orchestrator", status=AgentStatus.OK, claims=[], warnings=[],
-                           limitations=[], correlation_id=kwargs["correlation_id"], narrative="ok")
+                           limitations=[], correlation_id=correlation_id, narrative="ok")
 
-    monkeypatch.setattr(api_main, "run_orchestrator", fake_orchestrator)
     client = _api_client_with_scripted_llm()
+    monkeypatch.setattr(_STATE["runtime"], "run_turn", fake_run_turn)
     r = client.post("/api/v1/chat", json={
         "message": "What is our Goldman Sachs NSE utilization?",
         "agent_models": {"nse-stress": "gpt-5.6-luna", "orchestrator": "gpt-5.4-nano"},

@@ -37,7 +37,7 @@ from agents.domain.persona import CALCULATOR_FIELD_HINT
 from agents.evaluator import evaluator as evaluator_mod
 from agents.evaluator import roster as evaluator_roster
 from agents.load import load_agent_module
-from agents.orchestrator import orchestrator as orch
+from agents.orchestrator import conversation, prompts, synthesis
 
 SNAPSHOT_DIR = Path(__file__).resolve().parent / "snapshots"
 _UPDATE = os.environ.get("CHENNAI_UPDATE_SNAPSHOTS") == "1"
@@ -138,24 +138,20 @@ async def _calculator_tool() -> str:
 
 
 async def _conversation_system() -> str:
-    orch._MANIFEST_CACHE.clear()
-    try:
-        manifest = await orch._capability_manifest(_FakeGateway(_FAKE_TOOLS))
-    finally:
-        orch._MANIFEST_CACHE.clear()
-    return orch._CONVERSATION_SYSTEM.format(manifest=manifest)
+    manifest = await conversation.capability_manifest(_FakeGateway(_FAKE_TOOLS))
+    return prompts.CONVERSATION_SYSTEM.format(manifest=manifest)
 
 
 async def _synthesis_fact_block() -> str:
     results, _ = _two_agent_results()
     llm = _RecordingLLM()
-    await orch._synthesize(llm, "snapshot-model", "How exposed are we to Goldman?", results)
+    await synthesis.synthesize(llm, "snapshot-model", "How exposed are we to Goldman?", results)
     return llm.calls[0]["messages"][1]["content"]
 
 
 async def _sectioned_narrative() -> str:
     results, agents = _two_agent_results()
-    return orch._sectioned_narrative(results, agents) or ""
+    return synthesis.sectioned_narrative(results, agents) or ""
 
 
 async def _evaluator_roster() -> str:
@@ -177,10 +173,10 @@ SNAPSHOTS: dict[str, Callable[[], Awaitable[str]]] = {
        for n in SPECIALISTS},
     "tool_calculate": _calculator_tool,
     "tool_resolve_counterparty": _sent_resolve_tool,
-    "orchestrator_router_system": lambda: _const(orch._ROUTER_SYSTEM),
+    "orchestrator_router_system": lambda: _const(prompts.ROUTER_SYSTEM),
     "orchestrator_conversation_system": _conversation_system,
-    "orchestrator_synthesis_system": lambda: _const(orch._SYNTHESIS_SYSTEM),
-    "orchestrator_enrich_single_system": lambda: _const(orch._ENRICH_SINGLE_SYSTEM),
+    "orchestrator_synthesis_system": lambda: _const(prompts.SYNTHESIS_SYSTEM),
+    "orchestrator_enrich_single_system": lambda: _const(prompts.ENRICH_SINGLE_SYSTEM),
     "orchestrator_synthesis_fact_block": _synthesis_fact_block,
     "orchestrator_sectioned_narrative": _sectioned_narrative,
     "evaluator_system": lambda: _const(evaluator_mod._SYSTEM),

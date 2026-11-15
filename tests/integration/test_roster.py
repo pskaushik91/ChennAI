@@ -15,7 +15,7 @@ from scenarios import SCENARIOS
 
 from agents import roster
 from agents.load import load_agent_module, preload_all
-from agents.orchestrator.orchestrator import classify
+from agents.orchestrator.routing import classify
 
 ROOT = Path(__file__).resolve().parents[2]
 

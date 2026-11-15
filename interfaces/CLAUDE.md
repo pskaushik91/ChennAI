@@ -12,7 +12,9 @@ The two user-facing surfaces:
   logic — it presents API payloads.
 
 Strict layering (root rule 2): the UI calls **only** the public API; the API invokes **only** the
-orchestrator. Neither touches services, datastores, MCP tools, or LLM providers.
+orchestrator, and imports nothing from `agents` but **`agents.public`** (T5.6, P70): one
+`AgentRuntime` per process holds every agent-side client, and `/ready` probes its gateway client
+rather than building one. Neither touches services, datastores, MCP tools, or LLM providers.
 
 ## Binding rules
 

@@ -87,3 +87,60 @@ async def evaluate(*, question: str, result: Any, llm: Any, model: str, roster: 
     deps = EvaluatorDeps(llm=llm, model=model, roster=roster, reasoning_effort=reasoning_effort,
                          timeout=timeout if timeout is not None else load_settings().timeouts.evaluator)
     return await evaluate_grounding(TurnRequest.build(question, history, memory_context), result, deps)
+
+
+def make_ctx(*, llm: Any, model: str, correlation_id: str = "test", gateway: Any = None,
+             resolver: Any = None, retrieval: Any = None, settings: Any = None) -> Any:
+    """A ``RunContext`` with the defaults tests relied on before T5.5: a transport-selected gateway
+    client and a fresh registry resolver. ``settings`` overrides the loaded settings."""
+    from chennai_platform.shared.settings import load_settings
+
+    from agents._runtime import RegistryResolver, RunContext, make_gateway_client
+
+    return RunContext(correlation_id=correlation_id, llm=llm, default_model=model,
+                      gateway=gateway if gateway is not None else make_gateway_client(),
+                      resolver=resolver or RegistryResolver(), retrieval=retrieval,
+                      settings=settings or load_settings())
+
+
+def make_request(question: str, history: list[dict] | None = None,
+                 memory_context: str | None = None,
+                 agent_models: dict[str, str] | None = None) -> Any:
+    from agents._runtime import TurnRequest
+
+    return TurnRequest.build(question, history, memory_context, agent_models)
+
+
+async def orchestrate_via(*, question: str, llm: Any, model: str, correlation_id: str,  # noqa: PLR0913
+                          history: list[dict] | None = None, gateway: Any = None,
+                          resolver: Any = None, retrieval: Any = None,
+                          memory_context: str | None = None,
+                          agent_models: dict[str, str] | None = None, progress: Any = None,
+                          guard_factory: Any = None, evaluator_llm: Any = None,
+                          evaluator_model: str | None = None, evaluator_roster: Any = None,
+                          settings: Any = None) -> Any:
+    """``run_orchestrator(request, ctx, ...)`` (T5.5) from the keyword set tests use."""
+    from chennai_platform.shared.settings import load_settings
+
+    from agents.evaluator import EvaluatorDeps
+    from agents.orchestrator.orchestrator import run_orchestrator
+
+    ctx = make_ctx(llm=llm, model=model, correlation_id=correlation_id, gateway=gateway,
+                   resolver=resolver, retrieval=retrieval, settings=settings)
+    evaluator = None
+    if evaluator_llm is not None and evaluator_model:
+        evaluator = EvaluatorDeps(llm=evaluator_llm, model=evaluator_model, roster=evaluator_roster,
+                                  reasoning_effort=None, timeout=load_settings().timeouts.evaluator)
+    return await run_orchestrator(make_request(question, history, memory_context, agent_models),
+                                  ctx, progress=progress, guard_factory=guard_factory,
+                                  evaluator=evaluator)
+
+
+def make_runtime(*, llm: Any, model: str, gateway: Any = None, resolver: Any = None,
+                 retrieval: Any = None, evaluator: Any = None) -> Any:
+    """An ``agents.public.AgentRuntime`` over test doubles, for seeding the API's state (T5.6)."""
+    from agents.public import AgentRuntime
+
+    return AgentRuntime(ctx_base=make_ctx(llm=llm, model=model, correlation_id="", gateway=gateway,
+                                          resolver=resolver, retrieval=retrieval),
+                        evaluator=evaluator)

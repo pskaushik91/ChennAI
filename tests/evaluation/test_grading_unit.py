@@ -25,7 +25,7 @@ from grading import (
 from recording import EvalTrace, NoOpGuard
 
 from agents._runtime import RegistryResolver
-from agents.orchestrator.orchestrator import run_orchestrator
+from tests._helpers import orchestrate_via  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 
@@ -152,7 +152,7 @@ _QUESTION = "What is Golden State Securities' NSE utilization?"
 async def _run(llm, guard_factory, trace: EvalTrace, correlation_id: str):
     """Run one turn. Returns (result, gateway) — the gateway is what proves a tool REALLY ran."""
     gateway = FakeGateway(_CANNED)
-    result = await run_orchestrator(
+    result = await orchestrate_via(
         question=_QUESTION, history=None, llm=llm, model="none", correlation_id=correlation_id,
         gateway=gateway, resolver=RegistryResolver(), retrieval=None,
         memory_context=None, progress=trace.progress, guard_factory=guard_factory,

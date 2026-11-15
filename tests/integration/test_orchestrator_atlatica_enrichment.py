@@ -18,9 +18,8 @@ import pytest
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
 
 from agents._runtime import RegistryResolver
-from agents.orchestrator import knowledge_tools
-from agents.orchestrator import orchestrator as orch
-from tests._helpers import retrieval_models
+from agents.orchestrator import fanout, knowledge_tools, synthesis
+from tests._helpers import orchestrate_via, retrieval_models
 
 pytestmark = pytest.mark.anyio
 
@@ -123,7 +122,7 @@ async def test_enrich_single_preserves_figures_and_credits_atlatica():
         _msg(content="Goldman NSE is $2.37B (utilization 88.4%) as of 2026-07-01 — WARNING band. "
                      "NSE is Net Settlement Exposure (netted counterparty exposure)."),
     ])
-    narrative, prov = await orch._enrich_single(llm, "m", "Goldman NSE utilization?", _nse_result(),
+    narrative, prov = await synthesis.enrich_single(llm, "m", "Goldman NSE utilization?", _nse_result(),
                                           FakeRetrieval())
     assert "$2.37B" in narrative and "Net Settlement Exposure" in narrative
     assert len(prov) == 1
@@ -133,7 +132,7 @@ async def test_enrich_single_preserves_figures_and_credits_atlatica():
 
 async def test_enrich_single_noop_when_model_adds_nothing():
     llm = ScriptedLLM([_msg(content="Goldman NSE is $2.37B — WARNING band.")])
-    narrative, prov = await orch._enrich_single(llm, "m", "Goldman NSE?", _nse_result(), FakeRetrieval())
+    narrative, prov = await synthesis.enrich_single(llm, "m", "Goldman NSE?", _nse_result(), FakeRetrieval())
     assert narrative == "Goldman NSE is $2.37B — WARNING band."
     assert prov == []
     assert llm.calls == 1  # no tool round-trip
@@ -152,9 +151,9 @@ async def test_single_domain_flow_enriches_through_run_orchestrator():
     ])
     import pytest as _pytest
     monkeypatch = _pytest.MonkeyPatch()
-    monkeypatch.setattr(orch, "load_agent_module", fake_load)
+    monkeypatch.setattr(fanout, "load_agent_module", fake_load)
     try:
-        r = await orch.run_orchestrator(
+        r = await orchestrate_via(
             question="Why is our aggregate NSE utilization elevated?", history=None, llm=llm,
             model="m", correlation_id="c", gateway=SimpleNamespace(), resolver=RegistryResolver(),
             retrieval=FakeRetrieval(),
@@ -183,9 +182,9 @@ async def test_single_domain_unchanged_when_retrieval_absent():
 
     import pytest as _pytest
     monkeypatch = _pytest.MonkeyPatch()
-    monkeypatch.setattr(orch, "load_agent_module", fake_load)
+    monkeypatch.setattr(fanout, "load_agent_module", fake_load)
     try:
-        r = await orch.run_orchestrator(
+        r = await orchestrate_via(
             question="Why is our aggregate NSE utilization elevated?", history=None, llm=Boom(),
             model="m", correlation_id="c", gateway=SimpleNamespace(), resolver=RegistryResolver(),
             retrieval=None,
@@ -219,7 +218,7 @@ async def test_synthesize_cross_domain_enriches_with_atlatica():
         _msg(tool_calls=[_tc("c1", "atlatica_search_concepts", {"query": "NSE"})]),
         _msg(content="NSE is $2.37B and the sub-limit is at 92%. NSE = Net Settlement Exposure."),
     ])
-    narrative, prov = await orch._synthesize(llm, "m", "NSE and limits?", _cross_results(), FakeRetrieval())
+    narrative, prov = await synthesis.synthesize(llm, "m", "NSE and limits?", _cross_results(), FakeRetrieval())
     assert "$2.37B" in narrative and "92%" in narrative
     assert len(prov) == 1 and prov[0].source_system == "atlatica"
 
@@ -227,7 +226,7 @@ async def test_synthesize_cross_domain_enriches_with_atlatica():
 async def test_synthesize_no_tools_when_retrieval_absent():
     """retrieval=None → single completion, no tools offered (unchanged cross-domain behaviour)."""
     llm = ScriptedLLM([_msg(content="NSE is $2.37B and the sub-limit is at 92%.")])
-    narrative, prov = await orch._synthesize(llm, "m", "NSE and limits?", _cross_results(), None)
+    narrative, prov = await synthesis.synthesize(llm, "m", "NSE and limits?", _cross_results(), None)
     assert narrative == "NSE is $2.37B and the sub-limit is at 92%."
     assert prov == [] and llm.calls == 1
 
@@ -239,7 +238,7 @@ async def test_anomaly_tool_available_and_reports_flags():
         _msg(tool_calls=[_tc("c1", "atlatica_data_quality_anomalies", {})]),
         _msg(content="Goldman NSE is $2.37B. Note: HVAR metadata is flagged STALE."),
     ])
-    narrative, prov = await orch._enrich_single(
+    narrative, prov = await synthesis.enrich_single(
         llm, "m", "Any data-quality anomalies with these figures?", _nse_result(), FakeRetrieval())
     assert "STALE" in narrative
     assert len(prov) == 1 and prov[0].tool == "atlatica.variance"

@@ -10,42 +10,8 @@
 
 # ---- no_host_literals (21) --------------------------------------------------
 
-# ---- env_read_only_in_settings (16) -----------------------------------------
-[[single_gateway_factory_call]]
-path = "agents/orchestrator/orchestrator.py::1 site(s)"
-reason = "R-15: lines [814]"
-remove_by = "T4.5"
-
-[[single_gateway_factory_call]]
-path = "interfaces/api/api_app/main.py::2 site(s)"
-reason = "R-15: lines [65, 380]"
-remove_by = "T4.5"
-
 
 # ---- httpx_only_in_clients (2) ---------------------------------------------
-
-# ---- no_duplicate_helpers (9) ----------------------------------------------
-[[no_private_cross_imports]]
-path = "interfaces/api/api_app/main.py::agents._runtime"
-reason = "R-24: line 49: outside agents/ reaches into agents._runtime"
-remove_by = "T6.1"
-
-[[no_private_cross_imports]]
-path = "interfaces/api/api_app/main.py::agents._runtime.retrieval_client"
-reason = "R-24: line 50: outside agents/ reaches into agents._runtime"
-remove_by = "T6.1"
-
-
-# ---- roster_single_source (7) ----------------------------------------------
-[[function_length]]
-path = "agents/orchestrator/orchestrator.py::_lineage_context_reply"
-reason = "R-31: 85 lines (max 60)"
-remove_by = "T5.3"
-
-[[function_length]]
-path = "agents/orchestrator/orchestrator.py::_orchestrate"
-reason = "R-31: 140 lines (max 60)"
-remove_by = "T5.5"
 
 [[function_length]]
 path = "data/canonical/build.py::build_registry"
@@ -66,26 +32,6 @@ remove_by = "T1.4"
 path = "scripts/gen_artifacts.py::render_ts"
 reason = "R-31: 70 lines (max 60)"
 remove_by = "T1.4"
-
-[[function_width]]
-path = "agents/orchestrator/orchestrator.py::_conversational_reply"
-reason = "R-31: 7 parameters (max 6)"
-remove_by = "T5.2"
-
-[[function_width]]
-path = "agents/orchestrator/orchestrator.py::_merge"
-reason = "R-31: 7 parameters (max 6)"
-remove_by = "T5.4"
-
-[[function_width]]
-path = "agents/orchestrator/orchestrator.py::_orchestrate"
-reason = "R-31: 12 parameters (max 6)"
-remove_by = "T5.5"
-
-[[function_width]]
-path = "agents/orchestrator/orchestrator.py::run_orchestrator"
-reason = "R-31: 16 parameters (max 6)"
-remove_by = "T5.5"
 
 [[prompt_length]]
 path = "agents/domain/persona.py::NARRATION_SYSTEM"
@@ -113,18 +59,18 @@ reason = "R-39: 3339 characters (max 1500)"
 remove_by = "T8.1"
 
 [[prompt_length]]
-path = "agents/orchestrator/orchestrator.py::_ENRICH_SINGLE_SYSTEM"
-reason = "R-40: 1724 characters (max 1500)"
+path = "agents/orchestrator/prompts.py::ENRICH_SINGLE_SYSTEM"
+reason = "R-40: moved verbatim from orchestrator.py by T5.1; 1724 characters (max 1500)"
 remove_by = "T8.2"
 
 [[prompt_length]]
-path = "agents/orchestrator/orchestrator.py::_SYNTHESIS_SYSTEM"
-reason = "R-40: 1954 characters (max 1500)"
+path = "agents/orchestrator/prompts.py::SYNTHESIS_SYSTEM"
+reason = "R-40: moved verbatim from orchestrator.py by T5.1; 1954 characters (max 1500)"
 remove_by = "T8.2"
 
 
 # ---- prompt_shared_sentence (1) --------------------------------------------
 [[prompt_shared_sentence]]
-path = "agents/orchestrator/orchestrator.py::_ENRICH_SINGLE_SYSTEM | agents/orchestrator/orchestrator.py::_SYNTHESIS_SYSTEM"
+path = "agents/orchestrator/prompts.py::ENRICH_SINGLE_SYSTEM | agents/orchestrator/prompts.py::SYNTHESIS_SYSTEM"
 reason = "R-40: [GROUNDING RULE: you must NOT define, explain, or describe wh\u2026] [Do not confuse a record's own data_quality field with this g\u2026]"
 remove_by = "T8.2"

@@ -23,8 +23,7 @@ from recording import EvalTrace
 
 from agents._runtime import RegistryResolver
 from agents.load import load_agent_module
-from agents.orchestrator.orchestrator import run_orchestrator
-from tests._helpers import answer_via
+from tests._helpers import answer_via, orchestrate_via
 
 pytestmark = pytest.mark.anyio
 
@@ -126,7 +125,7 @@ async def test_cross_domain_turn_degrades_to_partial_instead_of_looking_complete
     MadRisk alone, with LimMon silently absent.
     """
     trace = EvalTrace()
-    result = await run_orchestrator(
+    result = await orchestrate_via(
         question=f"What is {UNRESOLVABLE}'s NSE utilization, and what is its limit status?",
         history=None,
         llm=EvalLLM(

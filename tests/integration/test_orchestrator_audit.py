@@ -21,6 +21,7 @@ from chennai_platform.contracts import (
 )
 
 import agents.orchestrator.orchestrator as orch
+from tests._helpers import orchestrate_via
 
 pytestmark = pytest.mark.anyio
 
@@ -57,7 +58,7 @@ async def _run(monkeypatch, inner: AgentResult, **kwargs):
         return inner
 
     monkeypatch.setattr(orch, "_orchestrate", _fake)
-    return await orch.run_orchestrator(question="q", history=None, llm=None, model="m",
+    return await orchestrate_via(question="q", history=None, llm=None, model="m",
                                        correlation_id="c1", **kwargs)
 
 
