@@ -8,9 +8,9 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P77 — live acceptance of Phases 6–8 ran through OpenRouter: same models, provider endpoint overridden in the process environment only.
-- **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. Live runs went through OpenRouter (P77), and that routing is not persisted in `.env`.
-- **Open external blockers:** the OpenAI account in `.env` is out of credit (HTTP 429). Live checks run only with the OpenRouter override described in P77.
+- **Latest recorded decision:** P78 — the main LLM provider is OpenRouter, set in `.env` at the user's request.
+- **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. The main LLM now goes through OpenRouter, set in `.env` (P78).
+- **Open external blockers:** none. Live checks run on OpenRouter from `.env` (P78).
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
   a forward-looking record, never guidance for a current change.
 
@@ -58,6 +58,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — refactor Phase 6: the API's wiring and the UI split | — | `P71` |
 | Post-Phase-6 — Refactor Phases 7–8: contract additions and goal-shaped prompts | — | `P72`, `P73`, `P74`, `P75`, `P76` |
 | Post-Phase-8 — Live acceptance via OpenRouter | — | `P77` |
+| Post-Phase-8 — OpenRouter is the configured provider | — | `P78` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1368,3 +1369,13 @@ Models actually used: `gpt-5.4-nano`, plus `gpt-5.6-luna` on the gate's last tur
 ### External blockers
 - The OpenAI key in `.env` is still out of credit. Until it is topped up, or `.env` is pointed at
   OpenRouter by the user, live runs need the P77 override.
+
+## Post-Phase-8 — OpenRouter is the configured provider (P78)
+
+At the user's request, `.env` now points the main LLM at OpenRouter: `OPENAI_BASE_URL`, with
+`OPENAI_API_KEY` replaced by the OpenRouter key. Model names are unchanged, and no value was
+printed or committed. Verified: a plain `make dev-up` then `make gate` passed (7 turns) on
+`gpt-5.4-nano`, plus `gpt-5.6-luna` on the last turn. Details in **P78**.
+
+### External blockers
+- None.
