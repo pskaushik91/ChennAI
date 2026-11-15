@@ -74,3 +74,9 @@ def test_orchestrator_heads_plus_rules_equal_the_exported_prompts() -> None:
 def test_the_editable_conversation_head_has_no_format_field() -> None:
     assert "{" not in prompts.CONVERSATION_PERSONA and "}" not in prompts.CONVERSATION_PERSONA
     assert "{manifest}" in prompts.CONVERSATION_RULES
+
+
+def test_the_sent_conversation_prompt_is_unchanged() -> None:
+    from agents.orchestrator.conversation import _system_prompt
+
+    assert _system_prompt("M", None) == prompts.CONVERSATION_SYSTEM.format(manifest="M")

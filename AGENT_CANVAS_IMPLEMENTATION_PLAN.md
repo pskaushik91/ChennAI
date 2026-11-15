@@ -242,11 +242,11 @@ No behaviour change to any answer. The Models pane is untouched.
 `contracts/__init__.py`, `scripts/gen_artifacts.py` (`render_chat_schema` models list: add
 `AgentCanvasResponse` as `"serialization"`); test `tests/contract/test_agent_config_contract.py`.
 Read [platform/CLAUDE.md](platform/CLAUDE.md) first.
-- [ ] Write tests: `AgentOverride()` dumps with every field `None`; `AgentCanvasResponse`
+- [x] Write tests: `AgentOverride()` dumps with every field `None`; `AgentCanvasResponse`
       round-trips; `AgentNode.kind` rejects an unknown value.
-- [ ] Add every model in §3 except `AgentConfigUpdate`, `AgentConfigStamp`, `RevisionInfo` (later
+- [x] Add every model in §3 except `AgentConfigUpdate`, `AgentConfigStamp`, `RevisionInfo` (later
       phases). Field descriptions follow the house style in `contracts/chat.py`.
-- [ ] `make gen` → `chat.schema.json` and `contract.generated.ts` now carry the new types;
+- [x] `make gen` → `chat.schema.json` and `contract.generated.ts` now carry the new types;
       `tests/contract/test_generated_artifacts.py` passes.
 
 ### T1.2 Prompts as parts (byte-identical refactor)
@@ -294,16 +294,16 @@ Split exactly at the sentence boundaries shown; the trailing space belongs to th
 `conversation._system_prompt` becomes `persona + CONVERSATION_RULES.format(manifest=manifest)` so
 user text is never passed through `.format` (review focus 1).
 
-- [ ] Write `test_prompt_parts.py`: for all six specialists `compose_parts(module.PARTS) ==
+- [x] Write `test_prompt_parts.py`: for all six specialists `compose_parts(module.PARTS) ==
       module.SYSTEM_PROMPT` and equals `build_spec().system_prompt`; `compose_parts` with one extra
       instruction contains it as a `- ` line before `FORMAT_RULE`; the three orchestrator
       head+rules concatenations equal the exported `*_SYSTEM` constants; `CONVERSATION_PERSONA`
       contains no `{`.
-- [ ] Implement. `AgentSpec` new fields default to empty mapping / `()` / `None`.
-- [ ] `tests/structure/test_prompts.py`: `CONVERSATION_SYSTEM` is now built from two names, so the
+- [x] Implement. `AgentSpec` new fields default to empty mapping / `()` / `None`.
+- [x] `tests/structure/test_prompts.py`: `CONVERSATION_SYSTEM` is now built from two names, so the
       static fold sees nothing — add it to `_COMPOSED_CONSTANTS`. Read
       `test_prompt_scan_finds_the_prompts` and keep it green without loosening a limit.
-- [ ] Run `pytest tests/integration/test_prompt_snapshots.py tests/structure -q` — all pass with
+- [x] Run `pytest tests/integration/test_prompt_snapshots.py tests/structure -q` — all pass with
       **no snapshot regenerated**.
 
 ### T1.3 Describe the agents
