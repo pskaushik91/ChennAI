@@ -16,3 +16,10 @@ import pytest
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
+
+
+@pytest.fixture(autouse=True)
+def _isolated_agent_config(monkeypatch, tmp_path):
+    """Every test gets its own empty Agent Canvas store (P81): saved edits persist across runs,
+    so no test may ever read a developer's own configuration."""
+    monkeypatch.setenv("AGENT_CONFIG_DB", str(tmp_path / "agent_config.db"))

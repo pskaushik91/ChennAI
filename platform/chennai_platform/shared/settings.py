@@ -71,8 +71,11 @@ class Settings:
     max_concurrent_specialists: int
     chat_memory_db: Path
     atlatica_graph_db: Path
+    agent_config_db: Path
     seed_out_dir: Path
     cors_origins: tuple[str, ...]
+    # False makes the Agent Canvas read-only for this deployment (there is no auth, root rule 10).
+    agent_config_writable: bool = True
     # stdio MCP gateway process identity (T2.4): the caller the scope guard checks (None = unscoped
     # discovery/tests), and the correlation-ID fallback for a single-turn process.
     gateway_agent: str | None = None
@@ -123,6 +126,13 @@ def _processes(raw: dict[str, Any]) -> dict[str, ProcessSpec]:
     }
 
 
+def _flag(env_name: str, configured: Any, default: bool) -> bool:
+    raw = _env(env_name)
+    if raw is None:
+        return bool(configured) if configured is not None else default
+    return raw.lower() in ("1", "true", "yes", "on")
+
+
 def _repo_path(env_name: str, configured: str) -> Path:
     return Path(_env(env_name) or REPO_ROOT / configured)
 
@@ -155,6 +165,8 @@ def load_settings() -> Settings:
             _env("MAX_CONCURRENT_SPECIALISTS") or runtime.get("max_concurrent_specialists", 4)),
         chat_memory_db=_repo_path("CHAT_MEMORY_DB", paths["chat_memory_db"]),
         atlatica_graph_db=_repo_path("ATLATICA_GRAPH_DB", paths["atlatica_graph_db"]),
+        agent_config_db=_repo_path("AGENT_CONFIG_DB", paths["agent_config_db"]),
+        agent_config_writable=_flag("AGENT_CONFIG_WRITABLE", runtime.get("agent_config_writable"), True),
         seed_out_dir=REPO_ROOT / paths["seed_out_dir"],
         cors_origins=_cors_origins(processes),
         gateway_agent=_env("GATEWAY_AGENT"),

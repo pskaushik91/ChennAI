@@ -435,14 +435,14 @@ component mirrors it.
   `make agent-config-reset` wraps it.
 - `tests/conftest.py`: an **autouse** fixture sets `AGENT_CONFIG_DB` to a per-test `tmp_path`
   file, so no test ever reads a developer's saved edits.
-- [ ] Tests: empty store → `(0, empty)`; save → revision 1 and `current()` returns it; stale
+- [x] Tests: empty store → `(0, empty)`; save → revision 1 and `current()` returns it; stale
       `expected_revision` raises `StaleRevision` and writes nothing; explicit `db_path` beats the
       env var; a corrupt `document` row makes `current()` raise (the API handles it in T2.4);
       `close()` then process exit does not hang.
-- [ ] Implement; add both env names to the list in `tests/contract/test_settings.py`.
-- [ ] `agentconfig/CLAUDE.md` (≤ 60 lines, breadcrumb first line as in `memory/CLAUDE.md`): pure
+- [x] Implement; add both env names to the list in `tests/contract/test_settings.py`.
+- [x] `agentconfig/CLAUDE.md` (≤ 60 lines, breadcrumb first line as in `memory/CLAUDE.md`): pure
       store, no validation, no LLM, no imports from `agents`/`interfaces`; append-only revisions.
-- [ ] Root `CLAUDE.md`: add the §2 index row; amend §1's component list and §3 rule 9 (the third
+- [x] Root `CLAUDE.md`: add the §2 index row; amend §1's component list and §3 rule 9 (the third
       private libSQL database).
 
 ### T2.2 Contract additions
