@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>ChennAI — product film</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=block" />
+<link rel="stylesheet" href="film.css" />
+</head>
+<body>
+<div id="stage">
+  <svg id="grid" width="1920" height="1080" aria-hidden="true">
+    <defs>
+      <pattern id="dots" width="48" height="48" patternUnits="userSpaceOnUse">
+        <rect x="23" y="23" width="2" height="2" fill="#1c222a" />
+      </pattern>
+    </defs>
+    <rect id="gridfill" x="-48" y="-48" width="2016" height="1176" fill="url(#dots)" />
+  </svg>
+
+  <!-- ─────────────── 1 · the problem ─────────────── -->
+  <section class="scene" id="s1">
+    <div class="s1-kicker" data-split>It starts with a simple question.</div>
+    <svg class="lines" id="s1-lines" width="1920" height="1080"></svg>
+    <div id="s1-cards"></div>
+    <div class="s1-pill">
+      <span class="s1-you">YOU</span>
+      <span class="s1-qwrap"><span class="ghost">Is Northwind within its limits?</span><span class="s1-q"></span></span>
+    </div>
+    <div class="s1-guess">
+      <span class="s1-guess-role">GENERIC AI</span>
+      <span class="s1-guess-text">“It's probably around 70%.”</span>
+      <span class="s1-guess-tag">NO SOURCE</span>
+    </div>
+    <div class="s1-cap c1" data-split>The answer is scattered across <em class="amber">six systems.</em></div>
+    <div class="s1-cap c2" data-split>A generic AI assistant can't see them. <em class="red">So it guesses.</em></div>
+  </section>
+
+  <!-- ─────────────── 2 · title ─────────────── -->
+  <section class="scene" id="s2">
+    <div class="logo">
+      <span class="mark"><i class="d amber"></i><i class="d blue"></i><i class="d purple"></i></span>
+      <span class="word" data-split>ChennAI</span>
+    </div>
+    <div class="s2-tag" data-split>Ask counterparty credit risk in plain English.</div>
+    <div class="s2-sub">
+      <span>GROUNDED ANSWERS</span><i></i><span>PROVENANCE ON EVERY FIGURE</span><i></i><span>READ-ONLY</span>
+    </div>
+  </section>
+
+  <!-- ─────────────── 3 · the product ─────────────── -->
+  <section class="scene" id="s3">
+    <div class="s3-lead">
+      <h2 data-split>Ask in plain English.</h2>
+      <p>No query language. No system to log into.</p>
+    </div>
+    <div class="lens" id="lens">
+      <div class="cam" id="cam">
+        <div class="browser">
+          <div class="bar"><i></i><i></i><i></i><span class="url">chennai · counterparty credit risk assistant</span></div>
+          <div class="view" id="view"></div>
+        </div>
+      </div>
+    </div>
+    <div class="band" id="s3-band"></div>
+    <div class="caps" id="s3-caps">
+      <div class="cap"><span data-split>Watch it work: routing, specialists, grounding check.</span><small>Real run, 15 seconds. Shown faster.</small></div>
+      <div class="cap" data-split>The answer: readable, structured, sourced.</div>
+      <div class="cap" data-split>The <em class="amber">WARNING</em> badge is computed in code, not by the model.</div>
+      <div class="cap" data-split>Every answer states its source, as-of date and data quality.</div>
+      <div class="cap" data-split>Open it: each claim traces to a system and a tool.</div>
+    </div>
+  </section>
+
+  <!-- ─────────────── 4 · how it works ─────────────── -->
+  <section class="scene" id="s4">
+    <div class="s4-steps" id="s4-steps">
+      <div class="step"><b>01</b><h3 data-split>You ask in plain English.</h3></div>
+      <div class="step"><b>02</b><h3 data-split>An orchestrator routes it.</h3><p>Cross-domain questions split and run in parallel.</p></div>
+      <div class="step"><b>03</b><h3 data-split>Specialists pull live data.</h3><p>One governed gateway. 22 schema-checked tools.</p></div>
+      <div class="step"><b>04</b><h3 data-split>A knowledge graph adds meaning.</h3><p>“Northwind” resolves to <span class="mono">COR_017_NYC</span>. Context, never figures.</p></div>
+      <div class="step"><b>05</b><h3 data-split>Checked, then answered.</h3><p>Every figure carries its source.</p></div>
+      <div class="step fin"><h3 data-split>Six specialists.<br>Six source systems.<br><em class="amber">One conversation.</em></h3></div>
+    </div>
+    <svg class="lines" id="s4-lines" width="1920" height="1080"></svg>
+    <div id="s4-nodes"></div>
+  </section>
+
+  <!-- ─────────────── 5 · what it covers ─────────────── -->
+  <section class="scene" id="s5">
+    <h2 class="s5-title" data-split>Six specialists. One conversation.</h2>
+    <div class="s5-chips" id="s5-chips"></div>
+    <div class="s5-labels" id="s5-labels"></div>
+    <div class="s5-win" id="s5-win"></div>
+  </section>
+
+  <!-- ─────────────── 6 · guardrails ─────────────── -->
+  <section class="scene" id="s6">
+    <h2 class="s6-title" data-split>Every answer passes through controls you can inspect.</h2>
+    <div class="s6-spot" id="s6-spot"></div>
+    <ol class="s6-list" id="s6-list"></ol>
+    <div class="s6-audit" id="s6-audit">
+      <div class="auditwin"><img id="audit-img" src="../assets/audit.png" alt="" /></div>
+      <div class="auditside">
+        <span class="eyebrow">ON EVERY ANSWER</span>
+        <h3 data-split>The grounding audit.</h3>
+        <ul>
+          <li><i class="d amber"></i><span>Checks verified in code</span></li>
+          <li><i class="d purple"></i><span>An independent model's review</span></li>
+          <li><i class="d blue"></i><span>Every tool call, with its arguments</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────────── 7 · honest limits ─────────────── -->
+  <section class="scene" id="s7">
+    <h2 class="s7-title" data-split>When the data falls short, it says so.</h2>
+    <ul class="s7-list" id="s7-list">
+      <li><b>Ambiguous name?</b><span>It asks.</span></li>
+      <li><b>Stale data?</b><span>Flagged.</span></li>
+      <li><b>System down?</b><span>Reported.</span></li>
+      <li><b>Malformed response?</b><span>Rejected.</span></li>
+    </ul>
+    <div class="s7-foot" data-split>Designed to report the gap, not fill it.</div>
+    <div class="s7-win a"><img src="../assets/card-ambig.png" alt="" /></div>
+    <div class="s7-win b"><img src="../assets/card-stale.png" alt="" /></div>
+  </section>
+
+  <!-- ─────────────── 8 · built to fit ─────────────── -->
+  <section class="scene" id="s8">
+    <div class="s8-points">
+      <div class="pt"><h3 data-split>Your choice of model.</h3><p>Pick the model each agent runs on.</p></div>
+      <div class="pt"><h3 data-split>Modular and open.</h3><p>Replaceable components. MCP over stdio and HTTP.</p></div>
+      <div class="pt"><h3 data-split>Read-only by design.</h3><p>No advice. No approvals. No writes.</p></div>
+    </div>
+    <div class="s8-chips"><span>Runs locally</span><span>Streaming progress</span><span>Light and dark</span><span>Keyboard accessible</span></div>
+    <div class="s8-shot dark"><img src="../assets/ui-models.png" alt="" /></div>
+    <div class="s8-shot light"><img src="../assets/ui-light.png" alt="" /></div>
+  </section>
+
+  <!-- ─────────────── 9 · close ─────────────── -->
+  <section class="scene" id="s9">
+    <div class="logo">
+      <span class="mark"><i class="d amber"></i><i class="d blue"></i><i class="d purple"></i></span>
+      <span class="word" data-split>ChennAI</span>
+    </div>
+    <div class="s9-tag" data-split>Credit-risk answers you can trace.</div>
+    <div class="s9-steps"><span>Ask</span><i></i><span>Ground</span><i></i><span>Verify</span></div>
+    <div class="s9-note">Proof of concept on simulated source systems. “Bank of Madras”, every counterparty and every figure shown is fictional.<br>Not financial advice or a credit decision.</div>
+  </section>
+
+  <!-- persistent chrome -->
+  <div id="chapters"></div>
+  <div id="foot">
+    <span class="mini"><i class="d amber"></i><i class="d blue"></i><i class="d purple"></i><b>ChennAI</b></span>
+    <span class="notice">Demo environment · all data shown is fictional</span>
+  </div>
+</div>
+
+<div id="player" hidden>
+  <button id="pp">❚❚</button><input id="scrub" type="range" min="0" max="1000" value="0" /><span id="clock"></span>
+</div>
+
+<script src="../assets/meta.js"></script>
+<script src="scenes.js"></script>
+<script src="engine.js"></script>
+<script src="timeline.js"></script>
+</body>
+</html>
