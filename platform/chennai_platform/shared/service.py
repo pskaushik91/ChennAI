@@ -60,14 +60,16 @@ def _validation_errors(exc: RequestValidationError) -> list[dict[str, Any]]:
              "type": str(e.get("type", ""))} for e in exc.errors()]
 
 
-async def _run_check(check: ReadyCheck) -> bool:
-    """A readiness probe that raises is simply not ready — /ready never 500s."""
+async def _run_check(name: str, check: ReadyCheck, logger) -> bool:
+    """A readiness probe that raises is simply not ready — /ready never 500s. Its exception TYPE
+    is logged (BUG-12): a probe error can echo a path or a provider message, so never its text."""
     try:
         result = check()
         if inspect.isawaitable(result):
             result = await result
         return bool(result)
-    except Exception:  # noqa: BLE001 — a probe's failure IS its answer
+    except Exception as e:  # noqa: BLE001 — a probe's failure IS its answer
+        logger.info("ready check %s failed: %s", name, type(e).__name__)
         return False
 
 
@@ -115,13 +117,16 @@ def _install_error_handlers(app: FastAPI, service_name: str, validation_message:
 
 
 def _install_probes(app: FastAPI, service_name: str, ready_checks: Mapping[str, ReadyCheck]) -> None:
+    logger = get_logger(service_name)
+
     @app.get("/health", response_model=HealthResponse)
     async def health():
         return HealthResponse(status="ok", service=service_name)
 
     @app.get("/ready", response_model=ReadyResponse)
     async def ready():
-        checks = {name: await _run_check(check) for name, check in ready_checks.items()}
+        checks = {name: await _run_check(name, check, logger)
+                  for name, check in ready_checks.items()}
         ok = all(checks.values())
         return JSONResponse(
             status_code=200 if ok else 503,

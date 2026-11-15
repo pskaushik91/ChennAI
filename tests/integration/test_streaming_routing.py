@@ -241,10 +241,8 @@ def _parse_sse(text: str) -> list[tuple[str, dict]]:
 
 
 def _api_client_with_scripted_llm():
-    from api_app.main import _STATE, app
-    from fastapi.testclient import TestClient
-
     from agents._runtime import GatewayToolClient
+    from tests._helpers import api_client
 
     def _tc(cid, name, args):
         return SimpleNamespace(id=cid, type="function",
@@ -264,14 +262,12 @@ def _api_client_with_scripted_llm():
                     message=_msg(content="Grounded narrative."))])
             return SimpleNamespace(choices=[SimpleNamespace(message=self._script.pop(0))])
 
-    _STATE["config"] = SimpleNamespace(openai_model="scripted")
-    _STATE["runtime"] = make_runtime(model="scripted", gateway=GatewayToolClient(),
-                                     resolver=RegistryResolver(), llm=ScriptedLLM([
+    return api_client(runtime=make_runtime(model="scripted", gateway=GatewayToolClient(),
+                                           resolver=RegistryResolver(), llm=ScriptedLLM([
         _msg(tool_calls=[_tc("c1", "credit_risk.get_nse",
                              {"counterparty_id": "GS_001_NYC", "as_of_date": "2026-07-01"})]),
         _msg(content="I have the data."),
-    ]))
-    return TestClient(app)
+    ])))
 
 
 @needs_stack
@@ -326,8 +322,6 @@ def test_disallowed_model_rejected_on_both_endpoints():
 
 @needs_stack
 def test_agent_models_reach_orchestrator(monkeypatch):
-    from api_app.main import _STATE
-
     captured: dict = {}
 
     async def fake_run_turn(request, correlation_id, progress=None):
@@ -336,7 +330,7 @@ def test_agent_models_reach_orchestrator(monkeypatch):
                            limitations=[], correlation_id=correlation_id, narrative="ok")
 
     client = _api_client_with_scripted_llm()
-    monkeypatch.setattr(_STATE["runtime"], "run_turn", fake_run_turn)
+    monkeypatch.setattr(client.app.state.chennai.runtime, "run_turn", fake_run_turn)
     r = client.post("/api/v1/chat", json={
         "message": "What is our Goldman Sachs NSE utilization?",
         "agent_models": {"nse-stress": "gpt-5.6-luna", "orchestrator": "gpt-5.4-nano"},

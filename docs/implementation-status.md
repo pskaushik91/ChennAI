@@ -8,8 +8,8 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P70 — the orchestrator is a four-step pipeline over nine single-purpose modules; `agents/public.py` is the API's only seam.
-- **In progress:** the refactor in `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` — Phases 0–5 done (P64–P70); Phase 6 next.
+- **Latest recorded decision:** P71 — the API is wiring over `app.state`; the UI splits by responsibility and generates its contract types.
+- **In progress:** the refactor in `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` — Phases 0–5 done and Phase 6 implemented (P64–P71). Phase 6's model-dependent browser specs are blocked at the provider, so its Playwright box stays open. Phase 7 next.
 - **Open external blockers:** the model provider's credit balance is exhausted (429 `credit_balance_exhausted`); live checks cannot run — see the Phase 1 refactor entry.
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
   a forward-looking record, never guidance for a current change.
@@ -55,6 +55,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — refactor Phase 3: one roster, importable specialists | — | `P68` |
 | Post-Phase-4 — refactor Phase 4: the harness | — | `P69` |
 | Post-Phase-4 — refactor Phase 5: the orchestrator pipeline and the API seam | — | `P70` |
+| Post-Phase-4 — refactor Phase 6: the API's wiring and the UI split | — | `P71` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1268,3 +1269,36 @@ order. The structure allowlist is down from 22 entries to 12. Details in **P70**
 
 ### External blockers
 - The model provider's live-turn failure (see the Phase 1–4 entries) is unchanged; no live check ran.
+
+## Post-Phase-4 — refactor Phase 6: the API's wiring and the UI split (P71)
+
+`interfaces/api/api_app/main.py` is now 33 lines of wiring (T6.1). State is an `AppState` on
+`app.state` (`deps.py`), one turn is `chat_service.handle_chat`, and the contract mapping is
+`response.py`. Fact extraction, the `agent_models` allowlist and three `APIRouter`s have their own
+modules. The UI's `App.tsx` is 144 lines of layout over `useConversations`, `useChatStream`,
+`Composer`, `MessageList`, `TopBar` and `storage.ts` (T6.3). Messages carry stable ids, and
+existing stored conversations still load under the same keys. The UI's contract types are
+generated from `platform/contracts` via `contract/chat.schema.json` and
+`json-schema-to-typescript`, a new **dev** dependency (T6.4). Behaviour fixes:
+- **BUG-7:** `as_of_date` on a multi-date turn is the latest data-claim date, not the first.
+- **BUG-12:** every `/ready` probe failure, on all nine apps, logs its exception type.
+- **BUG-2** is now pinned through the real `build_runtime`.
+
+Verified with the stack up (the API was restarted on the new code):
+- `make test` 616 passed / 1 skipped: the 604 of P70 plus twelve new tests in `test_api_wiring.py`
+  and `test_api_response.py`.
+- `make lint`, `make test-structure` (21), `make eval-fast` (40), `make gen-check` (8 artifacts),
+  `make typecheck-ui`, and `make ui-test` (137, up from 123): clean.
+- The API's OpenAPI document is byte-identical to before the split.
+- Playwright: 32 passed, 18 failed. The 18 match `docs/refactor-baseline.md`'s list by title, and
+  every one is a live-model turn. Every error the API logged was a `RateLimitError`: a grep over all
+  `*Error`/`*Exception` names found no other type, and the log has no traceback.
+- A targeted rerun of the 28 model-free flows passed: sign-in gate, delete, clear-all, rename,
+  persistence, and a11y in both themes.
+
+The keyboard spec and the other model-dependent specs could not pass while the provider limit
+holds. Details in **P71**.
+
+### External blockers
+- The model provider's rate limit (`RateLimitError` on every live turn) is unchanged; no live-model
+  check passed.

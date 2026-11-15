@@ -19,11 +19,6 @@ reason = "R-31: 136 lines (max 60)"
 remove_by = "unowned \u2014 not in plan \u00a76; decide in a later ADR"
 
 [[function_length]]
-path = "interfaces/api/api_app/main.py::create_app"
-reason = "R-31: 234 lines (max 60)"
-remove_by = "T6.1"
-
-[[function_length]]
 path = "scripts/eval_live.py::_run_scenario"
 reason = "R-31: 83 lines (max 60)"
 remove_by = "T1.4"

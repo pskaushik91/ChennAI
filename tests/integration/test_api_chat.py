@@ -10,11 +10,8 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
-from api_app.main import _STATE, app
-from fastapi.testclient import TestClient
-
 from agents._runtime import GatewayToolClient, RegistryResolver
-from tests._helpers import make_runtime  # noqa: E402
+from tests._helpers import api_client, make_runtime
 
 
 def _tc(cid, name, args):
@@ -43,20 +40,18 @@ class ScriptedLLM:
         return _Resp(self._script.pop(0))
 
 
-def _inject_scripted():
-    _STATE["config"] = SimpleNamespace(openai_model="scripted")
-    _STATE["runtime"] = make_runtime(model="scripted", gateway=GatewayToolClient(),
+def _scripted_client():
+    return api_client(runtime=make_runtime(model="scripted", gateway=GatewayToolClient(),
                                      resolver=RegistryResolver(), llm=ScriptedLLM([
         _msg(tool_calls=[_tc("c1", "resolve_counterparty", {"name": "Goldman"})]),
         _msg(tool_calls=[_tc("c2", "credit_risk.get_nse",
                              {"counterparty_id": "GS_001_NYC", "as_of_date": "2026-07-01"})]),
         _msg(content="I have the data."),
-    ]))
+    ])))
 
 
 def test_chat_s1_contract_payload():
-    _inject_scripted()
-    client = TestClient(app)
+    client = _scripted_client()
     r = client.post("/api/v1/chat", json={"message": "What is our Goldman Sachs NSE utilization?"})
     assert r.status_code == 200
     body = r.json()
@@ -79,13 +74,11 @@ def test_severity_from_values_not_prose():
     # Severity is computed from grounded utilization VALUES, not from any text. The scripted LLM
     # says nothing about severity; the code derives it from the % values. At the anchor the
     # overview contains the S16 FX-driven breach (BNP_008_PAR > 100%), so severity is BREACH.
-    _STATE["config"] = SimpleNamespace(openai_model="scripted")
-    _STATE["runtime"] = make_runtime(model="scripted", gateway=GatewayToolClient(),
-                                     resolver=RegistryResolver(), llm=ScriptedLLM([
+    client = api_client(runtime=make_runtime(model="scripted", gateway=GatewayToolClient(),
+                                             resolver=RegistryResolver(), llm=ScriptedLLM([
         _msg(tool_calls=[_tc("c1", "credit_risk.get_utilization_overview", {"as_of_date": "2026-07-01"})]),
         _msg(content="Here is the overview."),
-    ]))
-    client = TestClient(app)
+    ])))
     # Phrase routes to nse-stress (utilization overview); severity is derived from the % values.
     r = client.post("/api/v1/chat", json={"message": "show the utilization overview for all counterparties"})
     body = r.json()
@@ -94,8 +87,7 @@ def test_severity_from_values_not_prose():
 
 
 def test_chat_validation_error():
-    _inject_scripted()
-    client = TestClient(app)
+    client = _scripted_client()
     r = client.post("/api/v1/chat", json={"message": ""})
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "VALIDATION_ERROR"
@@ -105,8 +97,7 @@ def test_chat_validation_error():
 def test_chat_no_secrets_in_payload():
     from chennai_platform.security import redact_text
 
-    _inject_scripted()
-    client = TestClient(app)
+    client = _scripted_client()
     r = client.post("/api/v1/chat", json={"message": "Goldman exposure?"})
     text = r.text
     # No secret-shaped token (e.g. sk-XXXXXXXX) leaks: redaction is a no-op on clean text.

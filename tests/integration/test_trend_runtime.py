@@ -11,7 +11,7 @@ regression tests for both:
 
 from __future__ import annotations
 
-from api_app.main import _severity_from_claims
+from api_app.response import severity_of
 from chennai_platform.contracts import AgentResult, AgentStatus, Claim, DataQuality
 
 from agents._runtime.guard import ToolFirstGuard
@@ -69,18 +69,18 @@ def test_all_successes_keeps_single_call_shape_and_lists_repeats():
 def test_severity_uses_only_the_latest_date_on_a_trend_answer():
     """A breach in April must not make today look breached."""
     res = _result([_claim(103.0, "2026-04-30"), _claim(94.0, "2026-05-31"), _claim(72.0, "2026-07-01")])
-    assert _severity_from_claims(res) == "OK"
+    assert severity_of(res) == "OK"
 
 
 def test_severity_still_flags_a_current_breach_across_dates():
     res = _result([_claim(72.0, "2026-04-30"), _claim(94.0, "2026-05-31"), _claim(103.0, "2026-07-01")])
-    assert _severity_from_claims(res) == "BREACH"
+    assert severity_of(res) == "BREACH"
 
 
 def test_severity_unchanged_for_a_single_date_answer():
-    assert _severity_from_claims(_result([_claim(87.0, "2026-07-01")])) == "WARNING"
-    assert _severity_from_claims(_result([_claim(40.0, "2026-07-01")])) == "OK"
-    assert _severity_from_claims(_result([])) is None
+    assert severity_of(_result([_claim(87.0, "2026-07-01")])) == "WARNING"
+    assert severity_of(_result([_claim(40.0, "2026-07-01")])) == "OK"
+    assert severity_of(_result([])) is None
 
 
 # ---- the calculator's `rows` must see every fetched record ---------------------

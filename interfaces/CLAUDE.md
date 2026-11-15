@@ -16,6 +16,9 @@ orchestrator, and imports nothing from `agents` but **`agents.public`** (T5.6, P
 `AgentRuntime` per process holds every agent-side client, and `/ready` probes its gateway client
 rather than building one. Neither touches services, datastores, MCP tools, or LLM providers.
 
+`api/api_app/main.py` is wiring only and nothing imports it; state is an `AppState` on `app.state`,
+one turn is `chat_service.handle_chat`. Module map and test seeding: **P71**.
+
 ## Binding rules
 
 ### API
@@ -118,9 +121,17 @@ the backend. Their **facts** (tool names, per-agent scopes, REST endpoints, port
 it.** `architecture.ts` holds only the editorial layer (labels, roles, prose). Change the code, then
 run `make gen`; the contract suite fails if the generated file is stale.
 
+**UI code layout.** `App.tsx` is layout and wiring over two hooks (module map: **P71**). Every persisted key lives in
+`storage.ts`; its **values** are pinned by a test, because changing one orphans what users stored.
+
 ## Interfaces
-The chat contract in [platform/contracts](../platform/CLAUDE.md) is the single seam between the two —
-the UI's TypeScript types mirror it. The API owns its OpenAPI. CORS is enabled for the local UI origin.
+The chat contract in [platform/contracts](../platform/CLAUDE.md) is the single seam between the two.
+The UI's contract types are **generated** (T6.4, P71): `make gen` writes
+`analyst-ui/contract/chat.schema.json` from the contract models and then runs `npm run gen:types`,
+which compiles it to `src/contract.generated.ts`. `types.ts` re-exports those and adds only UI-only
+types. Never hand-edit either file; `src/contract.test.ts` fails when the TS drifts from the schema,
+and `make gen-check` when the schema drifts from the contract. The API owns its OpenAPI. CORS is
+enabled for the local UI origin.
 
 ## Verification
 API: `curl` S1, S2, a cross-domain question, and a failure scenario against the running stack;
@@ -150,7 +161,8 @@ Layering grep: no service/gateway/datastore/LLM imports or URLs in interface cod
 public API base URL in the UI.
 
 **Before changing:** contract changes flow [platform/contracts](../platform/CLAUDE.md) → `api/` →
-`analyst-ui/` types → browser tests. Badge-semantics changes sync with the agents' threshold rules.
+`make gen` (the UI's generated types) → browser tests. Badge-semantics changes sync with the
+agents' threshold rules.
 
 **Phase 5+ (recorded, not scheduled):** rate limiting, authn, pooled HTTP clients, cross-session user
 history.

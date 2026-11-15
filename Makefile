@@ -64,6 +64,7 @@ dev-down:
 # registry.py + the agent specs + the FastAPI routes, so they cannot drift (see the script docstring).
 gen:
 	PYTHONPATH=$(CURDIR) $(PY) scripts/gen_artifacts.py
+	cd interfaces/analyst-ui && npm run --silent gen:types  # contract types from the schema just written (T6.4)
 
 gen-check:
 	PYTHONPATH=$(CURDIR) $(PY) scripts/gen_artifacts.py --check

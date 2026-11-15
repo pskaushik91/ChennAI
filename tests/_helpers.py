@@ -144,3 +144,22 @@ def make_runtime(*, llm: Any, model: str, gateway: Any = None, resolver: Any = N
     return AgentRuntime(ctx_base=make_ctx(llm=llm, model=model, correlation_id="", gateway=gateway,
                                           resolver=resolver, retrieval=retrieval),
                         evaluator=evaluator)
+
+
+def api_client(*, runtime: Any, memory: Any = None, config: Any = None) -> Any:
+    """A ``TestClient`` over a FRESH API app whose ``app.state`` is pre-seeded (T6.1).
+
+    A fresh app per call, so no seeded state leaks between tests through the module-level ``app``.
+    ``TestClient`` is not entered, so the lifespan never runs and nothing real is built.
+    """
+    from api_app.deps import AppState
+    from api_app.main import create_app
+    from chennai_platform.shared.settings import load_settings
+    from fastapi.testclient import TestClient
+
+    app = create_app()
+    app.state.chennai = AppState(
+        runtime=runtime, memory=memory, settings=load_settings(),
+        config=config or SimpleNamespace(openai_model="scripted", evaluator_enabled=False,
+                                         evaluator_model=None))
+    return TestClient(app)

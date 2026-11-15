@@ -135,8 +135,9 @@ component**, and only then (§9).
 can, per **P56**), type checking (`make typecheck-ui` — the TypeScript side; no Python type checker is
 installed yet), and the smallest relevant test set —
 contract tests whenever a public REST, MCP, agent-result, or knowledge-retrieval schema changes, and
-`make gen` when the tool registry, an agent's tool scope, or a service route changes (the contract
-suite fails on stale generated artifacts). `make test-structure` guards the coding standards across
+`make gen` when the tool registry, an agent's tool scope, a service route, or a chat-contract model
+changes (the contract suite fails on stale generated artifacts; the chat contract's UI types also
+need the UI's `node_modules`, P71). `make test-structure` guards the coding standards across
 every tree (**P65**); its allowlist only ever shrinks. Start affected services, verify health/readiness, and
 exercise changed APIs through their public interface; never validate a source system by reading
 SQLite directly.

@@ -16,11 +16,13 @@ from dataclasses import dataclass, field
 from typing import TypedDict
 
 from chennai_platform.contracts import AgentResult
+from chennai_platform.observability import get_logger
 from chennai_platform.shared.config import Config
 from chennai_platform.shared.llm import get_async_llm_client, get_evaluator_client
 from chennai_platform.shared.settings import Settings
 
 from agents._runtime import RegistryResolver, RunContext, TurnRequest, make_gateway_client
+from agents._runtime.context import ChatLLM
 from agents._runtime.retrieval_client import RetrievalClient
 from agents.domain.thresholds import severity_for
 from agents.evaluator import EvaluatorDeps, build_roster
@@ -31,6 +33,7 @@ from agents.roster import model_selectable_agents
 __all__ = [
     "MODEL_SELECTABLE_AGENTS",
     "AgentRuntime",
+    "ChatLLM",
     "LinkedEntity",
     "ProgressCallback",
     "TurnRequest",
@@ -45,6 +48,8 @@ __all__ = [
 MODEL_SELECTABLE_AGENTS: frozenset[str] = model_selectable_agents()
 
 _PROBE_AGENT = "nse-stress"
+
+logger = get_logger("agents")
 
 
 class LinkedEntity(TypedDict):
@@ -84,11 +89,13 @@ class AgentRuntime:
         try:
             await self.ctx_base.gateway.list_tools(_PROBE_AGENT)
             gateway = True
-        except Exception:  # noqa: BLE001 — readiness reports, never raises
+        except Exception as e:  # noqa: BLE001 — readiness reports, never raises
+            logger.info("gateway probe failed: %s", type(e).__name__)  # BUG-12: type only
             gateway = False
         try:
             loaded = agent_loaded()
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            logger.info("agent load probe failed: %s", type(e).__name__)
             loaded = False
         return {"agent_loaded": loaded, "gateway": gateway}
 

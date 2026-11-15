@@ -1,8 +1,8 @@
 """Contract + behaviour tests for DELETE /api/v1/conversations/{id} (P49).
 
 A separate module from test_api_chat.py on purpose: this route touches neither the gateway nor an
-LLM, so it must not inherit that module's stack-dependent skip. `_STATE` is pre-seeded with stubs
-for every key so `_ensure_ready()` short-circuits and no real client is ever constructed.
+LLM, so it must not inherit that module's stack-dependent skip. Each test gets a fresh app whose
+`app.state` is pre-seeded with stubs (`tests._helpers.api_client`), so no real client is constructed.
 """
 
 from __future__ import annotations
@@ -10,11 +10,11 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from api_app.main import _STATE, app
 from chennai_platform.contracts import ConversationDeleteResponse
 from chennai_platform.security import redact_text
 from chennai_platform.shared import CORRELATION_HEADER
-from fastapi.testclient import TestClient
+
+from tests._helpers import api_client
 
 
 class _Mem:
@@ -34,20 +34,8 @@ class _Mem:
 
 @pytest.fixture()
 def seeded():
-    """Fill every _STATE key so _ensure_ready() builds nothing real, and restore afterwards."""
-    saved = dict(_STATE)
-
-    def _seed(memory):
-        _STATE.clear()
-        _STATE.update({
-            "runtime": SimpleNamespace(), "memory": memory,
-            "config": SimpleNamespace(openai_model="scripted"),
-        })
-        return TestClient(app)
-
-    yield _seed
-    _STATE.clear()
-    _STATE.update(saved)
+    """A client over a fresh app whose state holds ``memory`` and a stub runtime."""
+    return lambda memory: api_client(runtime=SimpleNamespace(), memory=memory)
 
 
 def test_delete_purges_the_conversation_and_returns_the_contract_shape(seeded):

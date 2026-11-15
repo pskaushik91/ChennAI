@@ -24,7 +24,9 @@ other 60-odd never load. Never read either end-to-end.
   doc must be corrected.
 - **Never hand-edit a generated file or block.** `contracts/tool-catalogue.md`, the marked block in
   [mcp/CLAUDE.md](../mcp/CLAUDE.md), and the `## Index` blocks in `architecture/decisions.md` and
-  `implementation-status.md` are produced by `make gen`; the contract suite fails if they are stale.
+  `implementation-status.md` are produced by `make gen`, as are the UI's generated files
+  (`interfaces/analyst-ui/contract/chat.schema.json`, `src/*.generated.ts`, P71); the contract suite
+  fails if they are stale.
   The indexes are parsed from the `## ` headings below them, so **append the entry first, then run
   `make gen`**.
 - **All examples are fictional.** Canonical IDs only, from [data/canonical](../data/CLAUDE.md). No

@@ -1,0 +1,569 @@
+{
+  "$defs": {
+    "AgentConsulted": {
+      "description": "A specialist the orchestrator ran this turn, and how it ended (P58).\n\nRecorded explicitly rather than derived from the ledger: a REFUSED or timed-out specialist\nmakes no tool calls, so ``distinct(tool_calls[].agent)`` would under-report the fan-out.",
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/AgentStatus"
+        }
+      },
+      "required": [
+        "agent",
+        "status"
+      ],
+      "title": "AgentConsulted",
+      "type": "object"
+    },
+    "AgentStatus": {
+      "enum": [
+        "OK",
+        "PARTIAL",
+        "FAILED",
+        "REFUSED"
+      ],
+      "title": "AgentStatus",
+      "type": "string"
+    },
+    "ChatProgressEvent": {
+      "description": "One SSE progress event from the streaming chat endpoint (P28, revised by P45).\n\nStages: classifying \u2192 resolving_entities \u2192 agent_started/agent_finished (one pair per\nspecialist) \u2192 synthesizing (cross-domain only) \u2192 final. Because specialists run in\n**parallel** (P45), the agent_started/agent_finished pairs interleave arbitrarily and\ntheir relative order carries no meaning.\n\nGuaranteed: ``classifying`` is first; ``final`` is last and its data payload is the\ncomplete ChatResponse; every ``agent_finished(X)`` follows its ``agent_started(X)``;\n``synthesizing``, when present, follows every ``agent_finished``; ``evaluating`` (P58),\nwhen present, is the last stage before ``final``.",
+      "properties": {
+        "agent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Specialist name for agent_started/agent_finished events."
+        },
+        "correlation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "stage": {
+          "description": "classifying | resolving_entities | agent_started | agent_finished | synthesizing | evaluating | final.",
+          "type": "string"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Specialist outcome on agent_finished: OK | PARTIAL | FAILED | REFUSED."
+        }
+      },
+      "required": [
+        "stage"
+      ],
+      "title": "ChatProgressEvent",
+      "type": "object"
+    },
+    "ChatRequest": {
+      "properties": {
+        "agent_models": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Agent name \u2192 model override for this request (orchestrator + specialists)."
+        },
+        "conversation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "history": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ChatTurn"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "message": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "title": "ChatRequest",
+      "type": "object"
+    },
+    "ChatResponse": {
+      "properties": {
+        "agents_consulted": {
+          "items": {
+            "$ref": "#/$defs/AgentConsulted"
+          },
+          "type": "array"
+        },
+        "as_of_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "correlation_id": {
+          "type": "string"
+        },
+        "data_quality": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DataQuality"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "error_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evaluation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvaluationVerdict"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Independent grounding verdict, or null when the evaluator is not configured."
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "message_markdown": {
+          "type": "string"
+        },
+        "provenance": {
+          "items": {
+            "$ref": "#/$defs/ProvenanceItem"
+          },
+          "type": "array"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Highest risk flag across grounded figures: OK | WARNING | BREACH (or null)."
+        },
+        "source_systems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tool_calls": {
+          "items": {
+            "$ref": "#/$defs/ToolCallRecord"
+          },
+          "type": "array"
+        },
+        "tools_used": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "message_markdown",
+        "provenance",
+        "source_systems",
+        "tools_used",
+        "correlation_id",
+        "warnings",
+        "limitations",
+        "tool_calls",
+        "agents_consulted"
+      ],
+      "title": "ChatResponse",
+      "type": "object"
+    },
+    "ChatTurn": {
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "role": {
+          "description": "'user' | 'assistant'.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "title": "ChatTurn",
+      "type": "object"
+    },
+    "ConversationDeleteResponse": {
+      "description": "Result of DELETE /api/v1/conversations/{conversation_id} (P49).\n\n``deleted`` reports that the purge RAN, not that anything was found: an id the server never\nsaw is ``deleted=True, nodes_removed=0``, never an error. That is what keeps the endpoint\nidempotent and safe for the UI to call fire-and-forget after it has already dropped the\nconversation locally. ``deleted=False`` means the store itself was unavailable or failed.",
+      "properties": {
+        "conversation_id": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string"
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "nodes_removed": {
+          "default": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "conversation_id",
+        "deleted",
+        "nodes_removed",
+        "correlation_id"
+      ],
+      "title": "ConversationDeleteResponse",
+      "type": "object"
+    },
+    "DataQuality": {
+      "description": "Seeded/served data-quality state for a response.",
+      "enum": [
+        "COMPLETE",
+        "PARTIAL",
+        "STALE"
+      ],
+      "title": "DataQuality",
+      "type": "string"
+    },
+    "ErrorState": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorState",
+      "type": "object"
+    },
+    "EvaluationCheck": {
+      "description": "One named grounding check the evaluator applied, with its outcome.",
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "passed",
+        "detail"
+      ],
+      "title": "EvaluationCheck",
+      "type": "object"
+    },
+    "EvaluationStatus": {
+      "enum": [
+        "GROUNDED",
+        "PARTIALLY_GROUNDED",
+        "UNGROUNDED",
+        "NOT_APPLICABLE",
+        "UNAVAILABLE"
+      ],
+      "title": "EvaluationStatus",
+      "type": "string"
+    },
+    "EvaluationVerdict": {
+      "description": "The independent evaluator's read of one turn. Advisory and display-only.\n\n``model`` names the model that produced this verdict, and is the one model name in the system\nthat IS user-visible (P59): the whole point of an independent check is that the reader can see\nit was independent, which a nameless \"a separate model\" does not establish. It is scoped\ndeliberately \u2014 the answering models stay redacted under ``SECRET_ENV_KEYS``, and neither the\nevaluator's API key nor its endpoint is ever exposed.",
+      "properties": {
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/EvaluationCheck"
+          },
+          "type": "array"
+        },
+        "clarification_suggested": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A follow-up question the user could be asked. Advisory: shown in the audit popup, never appended to the grounded answer."
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The independent model that produced this verdict (P59). User-visible."
+        },
+        "reason": {
+          "description": "Why this verdict. On UNAVAILABLE, the exception type only \u2014 never a provider error body, which can echo request headers.",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/EvaluationStatus"
+        },
+        "tool_call_made": {
+          "description": "Whether the turn invoked any tool at all \u2014 the 'was it grounded' pivot.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "status",
+        "tool_call_made",
+        "reason",
+        "checks"
+      ],
+      "title": "EvaluationVerdict",
+      "type": "object"
+    },
+    "ModelsResponse": {
+      "description": "What models are in play for this deployment (P59).\n\nExists so the UI's model pane can name the independent evaluator without hard-coding a model\nname in source (root \u00a74) \u2014 the evaluator's model is configuration, and it changes with the\ndeployment. Only the evaluator's model is exposed: the answering models the user selects are\nalready the fixed `ALLOWED_MODELS` allowlist the UI knows, and no key or endpoint appears here.",
+      "properties": {
+        "evaluator_enabled": {
+          "default": false,
+          "type": "boolean"
+        },
+        "evaluator_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The independent grounding evaluator's model, or null when unconfigured."
+        },
+        "selectable": {
+          "description": "Models the user may pick per agent (ALLOWED_MODELS).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "selectable",
+        "evaluator_enabled"
+      ],
+      "title": "ModelsResponse",
+      "type": "object"
+    },
+    "ProvenanceItem": {
+      "description": "Per-claim provenance surfaced to the UI.",
+      "properties": {
+        "as_of_date": {
+          "type": "string"
+        },
+        "data_quality": {
+          "$ref": "#/$defs/DataQuality"
+        },
+        "source_system": {
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_system",
+        "tool",
+        "as_of_date",
+        "data_quality"
+      ],
+      "title": "ProvenanceItem",
+      "type": "object"
+    },
+    "ToolCallRecord": {
+      "description": "One tool invocation the runtime actually made, with the arguments it was given.\n\n``kind`` separates the three families the runtime can call: ``gateway`` (the MCP tools),\n``runtime`` (the synthetic ``resolve_counterparty`` / ``calculate`` tools) and ``knowledge``\n(the Atlatica retrieval calls, whether LLM-invoked or code-side).",
+      "properties": {
+        "agent": {
+          "description": "'orchestrator' or the specialist that made the call.",
+          "type": "string"
+        },
+        "arguments": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "default": "gateway",
+          "enum": [
+            "gateway",
+            "runtime",
+            "knowledge"
+          ],
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "tool",
+        "kind",
+        "arguments",
+        "ok"
+      ],
+      "title": "ToolCallRecord",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "GENERATED by scripts/gen_artifacts.py from chennai_platform.contracts - do not hand-edit; run `make gen`.",
+  "properties": {
+    "ChatProgressEvent": {
+      "$ref": "#/$defs/ChatProgressEvent"
+    },
+    "ChatRequest": {
+      "$ref": "#/$defs/ChatRequest"
+    },
+    "ChatResponse": {
+      "$ref": "#/$defs/ChatResponse"
+    },
+    "ConversationDeleteResponse": {
+      "$ref": "#/$defs/ConversationDeleteResponse"
+    },
+    "ModelsResponse": {
+      "$ref": "#/$defs/ModelsResponse"
+    }
+  },
+  "required": [
+    "ChatRequest",
+    "ChatResponse",
+    "ChatProgressEvent",
+    "ModelsResponse",
+    "ConversationDeleteResponse"
+  ],
+  "title": "ChatContract",
+  "type": "object"
+}

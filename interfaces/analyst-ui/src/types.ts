@@ -1,91 +1,23 @@
-// TypeScript mirror of the chat API contract (platform/contracts/chat.py).
+// The chat contract's types are GENERATED from platform/contracts (T6.4): `make gen` writes
+// contract/chat.schema.json, `npm run gen:types` compiles it, and src/contract.test.ts fails when the
+// two drift. This file re-exports them and adds only what the UI alone owns.
+import type { ChatProgressEvent, ChatResponse, ModelsResponse } from "./contract.generated";
 
-export type DataQuality = "COMPLETE" | "PARTIAL" | "STALE";
-
-export interface ProvenanceItem {
-  text?: string | null;
-  source_system: string;
-  tool: string;
-  as_of_date: string;
-  data_quality: DataQuality;
-}
-
-export interface ErrorState {
-  code: string;
-  message: string;
-}
-
-// P58 — the grounding audit. One record per tool the runtime ACTUALLY invoked, written by the
-// code that made the call rather than reported by a model. `tools_used` above stays claim-derived
-// ("tools that grounded a claim"); this is the complete ledger, failures included.
-export interface ToolCallRecord {
-  agent: string;
-  tool: string;
-  kind: "gateway" | "runtime" | "knowledge";
-  arguments: Record<string, unknown>;
-  ok: boolean;
-  error_code?: string | null;
-  duration_ms?: number | null;
-}
-
-export interface AgentConsulted {
-  agent: string;
-  status: "OK" | "PARTIAL" | "FAILED" | "REFUSED";
-}
-
-export interface EvaluationCheck {
-  name: string;
-  passed: boolean;
-  detail: string;
-}
-
-export type EvaluationStatus =
-  | "GROUNDED"
-  | "PARTIALLY_GROUNDED"
-  | "UNGROUNDED"
-  | "NOT_APPLICABLE"
-  | "UNAVAILABLE";
-
-// The independent evaluator's verdict. Advisory and display-only: it never alters the answer,
-// the data-quality state, or the severity badge. Carries no model or provider name by design.
-export interface EvaluationVerdict {
-  status: EvaluationStatus;
-  tool_call_made: boolean;
-  reason: string;
-  checks: EvaluationCheck[];
-  clarification_suggested?: string | null;
-  // The independent model that produced this verdict (P59). The one user-visible model name.
-  model?: string | null;
-}
+export type {
+  AgentConsulted,
+  ChatResponse,
+  ChatTurn,
+  DataQuality,
+  ErrorState,
+  EvaluationCheck,
+  EvaluationStatus,
+  EvaluationVerdict,
+  ProvenanceItem,
+  ToolCallRecord,
+} from "./contract.generated";
 
 // GET /api/v1/models — so the evaluator's model is never hard-coded in UI source (root §4).
-export interface ModelsInfo {
-  selectable: string[];
-  evaluator_enabled: boolean;
-  evaluator_model?: string | null;
-}
-
-export interface ChatResponse {
-  message_markdown: string;
-  provenance: ProvenanceItem[];
-  source_systems: string[];
-  tools_used: string[];
-  as_of_date: string | null;
-  data_quality: DataQuality | null;
-  correlation_id: string;
-  severity?: "OK" | "WARNING" | "BREACH" | null;
-  warnings: string[];
-  limitations: string[];
-  error_state?: ErrorState | null;
-  tool_calls: ToolCallRecord[];
-  agents_consulted: AgentConsulted[];
-  evaluation?: EvaluationVerdict | null;
-}
-
-export interface ChatTurn {
-  role: "user" | "assistant";
-  content: string;
-}
+export type ModelsInfo = ModelsResponse;
 
 // Phase 3 (P29): per-agent model selection, sent per request; resets on New chat.
 // P61: the authoritative list is `config/models.toml`, served by GET /api/v1/models. These
@@ -100,14 +32,9 @@ export const ALLOWED_MODELS: AgentModel[] = ["gpt-5.4-nano", "gpt-5.6-luna"];
 export const DEFAULT_MODEL: AgentModel = "gpt-5.4-nano";
 
 // Phase 3 (P28), revised by P45: one SSE progress event from POST /api/v1/chat/stream.
-// Specialists run in parallel, so agent_started/agent_finished pairs interleave arbitrarily.
-export interface ProgressEventData {
-  stage: string;
-  agent?: string | null;
-  status?: string | null; // specialist outcome on agent_finished: OK | PARTIAL | FAILED | REFUSED
-  correlation_id?: string | null;
-  response?: ChatResponse;
-}
+// Specialists run in parallel, so agent_started/agent_finished pairs interleave arbitrarily. The
+// `final` event also carries the complete `response`, which the API adds beside the contract's fields.
+export type ProgressEventData = ChatProgressEvent & { response?: ChatResponse };
 
 export interface UserMessage {
   kind: "user";
@@ -143,8 +70,11 @@ export interface TransportErrorMessage {
   text: string;
 }
 
-export type ChatMessage =
+// Every message in a conversation carries a stable id, minted when it is created (T6.3) and used
+// as its React key. Conversations stored before ids existed get one when they are loaded.
+export type ChatMessage = (
   | UserMessage
   | AssistantMessage
   | PendingMessage
-  | TransportErrorMessage;
+  | TransportErrorMessage
+) & { id: string };

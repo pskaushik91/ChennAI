@@ -3,15 +3,10 @@ import { App } from "./App";
 import { LoginScreen } from "./components/LoginScreen";
 import type { Theme } from "./components/ThemeToggle";
 import { isAuthenticated, signIn, signOut } from "./session";
-
-const THEME_KEY = "chennai.theme";
+import { KEYS, read, write } from "./storage";
 
 function loadTheme(): Theme {
-  try {
-    return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
-  } catch {
-    return "dark";
-  }
+  return read(localStorage, KEYS.theme) === "light" ? "light" : "dark";
 }
 
 /**
@@ -25,18 +20,14 @@ function loadTheme(): Theme {
  */
 export function Root() {
   // A plain lazy initializer is safe under StrictMode here because reading the flag is idempotent.
-  // Note this is NOT the pattern `App` uses for conversations — `loadConversations()` mints a UUID,
-  // so it needs the `initialRef` guard instead. Don't unify the two.
+  // Note this is NOT the pattern `useConversations` uses — `loadConversations()` mints a UUID, so
+  // it needs an `initialRef` guard instead. Don't unify the two.
   const [authed, setAuthed] = useState(isAuthenticated);
   const [theme, setTheme] = useState<Theme>(loadTheme);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      /* storage unavailable — theme still applies in-memory */
-    }
+    write(localStorage, KEYS.theme, theme);
   }, [theme]);
 
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));

@@ -107,8 +107,8 @@ end-to-end (UI → API → orchestrator → agent → MCP tool → service), and
 produce exactly one audit record.
 
 **Before changing:** any schema change is a breaking-change candidate for every consumer. Identify
-them all (services, gateway, agents, retrieval, API, UI types, tests), update them together, rerun
-the full contract suite, and log it in `docs/architecture/decisions.md`.
+them all (services, gateway, agents, retrieval, API, UI types, tests), update them together — a
+chat-contract change regenerates the UI's types with `make gen` (P71) — rerun the full contract suite, and log it in `docs/architecture/decisions.md`.
 
 **Phase 5+ (recorded, not scheduled):** versioned per-contract packaging, retry/budget middleware,
 OpenTelemetry, per-domain audit stores when the MCP servers split.

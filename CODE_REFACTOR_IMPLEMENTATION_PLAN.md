@@ -1027,24 +1027,24 @@ async def extract_facts(llm: ChatLLM, model: str, message: str) -> list[Fact]
 # validation.py
 def validate_agent_models(agent_models: Mapping[str, str] | None) -> dict[str, str]    # raises AgentModelsError
 ```
-- [ ] `main.py` is ≤ 40 lines: `FastAPI(lifespan=…)`, CORS from `settings.cors_origins`,
+- [x] `main.py` is ≤ 40 lines: `FastAPI(lifespan=…)`, CORS from `settings.cors_origins`,
       `install_common`, three `include_router` calls, `app = create_app()`.
-- [ ] `handle_chat` is three named steps: `_remember_user_turn` → `runtime.run_turn` → `_remember_reply`.
-- [ ] Test first (BUG-2): `/ready` called twice constructs zero new gateway clients (count calls to
+- [x] `handle_chat` is three named steps: `_remember_user_turn` → `runtime.run_turn` → `_remember_reply`.
+- [x] Test first (BUG-2): `/ready` called twice constructs zero new gateway clients (count calls to
       `make_gateway_client`); the probe uses `state.runtime.ready()`.
-- [ ] `/ready` logs each failed check's exception type (BUG-12).
-- [ ] **Breaks:** `from api_app.main import _STATE, app` (3 sites) → a `client_with_state(state)`
+- [x] `/ready` logs each failed check's exception type (BUG-12).
+- [x] **Breaks:** `from api_app.main import _STATE, app` (3 sites) → a `client_with_state(state)`
       fixture overriding `get_state`; `_severity_from_claims` import → `api_app.response.severity_of`
       (which calls `agents.public.severity_for`);
       `monkeypatch.setattr(api_main, "run_orchestrator", …)` (`test_streaming_routing.py:342`) →
       inject a fake `AgentRuntime`.
-- [ ] `make gen` (routes are re-read), `tests/integration/test_api_*`, `test_streaming_routing.py`,
+- [x] `make gen` (routes are re-read), `tests/integration/test_api_*`, `test_streaming_routing.py`,
       `test_chat_memory.py`, then Playwright.
 
 #### T6.2 API: `as_of_date` on multi-date turns (BUG-7)
-- [ ] Test first: an `AgentResult` whose claims carry `2026-04-30` then `2026-07-01` maps to
+- [x] Test first: an `AgentResult` whose claims carry `2026-04-30` then `2026-07-01` maps to
       `ChatResponse.as_of_date == "2026-07-01"` — the same "latest date" rule `severity` already uses.
-- [ ] Implement in `response.py`. This is a behaviour fix: record it in `implementation-status.md`.
+- [x] Implement in `response.py`. This is a behaviour fix: record it in `implementation-status.md`.
 
 #### T6.3 UI: `App.tsx` by responsibility (R-12, R-31)
 **Files:** create `src/storage.ts`, `src/hooks/{useConversations,useChatStream}.ts`,
@@ -1064,19 +1064,19 @@ export function useConversations(): { conversations; active; select(id); create(
 export function useChatStream(conv: ReturnType<typeof useConversations>, agentModels: AgentModels):
   { busy: boolean; submit(text: string): Promise<void>; stop(): void };
 ```
-- [ ] Storage key **values** do not change (existing users' conversations must still load); a test pins them.
-- [ ] `App.tsx` becomes layout + wiring, ≤ 150 lines. The two "never inside a `setConversations`
+- [x] Storage key **values** do not change (existing users' conversations must still load); a test pins them.
+- [x] `App.tsx` becomes layout + wiring, ≤ 150 lines. The two "never inside a `setConversations`
       updater" comments and the `busy` guards move with the code they protect.
-- [ ] Message list keys become stable ids (`crypto.randomUUID()` assigned at creation), not the index.
+- [x] Message list keys become stable ids (`crypto.randomUUID()` assigned at creation), not the index.
 - [ ] `make typecheck-ui`, `make ui-test`, full Playwright (delete, clear-all, sign-in, a11y, keyboard).
 
 #### T6.4 UI: contract types from the contract (R-36) — **ADR** (dev dependency)
-- [ ] `make gen` writes `interfaces/analyst-ui/contract/chat.schema.json` from
+- [x] `make gen` writes `interfaces/analyst-ui/contract/chat.schema.json` from
       `ChatRequest/ChatResponse/ChatProgressEvent/ModelsResponse/ConversationDeleteResponse.model_json_schema()`.
-- [ ] `npm run gen:types` (`json-schema-to-typescript`, dev dependency) writes
+- [x] `npm run gen:types` (`json-schema-to-typescript`, dev dependency) writes
       `src/contract.generated.ts`; `types.ts` re-exports from it and keeps only UI-only types
       (`Conversation`, `ChatMessage`, `PendingMessage`).
-- [ ] A vitest test regenerates in memory and fails if the committed file differs.
+- [x] A vitest test regenerates in memory and fails if the committed file differs.
 
 ### Phase 7 — Additive contract changes (behaviour-affecting; gated by `make eval` + `make gate`)
 

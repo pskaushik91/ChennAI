@@ -14,7 +14,9 @@
  * the Playwright fixture imports SESSION_KEY from here rather than duplicating the literal.
  */
 
-export const SESSION_KEY = "chennai.session.v1";
+import { KEYS, read, remove, write } from "./storage";
+
+export const SESSION_KEY = KEYS.session;
 
 const DEMO_USERNAME = "test";
 const DEMO_PASSWORD = "test";
@@ -26,11 +28,7 @@ const DEMO_PASSWORD = "test";
 export const DEMO_CREDENTIALS = { username: DEMO_USERNAME, password: DEMO_PASSWORD };
 
 export function isAuthenticated(): boolean {
-  try {
-    return sessionStorage.getItem(SESSION_KEY) === "1";
-  } catch {
-    return false; // storage blocked (private mode, embedded frame) — treat as signed out
-  }
+  return read(sessionStorage, SESSION_KEY) === "1"; // blocked storage reads as signed out
 }
 
 /**
@@ -39,11 +37,7 @@ export function isAuthenticated(): boolean {
  */
 export function signIn(username: string, password: string): boolean {
   if (username !== DEMO_USERNAME || password !== DEMO_PASSWORD) return false;
-  try {
-    sessionStorage.setItem(SESSION_KEY, "1");
-  } catch {
-    /* storage unavailable — the caller still proceeds, it just won't survive a reload */
-  }
+  write(sessionStorage, SESSION_KEY, "1"); // unavailable storage: proceeds, won't survive a reload
   return true;
 }
 
@@ -52,9 +46,5 @@ export function signIn(username: string, password: string): boolean {
  * partition, so treating sign-out as a data boundary would misrepresent what the gate does.
  */
 export function signOut(): void {
-  try {
-    sessionStorage.removeItem(SESSION_KEY);
-  } catch {
-    /* storage unavailable — nothing to clear */
-  }
+  remove(sessionStorage, SESSION_KEY);
 }
