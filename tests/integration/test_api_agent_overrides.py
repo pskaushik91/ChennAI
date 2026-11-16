@@ -231,3 +231,23 @@ def test_max_iters_is_saved_sparsely_and_only_on_specialists(store) -> None:
     assert limmon["override"]["max_iters"] == 2 and limmon["max_iters_limit"] == 8
     r = _put(client, "orchestrator", {"max_iters": 2}, rev=body["revision"])
     assert r.status_code == 422 and "max tool iterations" in r.json()["error"]["message"]
+
+
+def test_a_specialist_can_be_switched_off_but_not_the_orchestrator(store) -> None:
+    """P83: only "off" is stored; on is the default."""
+    client, _ = _client(store)
+    body = _put(client, "limmon", {"enabled": True}).json()
+    assert next(n for n in body["nodes"] if n["name"] == "limmon")["override"] is None
+    body = _put(client, "limmon", {"enabled": False}, rev=body["revision"]).json()
+    assert next(n for n in body["nodes"] if n["name"] == "limmon")["override"]["enabled"] is False
+    r = _put(client, "orchestrator", {"enabled": False}, rev=body["revision"])
+    assert r.status_code == 422 and "cannot be switched off" in r.json()["error"]["message"]
+
+
+def test_a_switched_off_specialist_answers_with_a_limitation_and_a_stamp(store) -> None:
+    client, llm = _client(store)
+    _put(client, "limmon", {"enabled": False})
+    r = client.post("/api/v1/chat", json={"message": LIMMON_QUESTION}).json()
+    assert "switched off in the agent configuration" in r["error_state"]["message"]
+    assert r["agent_config"]["edited_agents"] == ["limmon"]
+    assert not any(c["messages"][0]["content"].startswith(_limmon_prefix()) for c in llm.calls)

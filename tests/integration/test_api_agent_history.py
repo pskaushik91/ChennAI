@@ -163,3 +163,23 @@ def test_an_unreadable_store_is_503_for_history_and_revert() -> None:
               _revert(client, 1, 0)):
         assert r.status_code == 503 and r.json()["error"]["code"] == "UPSTREAM_UNAVAILABLE"
         assert "corrupt" not in r.text
+
+
+def test_a_revert_keeps_settings_that_still_fit(store) -> None:
+    """P83: max tool iterations and on/off survive a revert like any other edit."""
+    client = _client(store)
+    _put(client, "limmon", {"max_iters": 2, "enabled": False}, 0)
+    client.delete("/api/v1/agents", params={"expected_revision": 1})
+    r = _revert(client, 1, 2)
+    assert r.status_code == 200 and r.json()["adjusted_agents"] == []
+    assert _saved(r.json())["limmon"]["max_iters"] == 2
+    assert _saved(r.json())["limmon"]["enabled"] is False
+
+
+def test_a_revert_drops_a_max_iters_past_todays_limit(store) -> None:
+    store.save(AgentConfigDocument(agents={"limmon": AgentOverride(max_iters=20, enabled=False)}),
+               0, "save", ["limmon"])
+    r = _revert(_client(store), 1, 1)
+    assert r.json()["adjusted_agents"] == ["limmon"]
+    assert _saved(r.json())["limmon"]["max_iters"] is None
+    assert _saved(r.json())["limmon"]["enabled"] is False

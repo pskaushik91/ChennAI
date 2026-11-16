@@ -84,6 +84,7 @@ def _specialist_node(info: roster.AgentInfo, spec: AgentSpec, described: Mapping
                      max_extra_instruction_chars=EXTRA_INSTRUCTION_CHARS,
                      tools=_specialist_tools(spec, described), keywords=list(info.keywords),
                      max_iters=spec.max_iters, max_iters_limit=MAX_ITERS_LIMIT,
+                     enabled_editable=True,
                      timeout_seconds=settings.timeouts.specialist)
 
 
