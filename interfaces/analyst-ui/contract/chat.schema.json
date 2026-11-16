@@ -206,6 +206,11 @@
           "default": null,
           "description": "The model the agent runs on with no edits, or null when unconfigured."
         },
+        "enabled_editable": {
+          "default": false,
+          "description": "Whether this agent may be switched off.",
+          "type": "boolean"
+        },
         "keywords": {
           "items": {
             "type": "string"
@@ -247,7 +252,20 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The code default data-loop bound."
+        },
+        "max_iters_limit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Highest max tool iterations a saved edit may set (from 1); null = not editable."
         },
         "model_editable": {
           "type": "boolean"
@@ -311,6 +329,7 @@
         "max_extra_instruction_chars",
         "tools",
         "keywords",
+        "enabled_editable",
         "modified"
       ],
       "title": "AgentNode",

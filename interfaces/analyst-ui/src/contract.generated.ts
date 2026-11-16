@@ -87,6 +87,10 @@ export interface AgentNode {
    * The model the agent runs on with no edits, or null when unconfigured.
    */
   default_model?: string | null;
+  /**
+   * Whether this agent may be switched off.
+   */
+  enabled_editable: boolean;
   keywords: string[];
   kind: "orchestrator" | "specialist" | "evaluator";
   label: string;
@@ -99,7 +103,14 @@ export interface AgentNode {
    */
   max_extra_instruction_chars: number;
   max_extra_instructions: number;
+  /**
+   * The code default data-loop bound.
+   */
   max_iters?: number | null;
+  /**
+   * Highest max tool iterations a saved edit may set (from 1); null = not editable.
+   */
+  max_iters_limit?: number | null;
   model_editable: boolean;
   modified: boolean;
   /**

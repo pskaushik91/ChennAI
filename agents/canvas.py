@@ -22,6 +22,7 @@ from chennai_platform.shared.settings import Settings
 
 from agents import roster
 from agents._runtime import AgentSpec
+from agents._runtime.spec import MAX_ITERS_LIMIT
 from agents._runtime.tools import calculator_tool, resolve_tool
 from agents.domain.persona import EXTRA_INSTRUCTION_CHARS, MAX_EXTRA_INSTRUCTIONS, SECTION_LIMITS
 from agents.domain.tool_names import tool_source_label
@@ -82,7 +83,8 @@ def _specialist_node(info: roster.AgentInfo, spec: AgentSpec, described: Mapping
                      max_extra_instructions=MAX_EXTRA_INSTRUCTIONS,
                      max_extra_instruction_chars=EXTRA_INSTRUCTION_CHARS,
                      tools=_specialist_tools(spec, described), keywords=list(info.keywords),
-                     max_iters=spec.max_iters, timeout_seconds=settings.timeouts.specialist)
+                     max_iters=spec.max_iters, max_iters_limit=MAX_ITERS_LIMIT,
+                     timeout_seconds=settings.timeouts.specialist)
 
 
 def _orchestrator_node(model: str) -> AgentNode:

@@ -114,3 +114,43 @@ def test_the_orchestrator_rules_carry_a_no_advice_line() -> None:
     from agents.domain.persona import READ_ONLY_RULE
 
     assert READ_ONLY_RULE in prompts.SYNTHESIS_RULES and READ_ONLY_RULE in prompts.ENRICH_RULES
+
+
+class _AlwaysCallsATool(_RecordingLLM):
+    """Asks for a tool on every call, so only the iteration bound ends the data loop."""
+
+    async def _create(self, **kwargs: Any) -> SimpleNamespace:
+        self.calls.append(kwargs)
+        call = SimpleNamespace(id=f"t{len(self.calls)}", type="function",
+                               function=SimpleNamespace(name="no_such_tool", arguments="{}"))
+        msg = SimpleNamespace(content=None, tool_calls=[call])
+        return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
+
+
+@pytest.mark.parametrize("saved, rounds", [(1, 1), (3, 3), (None, 5)])
+async def test_a_saved_max_iters_bounds_the_data_loop(saved, rounds) -> None:
+    """P83: the saved bound replaces the spec's (5) for the data loop only."""
+    llm = _AlwaysCallsATool()
+    overrides = {"limmon": AgentOverride(max_iters=saved)} if saved else {}
+    await run_agent(load_agent_module("limmon").build_spec(),
+                    TurnRequest.build("Which limits are in breach?", overrides=overrides), _ctx(llm))
+    assert len(llm.calls) == rounds
+
+
+async def test_narration_keeps_its_own_bound(monkeypatch) -> None:
+    """A saved max_iters bounds the data loop only; narration's tool loop keeps NARRATION_ITERS."""
+    from agents._runtime import narration
+    from agents._runtime.tool_loop import LoopOutcome
+
+    seen: list[int] = []
+
+    async def loop(llm: Any, *, model: str, messages: list[dict], spec: Any) -> LoopOutcome:
+        seen.append(spec.max_iters)
+        return LoopOutcome(text="narrated", messages=messages, exhausted=False)
+
+    monkeypatch.setattr(narration, "run_tool_loop", loop)
+    request = TurnRequest.build("q", overrides={"limmon": AgentOverride(max_iters=1)})
+    await narration.narrate(load_agent_module("limmon").build_spec(), request,
+                            _ctx(_RecordingLLM()), "m",
+                            narration.Grounding(data={}, resolutions={}, warnings=[]), [])
+    assert seen == [narration.NARRATION_ITERS]

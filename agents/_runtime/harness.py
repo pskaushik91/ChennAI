@@ -58,7 +58,8 @@ async def run_agent(spec: AgentSpec, request: TurnRequest, ctx: RunContext,
     turn = _Turn(guard=guard or ToolFirstGuard(), resolutions=dict(request.resolved_entities))
     model = ctx.model_for(spec.name, request)
     messages = _build_messages(spec, request)
-    turn.final_text = await _run_data_loop(spec, ctx, model, messages, turn)
+    turn.final_text = await _run_data_loop(spec, ctx, model, messages, turn,
+                                           _max_iters(spec, request))
     built = _assemble(spec, turn)
     narrative = await _narrative_for(spec, request, ctx, model, built, turn)
     return _to_result(spec, ctx, built, narrative, turn)
@@ -91,12 +92,18 @@ def _build_messages(spec: AgentSpec, request: TurnRequest) -> list[dict]:
             {"role": "user", "content": request.question}]
 
 
+def _max_iters(spec: AgentSpec, request: TurnRequest) -> int:
+    """The data loop's bound: a saved edit (P83), else the spec's. Narration keeps its own."""
+    override = request.override_for(spec.name)
+    return (override.max_iters if override else None) or spec.max_iters
+
+
 async def _run_data_loop(spec: AgentSpec, ctx: RunContext, model: str, messages: list[dict],
-                         turn: _Turn) -> str:
+                         turn: _Turn, max_iters: int) -> str:
     tools = [resolve_tool().descriptor,
              *to_openai_tools(await ctx.gateway.list_tools(spec.name), spec.gateway_tool_names)]
     outcome = await run_tool_loop(ctx.llm, model=model, messages=messages, spec=LoopSpec(
-        tools=tools, dispatch=_data_dispatch(spec, ctx, turn), max_iters=spec.max_iters,
+        tools=tools, dispatch=_data_dispatch(spec, ctx, turn), max_iters=max_iters,
         finalize_on_exhaustion=False))
     return outcome.text
 

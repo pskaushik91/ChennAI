@@ -78,7 +78,11 @@ class AgentNode(BaseModel):
     max_extra_instruction_chars: int = Field(0, description="Longest added instruction accepted.")
     tools: list[ToolInfo]
     keywords: list[str]
-    max_iters: Optional[int] = None
+    max_iters: Optional[int] = Field(None, description="The code default data-loop bound.")
+    max_iters_limit: Optional[int] = Field(
+        None, description="Highest max tool iterations a saved edit may set (from 1); null = not editable."
+    )
+    enabled_editable: bool = Field(False, description="Whether this agent may be switched off.")
     timeout_seconds: Optional[float] = None
     override: Optional[AgentOverride] = Field(None, description="Saved edits for this node.")
     modified: bool = False

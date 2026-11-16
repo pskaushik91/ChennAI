@@ -13,7 +13,8 @@ function specialist(name: string, label: string, tools: AgentNode["tools"]): Age
       { id: "out_of_scope", label: "Out of scope", text: "Everything else.", editable: true, max_chars: 300 },
     ],
     locked_rules: ["Fetch with a tool before stating any figure.", "Never approve a limit change."],
-    max_extra_instructions: 5, max_extra_instruction_chars: 240, tools, keywords: [name], max_iters: 5, timeout_seconds: 90,
+    max_extra_instructions: 5, max_extra_instruction_chars: 240, tools, keywords: [name], max_iters: 5, max_iters_limit: 8,
+    enabled_editable: true, timeout_seconds: 90,
     override: null, modified: false,
   };
 }
@@ -46,7 +47,8 @@ export const CANVAS: AgentCanvasResponse = {
       ],
       locked_rules: ["Use every figure exactly as written."], max_extra_instructions: 0, max_extra_instruction_chars: 0,
       tools: [{ name: "atlatica_get_lineage", kind: "knowledge", source_system: "Atlatica", description: "Trace a figure." }],
-      keywords: [], max_iters: null, timeout_seconds: null, override: null, modified: false,
+      keywords: [], max_iters: null, max_iters_limit: null, enabled_editable: false,
+      timeout_seconds: null, override: null, modified: false,
     },
     ...SPECIALISTS,
     {
@@ -54,7 +56,7 @@ export const CANVAS: AgentCanvasResponse = {
       default_model: "audit-model", model_editable: false,
       prompt_sections: [{ id: "system", label: "Audit prompt", text: "You audit one aspect.", editable: false, max_chars: 21 }],
       locked_rules: [], max_extra_instructions: 0, max_extra_instruction_chars: 0, tools: [], keywords: [], max_iters: null,
-      timeout_seconds: 60, override: null, modified: false,
+      max_iters_limit: null, enabled_editable: true, timeout_seconds: 60, override: null, modified: false,
     },
   ],
 };

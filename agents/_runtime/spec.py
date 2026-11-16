@@ -17,6 +17,8 @@ from .gateway import ToolInvocation
 from .guard import ToolFirstGuard
 
 DEFAULT_ROW_LIST_KEYS: Final = ("items", "snapshots", "rows")
+# The highest data-loop bound a saved Agent Canvas edit may set (P83); the lowest is 1.
+MAX_ITERS_LIMIT: Final = 8
 
 
 @dataclass(frozen=True)
@@ -52,7 +54,7 @@ class AgentSpec:
     # Response keys holding the PRIMARY row collection for the calculator, in preference order.
     # `products` is deliberately absent: it is a breakdown nested inside one record.
     row_list_keys: tuple[str, ...] = DEFAULT_ROW_LIST_KEYS
-    max_iters: int = 5
+    max_iters: int = 5                       # a saved edit may set 1..MAX_ITERS_LIMIT (P83)
     # claims -> the result's risk flag. Domain-supplied (the harness knows no thresholds); None
     # leaves ``AgentResult.severity`` unset.
     severity: Callable[[list[Claim]], str | None] | None = None

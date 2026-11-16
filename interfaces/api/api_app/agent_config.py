@@ -122,11 +122,30 @@ def _extras(node: AgentNode, extras: list[str]) -> list[str]:
     return cleaned
 
 
+def _max_iters(node: AgentNode, value: int | None) -> int | None:
+    if value is None:
+        return None
+    if node.max_iters_limit is None:
+        raise AgentConfigError(f"{node.label} does not accept a max tool iterations setting.")
+    if not 1 <= value <= node.max_iters_limit:
+        raise AgentConfigError(f"Max tool iterations must be between 1 and {node.max_iters_limit}.")
+    return None if value == node.max_iters else value
+
+
+def _enabled(node: AgentNode, value: bool | None) -> bool | None:
+    if value is None:
+        return None
+    if not node.enabled_editable:
+        raise AgentConfigError(f"{node.label} cannot be switched off.")
+    return None if value else False  # on is the default, so only "off" is stored
+
+
 def validate_override(node: AgentNode, override: AgentOverride) -> AgentOverride:
     """``override`` normalised for ``node``, or ``AgentConfigError``. Sparse: a section equal to
-    its default and the default model are dropped as "not overridden"; blank text is refused."""
-    if override.max_iters is not None or override.enabled is not None:
-        raise AgentConfigError(f"{node.label} does not accept that setting.")
+    its default, the default model, the default max tool iterations and "on" are dropped as "not
+    overridden"; blank text is refused."""
+    max_iters = _max_iters(node, override.max_iters)
+    enabled = _enabled(node, override.enabled)
     model = override.model
     if model is not None:
         if not node.model_editable:
@@ -141,7 +160,7 @@ def validate_override(node: AgentNode, override: AgentOverride) -> AgentOverride
                                 extra_instructions=_extras(node, override.prompt.extra_instructions))
         if not (prompt.sections or prompt.extra_instructions):
             prompt = None
-    return AgentOverride(model=model, prompt=prompt)
+    return AgentOverride(model=model, prompt=prompt, max_iters=max_iters, enabled=enabled)
 
 
 def stamp(snapshot: Snapshot, overrides: dict[str, AgentOverride],
@@ -177,9 +196,13 @@ def _fit(node: AgentNode, override: AgentOverride) -> AgentOverride:
     for text in prompt.extra_instructions[: node.max_extra_instructions]:
         kept = _kept(node, AgentOverride(prompt=PromptOverride(extra_instructions=[text])))
         extras.extend(kept.prompt.extra_instructions if kept and kept.prompt else [])
+    max_iters = _kept(node, AgentOverride(max_iters=override.max_iters))
+    enabled = _kept(node, AgentOverride(enabled=override.enabled))
     return validate_override(node, AgentOverride(
         model=model.model if model else None,
-        prompt=PromptOverride(sections=sections, extra_instructions=extras)))
+        prompt=PromptOverride(sections=sections, extra_instructions=extras),
+        max_iters=max_iters.max_iters if max_iters else None,
+        enabled=enabled.enabled if enabled else None))
 
 
 def reconcile(nodes: list[AgentNode], document: AgentConfigDocument) -> tuple[AgentConfigDocument, list[str]]:

@@ -159,7 +159,8 @@ def test_an_unreadable_store_answers_on_defaults_and_refuses_saves() -> None:
     ({"prompt": {"extra_instructions": ["One."] * 6}}, "at most 5"),
     ({"prompt": {"extra_instructions": ["y" * 241]}}, "241"),
     ({"model": "not-a-model"}, "allowed"),
-    ({"max_iters": 3}, "setting"),
+    ({"max_iters": 0}, "between 1 and 8"),
+    ({"max_iters": 9}, "between 1 and 8"),
 ])
 def test_bad_input_is_422_without_echoing_it(store, override, fragment) -> None:
     client, _ = _client(store)
@@ -217,3 +218,16 @@ def test_an_unknown_section_key_is_never_echoed(store) -> None:
     client, _ = _client(store)
     r = _put(client, "limmon", {"prompt": {"sections": {"SECRET-PROMPT-TEXT": "x"}}})
     assert r.status_code == 422 and "SECRET-PROMPT-TEXT" not in r.text
+
+
+def test_max_iters_is_saved_sparsely_and_only_on_specialists(store) -> None:
+    """P83: 1–8 on a specialist; its default is "not overridden"; the orchestrator has no loop."""
+    client, _ = _client(store)
+    default = load_agent_module("limmon").build_spec().max_iters
+    body = _put(client, "limmon", {"max_iters": default}).json()
+    assert next(n for n in body["nodes"] if n["name"] == "limmon")["override"] is None
+    body = _put(client, "limmon", {"max_iters": 2}, rev=body["revision"]).json()
+    limmon = next(n for n in body["nodes"] if n["name"] == "limmon")
+    assert limmon["override"]["max_iters"] == 2 and limmon["max_iters_limit"] == 8
+    r = _put(client, "orchestrator", {"max_iters": 2}, rev=body["revision"])
+    assert r.status_code == 422 and "max tool iterations" in r.json()["error"]["message"]
