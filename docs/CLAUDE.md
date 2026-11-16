@@ -57,6 +57,10 @@ These apply project-wide and cannot be loosened by a document:
 - **Limit monitoring is NOT in that set.** LimMon is a fully implemented component — a running
   simulator on port 8103, `limits.*` gateway tools, and its own specialist agent (decision **P44**).
   Never list it as an out-of-scope governance concept.
+- **An Agent Canvas save is a user-initiated configuration change** (**P81**): a person edits an
+  agent's model or prompt wording and confirms it. It is not an agent write, not business data, and
+  touches no source system; agents stay read-only. Because there is no authentication, anyone who
+  can reach the API can make it; `agent_config_writable = false` switches it off per deployment.
 - **Scoping is not security.** The gateway's per-agent tool scoping guards against accidental
   out-of-scope tool use by an agent loop; caller identity is self-declared. Never describe it as a
   security control.

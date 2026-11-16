@@ -22,8 +22,9 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=4000)
     conversation_id: Optional[str] = None
     history: Optional[list[ChatTurn]] = None
-    # Phase 3 (P29): per-agent model selection, request-scoped (never persisted server-side).
-    # The allowlist is enforced at the API boundary so the contract stays transport-neutral.
+    # P29: per-agent model selection for one request. The UI no longer sends it — model choice is
+    # saved server-side in the Agent Canvas (P81) — but tests and scripts still do, and it wins over
+    # a saved choice. The allowlist is enforced at the API boundary.
     agent_models: Optional[dict[str, str]] = Field(
         None,
         description="Agent name → model override for this request (orchestrator + specialists).",
@@ -118,11 +119,9 @@ class ChatResponse(BaseModel):
 class ModelsResponse(BaseModel):
     """What models are in play for this deployment (P59).
 
-    Exists so the UI's model pane can name the independent evaluator without hard-coding a model
-    name in source (root §4) — the evaluator's model is configuration, and it changes with the
-    deployment. Only the evaluator's model is exposed here: the answering models the user selects
-    are already the fixed `ALLOWED_MODELS` allowlist the UI knows, and no key or endpoint appears
-    here. Each agent's answering default is served by ``GET /api/v1/agents`` instead (P80).
+    Lets a client name the independent evaluator without hard-coding a model name in source
+    (root §4). The UI's Models pane that read it was replaced by the Agent Canvas (P81), which
+    reads ``GET /api/v1/agents`` instead; this route stays for scripts. No key or endpoint here.
     """
 
     selectable: list[str] = Field(

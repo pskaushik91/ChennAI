@@ -10,7 +10,7 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
  * `window.confirm` stays banned here as it is there. But this action needs a sentence of
  * explanation that will not fit in a 232px row, and it is not scoped to any one row, so it takes
  * the app's existing modal chrome (`.arch-overlay` / `.arch-modal`) and `useFocusTrap` — the same
- * pair behind the grounding audit and the model pane, so the three cannot drift apart.
+ * pair behind the grounding audit and the Agent Canvas, so they cannot drift apart.
  *
  * As in the row confirm, focus lands on Cancel and never on the destructive button, and Escape
  * (handled by the trap) cancels.

@@ -8,8 +8,8 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P80 — a read-only Agent Canvas: `GET /api/v1/agents` serves every agent's model, prompt parts, locked rules and tools.
-- **Agent Canvas:** `AGENT_CANVAS_IMPLEMENTATION_PLAN.md` Phase 1 (read-only) done (P80); Phases 2–4 (saved editing, history, extra settings) not started.
+- **Latest recorded decision:** P81 — Agent Canvas saved editing: server-wide edits in an `agentconfig/` store, applied per turn; the canvas replaces the Models pane.
+- **Agent Canvas:** `AGENT_CANVAS_IMPLEMENTATION_PLAN.md` Phases 1–2 done (P80 read-only, P81 saved editing); Phases 3–4 (history and revert, extra settings) not started. Run `make agent-config-reset` before live acceptance.
 - **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. The main LLM now goes through OpenRouter, set in `.env` (P78).
 - **Open external blockers:** none. Live checks run on OpenRouter from `.env` (P78).
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
@@ -62,6 +62,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-8 — OpenRouter is the configured provider | — | `P78` |
 | Post-Phase-8 — Display names resolve; one matching rule for both resolvers | — | `P79` |
 | Post-Phase-4 — Agent Canvas, read-only | — | `P80` |
+| Post-Phase-4 — Agent Canvas saved editing | — | `P81` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1419,6 +1420,25 @@ Model, Prompt, Tools and Settings tabs, read-only. Verified with the stack up: `
 grounding-wording finding was resolved by keeping the plan; T2.3 gained one item, a locked no-advice
 line for the orchestrator's synthesis and enrichment rules.
 Details in **P80**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — Agent Canvas saved editing (P81)
+
+Phase 2 of `AGENT_CANVAS_IMPLEMENTATION_PLAN.md`. A new `agentconfig/` component stores saved agent
+edits as append-only libSQL revisions; the API loads them once per turn, validates writes
+(`PUT`/`DELETE /api/v1/agents…`, 409 on a stale revision, 403 when switched off) and hands them to the
+agents as `TurnRequest.overrides`, so agents still read no store. Specialists recompose their prompt
+from edited parts; the orchestrator replaces only editable heads, and its synthesis and enrichment
+rules gained a locked no-advice line (two snapshots regenerated, deliberately). The canvas now edits
+model, prompt sections and added instructions with confirm dialogs, and replaces the Models pane;
+answers under edits carry a "Custom agent configuration" chip. `make gate` fails fast while edits are
+saved. Verified with the stack up: `make lint`, `make test-structure` 21, `make test` 726 passed / 1
+skipped, `make eval` 84, `make eval-fast` 54, `make gen-check`, `make typecheck-ui`, `make ui-test`
+156, Playwright 55/55. Live on `gpt-5.4-nano` via OpenRouter: `make gate` 7/7 on two reruns after one
+S18 trend failure, and one edited LimMon turn that carried the stamp and kept its BREACH severity.
+Details in **P81**.
 
 ### External blockers
 - None.

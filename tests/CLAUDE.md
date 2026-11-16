@@ -110,6 +110,9 @@ The full acceptance run, owned here and pointed to from the root `CLAUDE.md`:
 3. Verify source-system REST APIs, Atlatica ingestion/retrieval, MCP tool discovery and execution,
    every specialist, and orchestrator synthesis.
 4. Run the full contract, integration, end-to-end, and evaluation suites.
+4a. Reset the agent configuration (`make agent-config-reset`): saved Agent Canvas edits persist
+    across runs and change answers, so the live tiers run on the code defaults (P81). `make gate`
+    fails fast when any agent is edited.
 5. Run live, bounded end-to-end smoke tests using the configured model, on fictional data only.
 6. Open the chat webpage and use browser automation (prefer Playwright) to verify real user-facing
    behaviour.

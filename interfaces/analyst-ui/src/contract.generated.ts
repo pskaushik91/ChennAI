@@ -452,11 +452,9 @@ export interface ConversationDeleteResponse {
 /**
  * What models are in play for this deployment (P59).
  *
- * Exists so the UI's model pane can name the independent evaluator without hard-coding a model
- * name in source (root §4) — the evaluator's model is configuration, and it changes with the
- * deployment. Only the evaluator's model is exposed here: the answering models the user selects
- * are already the fixed `ALLOWED_MODELS` allowlist the UI knows, and no key or endpoint appears
- * here. Each agent's answering default is served by ``GET /api/v1/agents`` instead (P80).
+ * Lets a client name the independent evaluator without hard-coding a model name in source
+ * (root §4). The UI's Models pane that read it was replaced by the Agent Canvas (P81), which
+ * reads ``GET /api/v1/agents`` instead; this route stays for scripts. No key or endpoint here.
  *
  * This interface was referenced by `ChatContract`'s JSON-Schema
  * via the `definition` "ModelsResponse".

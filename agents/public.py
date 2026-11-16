@@ -44,7 +44,7 @@ __all__ = [
     "preload_all",
 ]
 
-# Agents whose model may be overridden per request (orchestrator + the six specialists, P29).
+# Agents whose model may be chosen (orchestrator + the six specialists): per request (P29) or saved (P81).
 MODEL_SELECTABLE_AGENTS: frozenset[str] = model_selectable_agents()
 
 _PROBE_AGENT = "nse-stress"

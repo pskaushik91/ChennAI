@@ -574,19 +574,19 @@ reuse the chrome of `ClearAllDialog.tsx`); delete `components/ModelPane.tsx` and
 `agents/CLAUDE.md`, `platform/CLAUDE.md`, `docs/CLAUDE.md` (governance: the canvas write is a
 user-initiated configuration change, not an agent write and not business data),
 `docs/architecture/decisions.md`, `docs/implementation-status.md`; extend `e2e/agent-canvas.spec.ts`.
-- [ ] `live_smoke.py` reads `GET /api/v1/agents` first, prints the revision, and **fails fast when
+- [x] `live_smoke.py` reads `GET /api/v1/agents` first, prints the revision, and **fails fast when
       any node is modified** unless `--allow-agent-config` is passed; the acceptance report states
       the revision beside the model actually used.
-- [ ] `tests/CLAUDE.md`: add "reset the agent configuration (`make agent-config-reset`)" to the
+- [x] `tests/CLAUDE.md`: add "reset the agent configuration (`make agent-config-reset`)" to the
       acceptance checklist before the live tiers.
-- [ ] Playwright: edit LimMon's goal → confirm → node shows "Edited" → ask a LimMon question →
+- [x] Playwright: edit LimMon's goal → confirm → node shows "Edited" → ask a LimMon question →
       the answer carries the chip → Reset → chip gone on the next answer. The spec resets the
       config in `beforeEach` and `afterEach` through the API. axe clean with the editor open.
-- [ ] Decision record (next number): the store and its ownership; root rule 9 amended; server-wide
+- [x] Decision record (next number): the store and its ownership; root rule 9 amended; server-wide
       saved edits **supersede P29's** session-scoped selection and reset-on-New-chat; model choice
       gains a runtime home bounded by P61's committed allowlist; the no-auth exposure and the
       read-only switch; the narrative-wording risk from §1; UI requirement 8 rewritten.
-- [ ] Phase gate: everything in the Phase 1 gate, plus `make eval`, one live turn with an edited
+- [x] Phase gate: everything in the Phase 1 gate, plus `make eval`, one live turn with an edited
       prompt through the configured model (`make gate` after a reset; then one manual edited turn),
       and the full Playwright suite.
 

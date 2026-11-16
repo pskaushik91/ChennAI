@@ -33,6 +33,13 @@ def require_stack() -> dict[str, Any]:
     return health
 
 
+def get_agent_canvas() -> dict[str, Any]:
+    """``GET /api/v1/agents`` — the saved Agent Canvas configuration this run will answer under."""
+    resp = httpx.get(f"{api_base()}/api/v1/agents", timeout=30.0)
+    resp.raise_for_status()
+    return resp.json()
+
+
 def post_chat_raw(payload: dict[str, Any], timeout: float) -> httpx.Response:
     """``POST /api/v1/chat``, returning the response (for status and raw-text leak checks)."""
     return httpx.post(f"{api_base()}/api/v1/chat", json=payload, timeout=timeout)

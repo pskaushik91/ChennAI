@@ -6,8 +6,8 @@ const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabi
  * Accessibility plumbing shared by modal dialogs (P34/WS4): move focus inside on open, keep Tab
  * within the dialog, and close on Escape. Focus returns to the trigger via the parent's onClose.
  *
- * Extracted from ModelPane, which had the only real implementation of this in the app, and used
- * by ModelPane and the grounding-audit dialog — one copy, so the two cannot drift apart. The
+ * Extracted from the former Models pane, and used by the grounding audit, the clear-all dialog and
+ * the Agent Canvas with its confirm dialog — one copy, so they cannot drift apart. The
  * remaining overlays still hand-roll their own Escape handler and were left alone.
  *
  * The keydown listener is registered in the CAPTURE phase and stops propagation on Escape, so a

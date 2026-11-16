@@ -203,8 +203,9 @@ the one emitter) and `prompts.py`.
   the grounding audit once, after whichever pipeline step answered (P58). `synthesis.merge` and the
   single-domain path record `agents_consulted` before `r.agent = "orchestrator"` erases which
   specialist ran. `evaluator=None` leaves `evaluation` null on every turn.
-- Per-agent model selection (`agent_models`, P29) is threaded from the request to each specialist and
-  to the orchestrator's own classify/synthesis calls.
+- Each agent's model comes from `ctx.model_for(agent, request)`: a request `agent_models` entry (P29,
+  kept for tests and scripts), then the agent's saved Agent Canvas edit, then the default (P81). The
+  API hands saved edits in as `TurnRequest.overrides`; no agent reads a store.
 
 ## Interfaces
 Each agent: input = task/question plus resolved entities and context; output = the agent-result

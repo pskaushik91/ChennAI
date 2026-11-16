@@ -42,10 +42,18 @@ one turn is `chat_service.handle_chat`. Module map and test seeding: **P71**.
   store failure is logged by exception type and returned as `deleted=false` at 200, per the
   memory-failure rule below. Only a malformed id is `VALIDATION_ERROR`.
 - `GET /api/v1/agents` — the Agent Canvas (P80): `AgentCanvasResponse` with the orchestrator, the six
-  specialists and the evaluator, each with its model, prompt sections, locked rules, tools and
-  settings, from `agents.public.describe_agents`. Read-only in this phase (`revision=0`,
-  `writable=false`); an unconfigured API is 503 `UPSTREAM_UNAVAILABLE`, a failure building the
-  nodes 500 `INTERNAL_ERROR`. It shows answering models
+  specialists and the evaluator, each with its model, prompt sections, locked rules, tools,
+  settings and saved edits (`override`, `modified`), from `agents.public.describe_agents`, plus the
+  configuration `revision`, `writable` and `store_available`. An unconfigured API is 503
+  `UPSTREAM_UNAVAILABLE`, a failure building the nodes 500 `INTERNAL_ERROR`.
+- `PUT /api/v1/agents/{agent}` (`AgentConfigUpdate`, replaces that agent's whole override),
+  `DELETE /api/v1/agents/{agent}?expected_revision=N` and `DELETE /api/v1/agents?expected_revision=N`
+  (P81). Validated in `api_app/agent_config.py` against the agent's node; a stale revision is 409
+  `CONFLICT`, writes switched off 403 `READ_ONLY`, bad input 422 — never echoing submitted text —
+  and an unavailable store 503. Each chat turn loads the saved configuration **once**, hands it to
+  the agents as `TurnRequest.overrides` (a saved model no longer allowed falls back to the
+  default), and stamps the answer with `agent_config` when an edit took part. An unreadable store
+  degrades to code defaults and is deliberately **not** a `/ready` check. It shows answering models
   and prompt text by design; never a key, base URL, tool result or stack trace.
 - **Refuse to return a response missing mandatory provenance fields** — contract validation on the way
   out is this component's grounding duty. Pass orchestrator results through faithfully; never
@@ -103,9 +111,9 @@ gradient buttons, no panels/cards with a single accent border down one side.**
    graph — P49). **Clear all chats** is a pinned sidebar footer control confirming in a modal
    — the `window.confirm` ban and the focus-lands-on-Cancel rule hold there too — that purges every
    conversation through the same idempotent per-conversation `DELETE` (there is no bulk route) and
-   leaves **exactly one** fresh conversation, never zero (P62); a model pane listing the
-   orchestrator + 6 specialists letting the user pick
-   any model `GET /api/v1/models` lists, per agent, sent per request as `agent_models` (P29, P50, P61).
+   leaves **exactly one** fresh conversation, never zero (P62). Model choice is **not** per request
+   any more: it is saved per agent, server-wide, in the Agent Canvas (requirement 13; P81
+   supersedes P29's session-scoped pane), and the UI never sends `agent_models`.
 9. **Accessibility (P34/WS4):** zero serious/critical axe violations, full keyboard operability,
    `aria-live` streaming updates, managed focus — while preserving the brand look. This covers every
    interactive state, including the sign-in gate and the open delete-confirm row.
@@ -125,9 +133,17 @@ gradient buttons, no panels/cards with a single accent border down one side.**
     chrome, `useFocusTrap`, Escape closes, focus returns to the button) showing the agent hierarchy
     as a nested `<ul aria-label="Agent hierarchy">` of toggle buttons named "{label}, {kind}, model
     {model}", with connectors as one `aria-hidden` SVG measured from the DOM, and an inspector with
-    Model · Prompt · Tools · Settings tabs (the `AboutHub` ARIA tabs model). Read-only for now. Canvas
-    state markers are **blue**: amber, red and gray stay reserved for risk and limitation badges, so
-    kind labels are plain text, not badges. Loading and error states are never a blank modal.
+    Model · Prompt · Tools · Settings tabs (the `AboutHub` ARIA tabs model). **Editing (P81):** the
+    model (native radios over `selectable_models`), each editable prompt section (a textarea with a
+    live `used / max_chars` counter and Restore default) and up to five added instructions; locked
+    guardrails are listed as not editable. Drafts live in memory only; a save bar offers Discard and
+    "Save for everyone". Save, Reset, Reset all and closing with unsaved drafts all confirm in a
+    dialog whose focus lands on Cancel. A 409 keeps the draft and says someone saved first;
+    `writable=false` disables every input; `store_available=false` shows a banner. Canvas state
+    markers ("Edited", "Unsaved") are **blue**: amber, red and gray stay reserved for risk and
+    limitation badges, so kind labels are plain text. An answer produced under saved edits carries a
+    blue-outline "Custom agent configuration · rev N" chip naming the edited agents in its
+    accessible description and never a model.
 
 ### UI — generated architecture metadata
 The System Architecture and Technical Details overlays are documentation aids that read nothing from
@@ -155,7 +171,7 @@ run with the orchestrator doubled for validation/error mapping, then with the re
 doubled LLM.
 
 UI: `npm run dev` against the stack, vitest component tests (message rendering, provenance block,
-badges, limitation states, model pane, sidebar, sign-in gate), then the Playwright suite covering the
+badges, limitation states, Agent Canvas, sidebar, sign-in gate), then the Playwright suite covering the
 [acceptance checklist](../tests/CLAUDE.md) items 6–16 — polished initial page, grounded S1 answer with provenance in-conversation, breach
 severity clearly presented, cross-domain answer traceable by source, honest limitation, New chat
 resets, axe clean, keyboard-only operable, **zero console errors**, no secrets or raw payloads

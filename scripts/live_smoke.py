@@ -5,7 +5,8 @@ the NSE/Stress agent's tool-first loop with the CONFIGURED model via the real .e
 asserts the answer is grounded and carries provenance. Names the model actually used.
 
 Requires: `make dev-up` (the simulators, gateway and API in config/services.toml) and a valid .env.
-Run: `make gate`  (or: PYTHONPATH=. python scripts/live_smoke.py)
+Run: `make gate`  (or: PYTHONPATH=. python scripts/live_smoke.py). It refuses to run while any
+Agent Canvas edit is saved (P81) unless given ``--allow-agent-config``.
 
 One function per scenario, run in order by ``main`` (T1.4) — the same seven turns and the same
 assertions as before the split, so the live budget in tests/CLAUDE.md is unchanged.
@@ -17,7 +18,7 @@ import json
 import sys
 from typing import Callable
 
-from _api import post_chat, post_chat_raw, require_stack
+from _api import get_agent_canvas, post_chat, post_chat_raw, require_stack
 from chennai_platform.security import redact_text
 from chennai_platform.shared.config import load_config
 
@@ -193,10 +194,23 @@ CHECKS: list[Callable[[], None]] = [
 ]
 
 
+def check_agent_config(allow_edits: bool) -> int:
+    """Acceptance runs on the code defaults (P81): saved Agent Canvas edits persist across runs and
+    change answers, so fail fast when any agent is edited unless ``--allow-agent-config``."""
+    canvas = get_agent_canvas()
+    edited = [n["name"] for n in canvas["nodes"] if n.get("modified")]
+    print(f"  Agent configuration revision {canvas['revision']}; edited agents: {edited or 'none'}")
+    if edited and not allow_edits:
+        _fail("saved agent edits are in place — run `make agent-config-reset` first, or pass "
+              "--allow-agent-config to run under them deliberately")
+    return int(canvas["revision"])
+
+
 def main() -> None:
     cfg = load_config()  # values never printed
     print(f"Phase-1 live gate — configured model: {cfg.openai_model}")
     require_stack()
+    revision = check_agent_config("--allow-agent-config" in sys.argv[1:])
     for check in CHECKS:
         check()
 
@@ -205,7 +219,8 @@ def main() -> None:
           "multi-date utilization trend spanning several reporting dates; ambiguous alias "
           f"clarified with no fabricated figure; and S1 re-run on {LUNA_MODEL} end-to-end.")
     print(f"  Model actually used: {cfg.openai_model} (configured default) "
-          f"and {LUNA_MODEL} for the orchestrator + nse-stress on the final turn.")
+          f"and {LUNA_MODEL} for the orchestrator + nse-stress on the final turn; agent "
+          f"configuration revision {revision}.")
 
 
 if __name__ == "__main__":

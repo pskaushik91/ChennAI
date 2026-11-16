@@ -9,7 +9,7 @@ artifacts, and (through ``make gen``) the UI's ``roster.generated.ts``. The gate
 Three orders are kept as explicit data because each one is observable today: ``ROUTE_ORDER`` is
 keyword-match precedence (and so claim order), ``PROMPT_ORDER`` is the order the router prompt, the
 manifest and the evaluator roster list agents in, and ``ROSTER`` itself is display order (the UI's
-model pane). Collapsing them would change routing and prompt text, so it waits for T8.2.
+Agent Canvas). Collapsing them would change routing and prompt text, so it waits for T8.2.
 
 This module imports nothing first-party, so anything may depend on it. ``module`` is a dotted path
 string, imported lazily by ``agents.load``.
@@ -33,7 +33,7 @@ class AgentInfo:
     module: str                  # importable entry point, e.g. "agents.nse_stress.agent"
 
 
-# Display order (the UI's model pane and the generated artifacts).
+# Display order (the Agent Canvas and the generated artifacts).
 ROSTER: tuple[AgentInfo, ...] = (
     AgentInfo(
         name="nse-stress", label="NSE / Stress",
