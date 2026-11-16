@@ -154,7 +154,7 @@ def test_an_unreadable_store_answers_on_defaults_and_refuses_saves() -> None:
 @pytest.mark.parametrize("override, fragment", [
     (_goal("   "), "empty"),
     (_goal("x" * 901), "901"),
-    ({"prompt": {"sections": {"tone": "Formal."}}}, "tone"),
+    ({"prompt": {"sections": {"tone": "Formal."}}}, "unknown section"),
     (_goal("Bell\x07 rings."), "control"),
     ({"prompt": {"extra_instructions": ["One."] * 6}}, "at most 5"),
     ({"prompt": {"extra_instructions": ["y" * 241]}}, "241"),
@@ -211,3 +211,9 @@ def test_a_brace_in_the_orchestrator_persona_still_answers(store) -> None:
     assert r.json()["agent_config"]["edited_agents"] == ["orchestrator"]
     sent = llm.system_starting("You are ChennAI {not_a_field}.")["messages"][0]["content"]
     assert "{manifest}" not in sent
+
+
+def test_an_unknown_section_key_is_never_echoed(store) -> None:
+    client, _ = _client(store)
+    r = _put(client, "limmon", {"prompt": {"sections": {"SECRET-PROMPT-TEXT": "x"}}})
+    assert r.status_code == 422 and "SECRET-PROMPT-TEXT" not in r.text

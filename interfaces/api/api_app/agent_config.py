@@ -94,7 +94,9 @@ def _sections(node: AgentNode, sections: dict[str, str]) -> dict[str, str]:
     out: dict[str, str] = {}
     for sid, raw in sections.items():
         section = by_id.get(sid)
-        if section is None or not section.editable:
+        if section is None:  # the key is client text: never echo it
+            raise AgentConfigError(f"An unknown section was submitted for {node.label}.")
+        if not section.editable:
             raise AgentConfigError(f"Section '{sid}' of {node.label} is not editable.")
         text = _clean(raw, collapse=collapse, what=f"Section '{sid}'")
         if len(text) > section.max_chars:
