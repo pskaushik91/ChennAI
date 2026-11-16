@@ -197,10 +197,18 @@ def test_writes_switched_off_are_403_and_the_canvas_says_so(store, monkeypatch) 
     assert client.delete("/api/v1/agents", params={"expected_revision": 0}).status_code == 403
 
 
-@pytest.mark.parametrize("agent", ["evaluator", "no-such-agent"])
-def test_the_evaluator_and_unknown_agents_cannot_be_edited(store, agent) -> None:
+def test_an_unknown_agent_cannot_be_edited(store) -> None:
     client, _ = _client(store)
-    assert _put(client, agent, {}).status_code == 422
+    assert _put(client, "no-such-agent", {}).status_code == 422
+
+
+@pytest.mark.parametrize("override", [
+    {"model": "anything"}, {"prompt": {"sections": {"system": "x"}}}, {"max_iters": 2},
+    {"enabled": False},  # this runtime has no evaluator configured, so there is nothing to switch
+])
+def test_the_evaluator_accepts_nothing_but_on_off_when_configured(store, override) -> None:
+    client, _ = _client(store)
+    assert _put(client, "evaluator", override).status_code == 422
 
 
 def test_a_brace_in_the_orchestrator_persona_still_answers(store) -> None:

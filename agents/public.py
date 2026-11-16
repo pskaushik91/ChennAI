@@ -79,9 +79,13 @@ class AgentRuntime:
         return self.ctx_base.default_model
 
     async def run_turn(self, request: TurnRequest, correlation_id: str,
-                       progress: ProgressCallback | None = None) -> AgentResult:
+                       progress: ProgressCallback | None = None, *,
+                       evaluate: bool = True) -> AgentResult:
+        """``evaluate=False`` skips the grounding audit for this turn: the saved agent
+        configuration switched the evaluator off (P83)."""
         ctx = dataclasses.replace(self.ctx_base, correlation_id=correlation_id)
-        return await run_orchestrator(request, ctx, progress=progress, evaluator=self.evaluator,
+        return await run_orchestrator(request, ctx, progress=progress,
+                                      evaluator=self.evaluator if evaluate else None,
                                       manifest=self.manifest)
 
     async def ready(self) -> dict[str, bool]:

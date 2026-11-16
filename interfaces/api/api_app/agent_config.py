@@ -28,6 +28,8 @@ from api_app.deps import AppState
 
 logger = get_logger("chennai-api")
 
+EVALUATOR = "evaluator"  # the grounding evaluator's node name (agents.canvas)
+
 # Any control character except a newline (tabs included: they render unpredictably in a prompt).
 _CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
 _WHITESPACE_RUN = re.compile(r"\s+")
@@ -163,15 +165,24 @@ def validate_override(node: AgentNode, override: AgentOverride) -> AgentOverride
     return AgentOverride(model=model, prompt=prompt, max_iters=max_iters, enabled=enabled)
 
 
+def evaluator_disabled(overrides: dict[str, AgentOverride]) -> bool:
+    """True when the saved configuration switched the grounding evaluator off (P83)."""
+    override = overrides.get(EVALUATOR)
+    return override is not None and override.enabled is False
+
+
 def stamp(snapshot: Snapshot, overrides: dict[str, AgentOverride],
           result: AgentResult) -> AgentConfigStamp | None:
-    """Which saved edits took part in this answer: the orchestrator's (it answers every turn) and
-    those of the specialists it consulted. None when no edit applied."""
+    """Which saved edits took part in this answer: the orchestrator's (it answers every turn),
+    those of the specialists it consulted, and a switched-off evaluator (P83), which marks every
+    answer. None when no edit applied."""
     involved = {"orchestrator", *(a.agent for a in result.agents_consulted)}
     edited = sorted(a for a in involved if a in overrides)
-    if not edited:
+    off = evaluator_disabled(overrides)
+    if not edited and not off:
         return None
-    return AgentConfigStamp(revision=snapshot.revision, edited_agents=edited)
+    return AgentConfigStamp(revision=snapshot.revision, edited_agents=edited,
+                            evaluator_disabled=off)
 
 
 def _kept(node: AgentNode, override: AgentOverride) -> AgentOverride | None:
@@ -214,7 +225,7 @@ def reconcile(nodes: list[AgentNode], document: AgentConfigDocument) -> tuple[Ag
     adjusted: list[str] = []
     for agent, override in document.agents.items():
         node = by_name.get(agent)
-        fitted = _fit(node, override) if node is not None and node.kind != "evaluator" else None
+        fitted = _fit(node, override) if node is not None else None
         if fitted != override:
             adjusted.append(agent)
         if fitted is not None and not is_empty(fitted):

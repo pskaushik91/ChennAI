@@ -129,7 +129,7 @@ def _runtime_recording_requests(seen: list) -> object:
 
     runtime = make_runtime(llm=None, model="m", gateway=_Gateway(), resolver=RegistryResolver())
 
-    async def run_turn(request, correlation_id, progress=None):
+    async def run_turn(request, correlation_id, progress=None, *, evaluate=True):
         seen.append(request)
         return AgentResult(agent="orchestrator", status=AgentStatus.OK, claims=[], warnings=[],
                            limitations=[], correlation_id=correlation_id, narrative="the answer")

@@ -113,7 +113,8 @@ def _evaluator_node(evaluator: EvaluatorDeps | None, settings: Settings) -> Agen
                      purpose=_EVALUATOR_PURPOSE if evaluator else "Not configured for this deployment.",
                      default_model=evaluator.model if evaluator else None, model_editable=False,
                      prompt_sections=[section], locked_rules=[], max_extra_instructions=0,
-                     tools=[], keywords=[], timeout_seconds=settings.timeouts.evaluator)
+                     tools=[], keywords=[], enabled_editable=evaluator is not None,
+                     timeout_seconds=settings.timeouts.evaluator)
 
 
 async def describe_agents(runtime: Any) -> list[AgentNode]:

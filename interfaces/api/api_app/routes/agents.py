@@ -202,7 +202,7 @@ async def save_agent(request: Request, agent: str, body: AgentConfigUpdate,
     try:
         nodes = await _nodes(state)
         node = next((n for n in nodes if n.name == agent), None)
-        if node is None or node.kind == "evaluator":
+        if node is None:
             raise _Refused(422, ErrorCode.VALIDATION_ERROR, "That agent cannot be edited.")
         try:
             override = validate_override(node, body.override)
