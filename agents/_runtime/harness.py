@@ -48,6 +48,7 @@ class _Turn:
     invocations: list[ToolInvocation] = field(default_factory=list)
     resolutions: dict[str, ResolvedEntity] = field(default_factory=dict)  # alias the user typed -> entity
     final_text: str = ""
+    exhausted: bool = False  # the data loop hit its iteration bound without a final answer
 
 
 async def run_agent(spec: AgentSpec, request: TurnRequest, ctx: RunContext,
@@ -58,9 +59,9 @@ async def run_agent(spec: AgentSpec, request: TurnRequest, ctx: RunContext,
     turn = _Turn(guard=guard or ToolFirstGuard(), resolutions=dict(request.resolved_entities))
     model = ctx.model_for(spec.name, request)
     messages = _build_messages(spec, request)
-    turn.final_text = await _run_data_loop(spec, ctx, model, messages, turn,
-                                           _max_iters(spec, request))
-    built = _assemble(spec, turn)
+    bound = _max_iters(spec, request)
+    turn.final_text = await _run_data_loop(spec, ctx, model, messages, turn, bound)
+    built = _cut_short(_assemble(spec, turn), turn, bound)
     narrative = await _narrative_for(spec, request, ctx, model, built, turn)
     return _to_result(spec, ctx, built, narrative, turn)
 
@@ -105,6 +106,7 @@ async def _run_data_loop(spec: AgentSpec, ctx: RunContext, model: str, messages:
     outcome = await run_tool_loop(ctx.llm, model=model, messages=messages, spec=LoopSpec(
         tools=tools, dispatch=_data_dispatch(spec, ctx, turn), max_iters=max_iters,
         finalize_on_exhaustion=False))
+    turn.exhausted = outcome.exhausted
     return outcome.text
 
 
@@ -143,6 +145,23 @@ async def _invoke_gateway(spec: AgentSpec, ctx: RunContext, turn: _Turn, name: s
 
 def _assemble(spec: AgentSpec, turn: _Turn) -> BuiltResult:
     return (spec.result_builder or build_standard_result)(turn.guard, turn.invocations, spec)
+
+
+def _cut_short(built: BuiltResult, turn: _Turn, bound: int) -> BuiltResult:
+    """An exhausted data loop is reported, never absorbed (P83). With nothing grounded it is a
+    FAILED limitation — not the OK "no tool was needed" reply a greeting gets; with something
+    grounded the answer is PARTIAL, because the lookup may have stopped before it finished."""
+    if not turn.exhausted:
+        return built
+    if not built.claims:
+        msg = (f"This specialist reached its limit of {bound} tool rounds before it fetched the "
+               "data, so its part of this answer is missing.")
+        return BuiltResult(AgentStatus.FAILED, warnings=built.warnings,
+                           limitations=[*built.limitations, msg])
+    msg = (f"This specialist reached its limit of {bound} tool rounds, so this part of the answer "
+           "may be incomplete.")
+    return BuiltResult(AgentStatus.PARTIAL, claims=built.claims, warnings=built.warnings,
+                       limitations=[*built.limitations, msg])
 
 
 async def _narrative_for(spec: AgentSpec, request: TurnRequest, ctx: RunContext, model: str,

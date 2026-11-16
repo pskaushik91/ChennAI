@@ -3901,6 +3901,12 @@ review focus 6).
   settings, so a prompt save never clears them; History lists them as fields and now includes the
   evaluator. The Playwright spec that switches agents off runs in its own project after every other
   spec (`playwright.config.ts`), since the state is server-wide.
+- **An exhausted data loop is reported, never absorbed** (grounding review). A low bound makes it
+  normal for the loop to end mid-lookup — e.g. a bound of 1 spent on `resolve_counterparty` — and
+  the harness used to drop `exhausted`, so a turn that grounded nothing read as the OK "no tool was
+  needed" greeting. `harness._cut_short` now makes it `FAILED` with "This specialist reached its
+  limit of N tool rounds before it fetched the data…" when nothing was grounded, and `PARTIAL` with
+  a "may be incomplete" limitation when something was. This applies at the default bound too.
 - **Temperature stays out** (plan decision J): per-model provider quirks (P50) make it unsafe to
   expose as a free setting.
 
@@ -3926,10 +3932,14 @@ review focus 6).
   what makes the limitation honest. Re-routing its questions elsewhere would silently change scope.
 - **No per-agent timeout setting**: timeouts stay in `config/services.toml` (P66) and are read-only
   on the canvas.
-- An edited prompt is not proof of effect: in the live check an added LimMon instruction ("open with
-  'Limit check:'") did not appear, because a single-domain answer's narrative is rewritten by the
-  orchestrator's enrichment (`synthesis.enrich_single`). That is P81 behaviour, recorded here
-  because Phase 4's acceptance exercised it.
+- **A specialist's saved prompt edit does not reach the wording of a grounded answer** (a P81
+  limitation, found by Phase 4's live check). The edit composes the system prompt of the data loop
+  (`harness._base_prompt` → `_build_messages`), so it steers tool choice and conversational
+  replies; but a grounded answer is written by narration, which sends the shared
+  `spec.narration_system` (`agents/_runtime/narration.py::_messages`) and never the edit. Live, an
+  added LimMon instruction ("open with 'Limit check:'") was loaded and stamped but did not appear.
+  Carrying the edit into narration is left undone: it is a change to what the narrator is told
+  about grounded figures, and needs its own decision.
 
 **Verification:** `make lint`; `make test-structure` 21; `make test` 760 passed / 1 skipped;
 `make eval` 84; `make eval-fast` 54; `make gen-check` (8 artifacts); `make typecheck-ui`;

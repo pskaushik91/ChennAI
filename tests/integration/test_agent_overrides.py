@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from chennai_platform.contracts import AgentOverride, PromptOverride
+from chennai_platform.contracts import AgentOverride, AgentStatus, PromptOverride
 
 from agents._runtime import run_agent
 from agents._runtime.context import RunContext, TurnRequest
@@ -132,9 +132,14 @@ async def test_a_saved_max_iters_bounds_the_data_loop(saved, rounds) -> None:
     """P83: the saved bound replaces the spec's (5) for the data loop only."""
     llm = _AlwaysCallsATool()
     overrides = {"limmon": AgentOverride(max_iters=saved)} if saved else {}
-    await run_agent(load_agent_module("limmon").build_spec(),
-                    TurnRequest.build("Which limits are in breach?", overrides=overrides), _ctx(llm))
+    result = await run_agent(load_agent_module("limmon").build_spec(),
+                             TurnRequest.build("Which limits are in breach?", overrides=overrides),
+                             _ctx(llm))
     assert len(llm.calls) == rounds
+    # Exhausted with nothing grounded: an honest limitation, never the OK greeting (P83).
+    assert result.status == AgentStatus.FAILED and result.claims == []
+    assert f"limit of {rounds} tool rounds" in result.limitations[-1]
+    assert result.narrative is None
 
 
 async def test_narration_keeps_its_own_bound(monkeypatch) -> None:
@@ -154,3 +159,52 @@ async def test_narration_keeps_its_own_bound(monkeypatch) -> None:
                             _ctx(_RecordingLLM()), "m",
                             narration.Grounding(data={}, resolutions={}, warnings=[]), [])
     assert seen == [narration.NARRATION_ITERS]
+
+
+class _ResolvesOnly(_RecordingLLM):
+    """A normal first round — resolve the name — that a bound of 1 cuts off before any data."""
+
+    async def _create(self, **kwargs: Any) -> SimpleNamespace:
+        self.calls.append(kwargs)
+        call = SimpleNamespace(id="t1", type="function", function=SimpleNamespace(
+            name="resolve_counterparty", arguments='{"name":"Acme"}'))
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=None,
+                                                                                 tool_calls=[call]))])
+
+
+class _Resolver:
+    def resolve(self, name: str) -> SimpleNamespace:
+        return SimpleNamespace(status="resolved", counterparty_id="CP-0001", candidates=[])
+
+    def display_name(self, cid: str) -> str:
+        return "Demo Co"
+
+
+async def test_a_bound_of_one_that_only_resolved_is_failed_not_a_greeting() -> None:
+    """Grounding review of P83: a resolve-only first round must not read as 'nothing to report'."""
+    llm = _ResolvesOnly()
+    ctx = RunContext(correlation_id="o-1", llm=llm, default_model="m", gateway=_Gateway(),
+                     resolver=_Resolver())
+    result = await run_agent(load_agent_module("limmon").build_spec(),
+                             TurnRequest.build("What is Acme's limit utilisation?",
+                                               overrides={"limmon": AgentOverride(max_iters=1)}), ctx)
+    assert result.status == AgentStatus.FAILED and result.claims == []
+    assert "limit of 1 tool rounds" in result.limitations[-1]
+    assert [t.tool for t in result.tool_calls] == ["resolve_counterparty"]
+
+
+def test_an_exhausted_loop_that_grounded_something_is_partial() -> None:
+    from chennai_platform.contracts import Claim, DataQuality
+
+    from agents._runtime import harness
+    from agents._runtime.guard import ToolFirstGuard
+    from agents._runtime.spec import BuiltResult
+
+    claim = Claim(text="x", source_system="lms", tool="limits.get_breaches", as_of_date="2026-03-31",
+                  data_quality=DataQuality.COMPLETE)
+    turn = harness._Turn(guard=ToolFirstGuard(), exhausted=True)
+    cut = harness._cut_short(BuiltResult(AgentStatus.OK, claims=[claim]), turn, 2)
+    assert cut.status == AgentStatus.PARTIAL and cut.claims == [claim]
+    assert "may be incomplete" in cut.limitations[-1]
+    done = harness._Turn(guard=ToolFirstGuard())
+    assert harness._cut_short(BuiltResult(AgentStatus.OK, claims=[claim]), done, 2).status == AgentStatus.OK

@@ -16,7 +16,8 @@ export default defineConfig({
   reporter: [["list"]],
   // Switching an agent off (P83) changes every user's answers, so that spec runs only after
   // every other spec has finished — it would otherwise remove the verdicts and the LimMon answers
-  // the parallel specs assert on. `npx playwright test` runs both projects, in that order.
+  // the parallel specs assert on. `npx playwright test` runs both projects, in that order; to run
+  // that spec alone: `npx playwright test e2e/agent-settings.spec.ts --project=agent-settings --no-deps`.
   projects: [
     { name: "main", testIgnore: /agent-settings\.spec\.ts/ },
     { name: "agent-settings", testMatch: /agent-settings\.spec\.ts/, dependencies: ["main"] },
