@@ -3941,11 +3941,13 @@ review focus 6).
   Carrying the edit into narration is left undone: it is a change to what the narrator is told
   about grounded figures, and needs its own decision.
 
-**Verification:** `make lint`; `make test-structure` 21; `make test` 760 passed / 1 skipped;
-`make eval` 84; `make eval-fast` 54; `make gen-check` (8 artifacts); `make typecheck-ui`;
-`make ui-test` 172; Playwright 59/59 (including the new two-theme settings flow, axe-clean). Live on
-`gpt-5.4-nano` (orchestrator and NSE/Stress on `gpt-5.6-luna` for the non-default-model turn), on
-an empty configuration at revision 55: `make gate` 7/7. Then one edited-prompt turn (revision 56:
-grounded from `lms`, evaluator GROUNDED, stamp naming LimMon) and one switched-off-specialist turn
-(revision 57: the switched-off limitation, no claims, no figure), after which the configuration was
-reset (revision 58, empty).
+**Verification** (on the final commit, stack restarted): `make lint`; `make test-structure` 21;
+`make test` 762 passed / 1 skipped; `make eval` 84; `make eval-fast` 54; `make gen-check` (8
+artifacts); `make typecheck-ui`; `make ui-test` 172; Playwright 59/59 (including the new two-theme
+settings flow, axe-clean). Live, on an empty configuration at revision 74: `make gate` 7/7 on
+`gpt-5.4-nano` (orchestrator and NSE/Stress on `gpt-5.6-luna` for the non-default-model turn) and
+`make eval-live` 3/3 (S7–S9) on `gpt-5.4-nano`. Then one edited-prompt turn (revision 75: LimMon's
+goal edited; grounded from `lms`, evaluator GROUNDED, stamp naming LimMon) and one
+switched-off-specialist turn (revision 76: the switched-off limitation, no claims, no figure); the
+configuration was then reset (revision 77, empty). Server logs under `.run/`: no tracebacks, no
+HTTP 500s, no key-like strings.

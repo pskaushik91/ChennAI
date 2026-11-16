@@ -1468,11 +1468,13 @@ only) and switches a specialist or the grounding evaluator off. A switched-off s
 but never run: the answer carries the limitation "The {label} specialist is switched off…" and no
 figure, `PARTIAL` when another domain answered. A switched-off evaluator skips the audit and every
 answer's chip says "grounding check off". Revert keeps both settings, and History lists them.
-Verified with the stack up: `make lint`, `make test-structure` 21, `make test` 760 passed / 1
-skipped, `make eval` 84, `make eval-fast` 54, `make gen-check`, `make typecheck-ui`,
+An exhausted data loop is now reported as FAILED or PARTIAL rather than as an OK greeting.
+Verified on the final commit with the stack up: `make lint`, `make test-structure` 21, `make test`
+762 passed / 1 skipped, `make eval` 84, `make eval-fast` 54, `make gen-check`, `make typecheck-ui`,
 `make ui-test` 172, Playwright 59/59. Live on `gpt-5.4-nano` on an empty configuration (revision
-55): `make gate` 7/7, then one edited-prompt and one switched-off-specialist turn (revisions 56–57),
-reset to empty (58). Details in **P83**.
+74): `make gate` 7/7 and `make eval-live` 3/3, then one edited-prompt and one switched-off-specialist
+turn (revisions 75–76), reset to empty (77); server logs clean. A specialist's prompt edit does not
+reach a grounded answer's wording (narration uses the shared prompt) — recorded, not fixed. Details in **P83**.
 
 ### External blockers
 - None.
