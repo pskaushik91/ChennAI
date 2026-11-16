@@ -6,6 +6,9 @@ revision it was based on (409 ``CONFLICT`` when someone saved first), is refused
 ``READ_ONLY`` when the deployment switched writes off, and returns the fresh canvas. Model names and
 prompt text are shown by design; no key, base URL, tool result, stack trace — or, in an error,
 any submitted text — ever is.
+
+The history routes (P82) list the revisions and serve any one of them. A revert saves an old
+revision's configuration as a new revision, after fitting it to today's agents.
 """
 
 from __future__ import annotations
@@ -13,9 +16,13 @@ from __future__ import annotations
 from chennai_platform.contracts import (
     AgentCanvasResponse,
     AgentConfigDocument,
+    AgentConfigHistoryResponse,
+    AgentConfigRevertRequest,
+    AgentConfigRevisionResponse,
     AgentConfigUpdate,
     AgentNode,
     AgentOverride,
+    RevisionInfo,
 )
 from chennai_platform.contracts.errors import ErrorCode
 from chennai_platform.observability import get_logger
@@ -29,8 +36,10 @@ from agents.public import describe_agents
 from api_app.agent_config import (
     AgentConfigError,
     Snapshot,
+    changed_agents,
     is_empty,
     load_snapshot,
+    reconcile,
     validate_override,
 )
 from api_app.deps import AppState, get_state_or_none
@@ -113,6 +122,74 @@ async def agents(request: Request, state: AppState | None = Depends(get_state_or
     except _Refused as e:
         return _refusal(request, e)
     return _canvas(state, load_snapshot(state, cid), nodes, cid)
+
+
+def _read_store(state: AppState, cid: str, read):
+    """Run one read against the store, mapping a missing or failing store to a 503."""
+    if state.agent_config is None:
+        raise _Refused(503, ErrorCode.UPSTREAM_UNAVAILABLE, "Saved configuration is unavailable.")
+    try:
+        return read(state.agent_config)
+    except Exception as e:  # noqa: BLE001 — the type only (P45)
+        logger.info("agent config read failed: %s", type(e).__name__, extra={"correlation_id": cid})
+        raise _Refused(503, ErrorCode.UPSTREAM_UNAVAILABLE, "Saved configuration is unavailable.") from None
+
+
+def _revision(state: AppState, revision: int, cid: str) -> tuple[RevisionInfo, AgentConfigDocument]:
+    found = _read_store(state, cid, lambda store: store.get(revision))
+    if found is None:
+        raise _Refused(404, ErrorCode.NOT_FOUND, f"Revision {revision} does not exist.")
+    return found
+
+
+# The static history and revert paths are registered before ``/{agent}``.
+@router.get("/api/v1/agents/history", response_model=AgentConfigHistoryResponse)
+async def history(request: Request, state: AppState | None = Depends(get_state_or_none)):  # noqa: B008
+    """The newest 50 revisions, newest first."""
+    if state is None:
+        return _unconfigured(request)
+    cid = correlation_id_of(request)
+    try:
+        revisions = _read_store(state, cid, lambda store: store.history())
+    except _Refused as e:
+        return _refusal(request, e)
+    current = revisions[0].revision if revisions else 0
+    return AgentConfigHistoryResponse(current_revision=current, revisions=revisions,
+                                      correlation_id=cid)
+
+
+@router.get("/api/v1/agents/history/{revision}", response_model=AgentConfigRevisionResponse)
+async def revision_detail(request: Request, revision: int,
+                          state: AppState | None = Depends(get_state_or_none)):  # noqa: B008
+    """One revision and the configuration it saved."""
+    if state is None:
+        return _unconfigured(request)
+    cid = correlation_id_of(request)
+    try:
+        info, document = _revision(state, revision, cid)
+    except _Refused as e:
+        return _refusal(request, e)
+    return AgentConfigRevisionResponse(info=info, document=document, correlation_id=cid)
+
+
+@router.post("/api/v1/agents/revert", response_model=AgentCanvasResponse)
+async def revert(request: Request, body: AgentConfigRevertRequest,
+                 state: AppState | None = Depends(get_state_or_none)):  # noqa: B008
+    """Save revision ``body.revision``'s configuration again, as a new revision."""
+    if state is None:
+        return _unconfigured(request)
+    cid = correlation_id_of(request)
+    try:
+        nodes = await _nodes(state)
+        _, old = _revision(state, body.revision, cid)
+        document, adjusted = reconcile(nodes, old)
+        changed = changed_agents(_current(state, cid).document, document)
+        _write(state, document, body.expected_revision, "revert", changed, cid)
+        canvas = _canvas(state, _current(state, cid), nodes, cid)
+    except _Refused as e:
+        return _refusal(request, e)
+    canvas.adjusted_agents = adjusted
+    return canvas
 
 
 @router.put("/api/v1/agents/{agent}", response_model=AgentCanvasResponse)

@@ -34,7 +34,7 @@ const SPECIALISTS = MODEL_AGENTS.filter((name) => name !== "orchestrator").map((
   specialist(name, AGENT_LABELS[name], [...(GATEWAY[name] ?? []), ...runtime]));
 
 export const CANVAS: AgentCanvasResponse = {
-  revision: 0, writable: false, store_available: true, correlation_id: "c-1",
+  revision: 0, writable: false, store_available: true, correlation_id: "c-1", adjusted_agents: [],
   selectable_models: ["model-alpha", "model-beta"],
   nodes: [
     {

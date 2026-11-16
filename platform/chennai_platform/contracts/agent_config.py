@@ -2,7 +2,7 @@
 
 ``GET /api/v1/agents`` returns an ``AgentCanvasResponse`` describing the orchestrator, the six
 specialists and the grounding evaluator with any saved edits (P80); ``PUT``/``DELETE`` save and
-reset them (P81), and a chat answer produced under saved edits carries an ``AgentConfigStamp``.
+reset them (P81), the history routes list and revert revisions (P82), and a chat answer produced under saved edits carries an ``AgentConfigStamp``.
 """
 
 from __future__ import annotations
@@ -94,6 +94,10 @@ class AgentCanvasResponse(BaseModel):
     nodes: list[AgentNode] = Field(
         ..., description="Orchestrator, the specialists in roster order, then the evaluator."
     )
+    adjusted_agents: list[str] = Field(
+        default_factory=list,
+        description="After a revert: agents whose old edits no longer fit and were trimmed.",
+    )
     correlation_id: str
 
 
@@ -112,3 +116,36 @@ class AgentConfigStamp(BaseModel):
         default_factory=list, description="Agents with saved edits that took part in this answer."
     )
     evaluator_disabled: bool = False
+
+
+class RevisionInfo(BaseModel):
+    """One saved revision of the agent configuration (Phase 3, P82). There is no author: the
+    platform has no authentication."""
+
+    revision: int
+    created_at: str = Field(..., description="UTC, ISO 8601, seconds.")
+    action: Literal["save", "reset", "reset_all", "revert"]
+    agents_changed: list[str] = Field(default_factory=list)
+
+
+class AgentConfigHistoryResponse(BaseModel):
+    """GET /api/v1/agents/history — newest first, at most 50."""
+
+    current_revision: int
+    revisions: list[RevisionInfo]
+    correlation_id: str
+
+
+class AgentConfigRevisionResponse(BaseModel):
+    """GET /api/v1/agents/history/{revision} — one revision and the configuration it saved."""
+
+    info: RevisionInfo
+    document: AgentConfigDocument
+    correlation_id: str
+
+
+class AgentConfigRevertRequest(BaseModel):
+    """POST /api/v1/agents/revert — save revision ``revision``'s configuration as a new revision."""
+
+    revision: int = Field(..., ge=1)
+    expected_revision: int = Field(..., description="The revision this revert was based on.")

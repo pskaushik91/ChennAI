@@ -6,12 +6,16 @@ If a shape crosses a component boundary it is defined here and only here.
 from .agent_config import (
     AgentCanvasResponse,
     AgentConfigDocument,
+    AgentConfigHistoryResponse,
+    AgentConfigRevertRequest,
+    AgentConfigRevisionResponse,
     AgentConfigStamp,
     AgentConfigUpdate,
     AgentNode,
     AgentOverride,
     PromptOverride,
     PromptSection,
+    RevisionInfo,
     ToolInfo,
 )
 from .agent_errors import AgentErrorCode
@@ -309,11 +313,15 @@ __all__ = [
     # agent canvas
     "AgentCanvasResponse",
     "AgentConfigDocument",
+    "AgentConfigHistoryResponse",
+    "AgentConfigRevertRequest",
+    "AgentConfigRevisionResponse",
     "AgentConfigStamp",
     "AgentConfigUpdate",
     "AgentNode",
     "AgentOverride",
     "PromptOverride",
     "PromptSection",
+    "RevisionInfo",
     "ToolInfo",
 ]

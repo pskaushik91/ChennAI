@@ -48,6 +48,9 @@ from pathlib import Path
 
 from chennai_platform.contracts import (
     AgentCanvasResponse,
+    AgentConfigHistoryResponse,
+    AgentConfigRevertRequest,
+    AgentConfigRevisionResponse,
     AgentConfigUpdate,
     ChatProgressEvent,
     ChatRequest,
@@ -395,7 +398,10 @@ def render_chat_schema() -> str:
     models = [(ChatRequest, "validation"), (ChatResponse, "serialization"),
               (ChatProgressEvent, "serialization"), (ModelsResponse, "serialization"),
               (ConversationDeleteResponse, "serialization"),
-              (AgentCanvasResponse, "serialization"), (AgentConfigUpdate, "validation")]
+              (AgentCanvasResponse, "serialization"), (AgentConfigUpdate, "validation"),
+              (AgentConfigHistoryResponse, "serialization"),
+              (AgentConfigRevisionResponse, "serialization"),
+              (AgentConfigRevertRequest, "validation")]
     refs, top = models_json_schema(models, schema_generator=_SentFieldsRequired,
                                    ref_template="#/$defs/{model}")
     for model_schema in top["$defs"].values():

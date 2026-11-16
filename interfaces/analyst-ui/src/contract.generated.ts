@@ -42,6 +42,9 @@ export type EvaluationStatus =
  */
 export interface ChatContract {
   AgentCanvasResponse: AgentCanvasResponse;
+  AgentConfigHistoryResponse: AgentConfigHistoryResponse;
+  AgentConfigRevertRequest: AgentConfigRevertRequest;
+  AgentConfigRevisionResponse: AgentConfigRevisionResponse;
   AgentConfigUpdate: AgentConfigUpdate;
   ChatProgressEvent: ChatProgressEvent;
   ChatRequest: ChatRequest;
@@ -56,6 +59,10 @@ export interface ChatContract {
  * via the `definition` "AgentCanvasResponse".
  */
 export interface AgentCanvasResponse {
+  /**
+   * After a revert: agents whose old edits no longer fit and were trimmed.
+   */
+  adjusted_agents: string[];
   correlation_id: string;
   /**
    * Orchestrator, the specialists in roster order, then the evaluator.
@@ -180,6 +187,71 @@ export interface ToolInfo {
   kind: "gateway" | "runtime" | "knowledge";
   name: string;
   source_system?: string | null;
+}
+/**
+ * GET /api/v1/agents/history — newest first, at most 50.
+ *
+ * This interface was referenced by `ChatContract`'s JSON-Schema
+ * via the `definition` "AgentConfigHistoryResponse".
+ */
+export interface AgentConfigHistoryResponse {
+  correlation_id: string;
+  current_revision: number;
+  revisions: RevisionInfo[];
+}
+/**
+ * One saved revision of the agent configuration (Phase 3, P82). There is no author: the
+ * platform has no authentication.
+ *
+ * This interface was referenced by `ChatContract`'s JSON-Schema
+ * via the `definition` "RevisionInfo".
+ */
+export interface RevisionInfo {
+  action: "save" | "reset" | "reset_all" | "revert";
+  agents_changed: string[];
+  /**
+   * UTC, ISO 8601, seconds.
+   */
+  created_at: string;
+  revision: number;
+}
+/**
+ * POST /api/v1/agents/revert — save revision ``revision``'s configuration as a new revision.
+ *
+ * This interface was referenced by `ChatContract`'s JSON-Schema
+ * via the `definition` "AgentConfigRevertRequest".
+ */
+export interface AgentConfigRevertRequest {
+  /**
+   * The revision this revert was based on.
+   */
+  expected_revision: number;
+  revision: number;
+}
+/**
+ * GET /api/v1/agents/history/{revision} — one revision and the configuration it saved.
+ *
+ * This interface was referenced by `ChatContract`'s JSON-Schema
+ * via the `definition` "AgentConfigRevisionResponse".
+ */
+export interface AgentConfigRevisionResponse {
+  correlation_id: string;
+  document: AgentConfigDocument;
+  info: RevisionInfo;
+}
+/**
+ * The whole saved configuration at one revision.
+ *
+ * This interface was referenced by `ChatContract`'s JSON-Schema
+ * via the `definition` "AgentConfigDocument".
+ */
+export interface AgentConfigDocument {
+  /**
+   * Agent name ('orchestrator', a specialist, 'evaluator') → its saved edits.
+   */
+  agents: {
+    [k: string]: AgentOverride;
+  };
 }
 /**
  * PUT /api/v1/agents/{agent} — REPLACES that agent's whole override. Empty resets it.

@@ -3,6 +3,13 @@
     "AgentCanvasResponse": {
       "description": "GET /api/v1/agents \u2014 the agent hierarchy for the Agent Canvas.",
       "properties": {
+        "adjusted_agents": {
+          "description": "After a revert: agents whose old edits no longer fit and were trimmed.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "correlation_id": {
           "type": "string"
         },
@@ -36,9 +43,91 @@
         "store_available",
         "selectable_models",
         "nodes",
+        "adjusted_agents",
         "correlation_id"
       ],
       "title": "AgentCanvasResponse",
+      "type": "object"
+    },
+    "AgentConfigDocument": {
+      "description": "The whole saved configuration at one revision.",
+      "properties": {
+        "agents": {
+          "additionalProperties": {
+            "$ref": "#/$defs/AgentOverride-Output"
+          },
+          "description": "Agent name ('orchestrator', a specialist, 'evaluator') \u2192 its saved edits.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "agents"
+      ],
+      "title": "AgentConfigDocument",
+      "type": "object"
+    },
+    "AgentConfigHistoryResponse": {
+      "description": "GET /api/v1/agents/history \u2014 newest first, at most 50.",
+      "properties": {
+        "correlation_id": {
+          "type": "string"
+        },
+        "current_revision": {
+          "type": "integer"
+        },
+        "revisions": {
+          "items": {
+            "$ref": "#/$defs/RevisionInfo"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "current_revision",
+        "revisions",
+        "correlation_id"
+      ],
+      "title": "AgentConfigHistoryResponse",
+      "type": "object"
+    },
+    "AgentConfigRevertRequest": {
+      "description": "POST /api/v1/agents/revert \u2014 save revision ``revision``'s configuration as a new revision.",
+      "properties": {
+        "expected_revision": {
+          "description": "The revision this revert was based on.",
+          "type": "integer"
+        },
+        "revision": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision",
+        "expected_revision"
+      ],
+      "title": "AgentConfigRevertRequest",
+      "type": "object"
+    },
+    "AgentConfigRevisionResponse": {
+      "description": "GET /api/v1/agents/history/{revision} \u2014 one revision and the configuration it saved.",
+      "properties": {
+        "correlation_id": {
+          "type": "string"
+        },
+        "document": {
+          "$ref": "#/$defs/AgentConfigDocument"
+        },
+        "info": {
+          "$ref": "#/$defs/RevisionInfo"
+        }
+      },
+      "required": [
+        "info",
+        "document",
+        "correlation_id"
+      ],
+      "title": "AgentConfigRevisionResponse",
       "type": "object"
     },
     "AgentConfigStamp": {
@@ -883,6 +972,41 @@
       "title": "ProvenanceItem",
       "type": "object"
     },
+    "RevisionInfo": {
+      "description": "One saved revision of the agent configuration (Phase 3, P82). There is no author: the\nplatform has no authentication.",
+      "properties": {
+        "action": {
+          "enum": [
+            "save",
+            "reset",
+            "reset_all",
+            "revert"
+          ],
+          "type": "string"
+        },
+        "agents_changed": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "created_at": {
+          "description": "UTC, ISO 8601, seconds.",
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision",
+        "created_at",
+        "action",
+        "agents_changed"
+      ],
+      "title": "RevisionInfo",
+      "type": "object"
+    },
     "Stage": {
       "description": "The SSE progress vocabulary (P28/P45/P58), typed in the contract since T7.4 (P75).\n\nValues are the exact strings on the wire. The orchestrator emits every stage but ``final``,\nwhich the API emits once the answer is ready.",
       "enum": [
@@ -1009,6 +1133,15 @@
     "AgentCanvasResponse": {
       "$ref": "#/$defs/AgentCanvasResponse"
     },
+    "AgentConfigHistoryResponse": {
+      "$ref": "#/$defs/AgentConfigHistoryResponse"
+    },
+    "AgentConfigRevertRequest": {
+      "$ref": "#/$defs/AgentConfigRevertRequest"
+    },
+    "AgentConfigRevisionResponse": {
+      "$ref": "#/$defs/AgentConfigRevisionResponse"
+    },
     "AgentConfigUpdate": {
       "$ref": "#/$defs/AgentConfigUpdate"
     },
@@ -1035,7 +1168,10 @@
     "ModelsResponse",
     "ConversationDeleteResponse",
     "AgentCanvasResponse",
-    "AgentConfigUpdate"
+    "AgentConfigUpdate",
+    "AgentConfigHistoryResponse",
+    "AgentConfigRevisionResponse",
+    "AgentConfigRevertRequest"
   ],
   "title": "ChatContract",
   "type": "object"

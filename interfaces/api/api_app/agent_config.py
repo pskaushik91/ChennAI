@@ -3,8 +3,9 @@
 The store (``agentconfig/``) validates nothing and the agents read no store, so this module is
 where an edit is checked against what each agent accepts — the ``AgentNode`` that
 ``agents.public.describe_agents`` serves — and where a saved configuration becomes the
-``TurnRequest.overrides`` of one turn. Nothing here ever logs or echoes prompt text: error messages
-name the agent, the section id and lengths only.
+``TurnRequest.overrides`` of one turn. Before a revert it fits an old revision to today's agents
+(P82). Nothing here ever logs or echoes prompt text: error messages name the agent, the section id
+and lengths only.
 """
 
 from __future__ import annotations
@@ -152,3 +153,53 @@ def stamp(snapshot: Snapshot, overrides: dict[str, AgentOverride],
     if not edited:
         return None
     return AgentConfigStamp(revision=snapshot.revision, edited_agents=edited)
+
+
+def _kept(node: AgentNode, override: AgentOverride) -> AgentOverride | None:
+    try:
+        return validate_override(node, override)
+    except AgentConfigError:
+        return None
+
+
+def _fit(node: AgentNode, override: AgentOverride) -> AgentOverride:
+    """``override`` with whatever ``node`` no longer accepts dropped, field by field (P82)."""
+    whole = _kept(node, override)
+    if whole is not None:
+        return whole
+    model = _kept(node, AgentOverride(model=override.model)) if override.model else None
+    sections: dict[str, str] = {}
+    extras: list[str] = []
+    prompt = override.prompt or PromptOverride()
+    for sid, text in prompt.sections.items():
+        kept = _kept(node, AgentOverride(prompt=PromptOverride(sections={sid: text})))
+        sections.update(kept.prompt.sections if kept and kept.prompt else {})
+    for text in prompt.extra_instructions[: node.max_extra_instructions]:
+        kept = _kept(node, AgentOverride(prompt=PromptOverride(extra_instructions=[text])))
+        extras.extend(kept.prompt.extra_instructions if kept and kept.prompt else [])
+    return validate_override(node, AgentOverride(
+        model=model.model if model else None,
+        prompt=PromptOverride(sections=sections, extra_instructions=extras)))
+
+
+def reconcile(nodes: list[AgentNode], document: AgentConfigDocument) -> tuple[AgentConfigDocument, list[str]]:
+    """An old revision's configuration fitted to today's agents, for a revert: an agent, section
+    or model that no longer exists, or an edit past today's limits, is dropped rather than
+    refused. Returns the fitted document and the agents it changed."""
+    by_name = {n.name: n for n in nodes}
+    agents: dict[str, AgentOverride] = {}
+    adjusted: list[str] = []
+    for agent, override in document.agents.items():
+        node = by_name.get(agent)
+        fitted = _fit(node, override) if node is not None and node.kind != "evaluator" else None
+        if fitted != override:
+            adjusted.append(agent)
+        if fitted is not None and not is_empty(fitted):
+            agents[agent] = fitted
+    return AgentConfigDocument(agents=agents), sorted(adjusted)
+
+
+def changed_agents(before: AgentConfigDocument, after: AgentConfigDocument) -> list[str]:
+    """Agents whose saved edits differ between two configurations."""
+    names = before.agents.keys() | after.agents.keys()
+    return sorted(n for n in names if before.agents.get(n) != after.agents.get(n))

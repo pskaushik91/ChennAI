@@ -89,3 +89,37 @@ def test_the_reset_cli_appends_reset_all_and_exits(tmp_path: Path) -> None:
         assert s.current() == (2, AgentConfigDocument())
     finally:
         s.close()
+
+
+def test_history_is_newest_first_and_capped(store: AgentConfigStore) -> None:
+    for rev in range(55):
+        store.save(_doc(f"g{rev}"), rev, "save", ["limmon"])
+    history = store.history()
+    assert len(history) == 50
+    assert [h.revision for h in history] == list(range(55, 5, -1))
+    assert history[0].action == "save" and history[0].agents_changed == ["limmon"]
+
+
+def test_get_returns_the_info_and_document_or_none(store: AgentConfigStore) -> None:
+    store.save(_doc("first"), 0, "save", ["limmon"])
+    store.save(AgentConfigDocument(), 1, "reset_all", ["limmon"])
+    info, document = store.get(1)
+    assert (info.revision, info.action, document) == (1, "save", _doc("first"))
+    assert store.get(2)[0].action == "reset_all"
+    assert store.get(0) is None and store.get(3) is None
+
+
+def test_a_corrupt_document_does_not_hide_the_history(tmp_path: Path) -> None:
+    import libsql_client
+
+    s = AgentConfigStore(tmp_path / "h.db")
+    s.save(_doc(), 0, "save", ["limmon"])
+    raw = libsql_client.create_client_sync(url=f"file:{tmp_path / 'h.db'}")
+    raw.execute("UPDATE revisions SET document = '{not json'")
+    raw.close()
+    try:
+        assert [h.revision for h in s.history()] == [1]
+        with pytest.raises(ValueError):
+            s.get(1)
+    finally:
+        s.close()

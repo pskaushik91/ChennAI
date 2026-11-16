@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import libsql_client
-from chennai_platform.contracts import AgentConfigDocument
+from chennai_platform.contracts import AgentConfigDocument, RevisionInfo
 from chennai_platform.shared.settings import load_settings
 
 _SCHEMA = """
@@ -70,5 +70,28 @@ class AgentConfigStore:
             raise StaleRevision(f"expected revision {expected_revision} is no longer current")
         return int(rs.last_insert_rowid)
 
+    def history(self, limit: int = 50) -> list[RevisionInfo]:
+        """The newest ``limit`` revisions, newest first. Reads no document, so one corrupt
+        document cannot hide the list."""
+        rs = self._client.execute(
+            "SELECT revision, created_at, action, agents_changed FROM revisions"
+            " ORDER BY revision DESC LIMIT ?", [limit])
+        return [_info(row) for row in rs.rows]
+
+    def get(self, revision: int) -> tuple[RevisionInfo, AgentConfigDocument] | None:
+        """Revision ``revision`` and the configuration it saved; None when there is no such row."""
+        rs = self._client.execute(
+            "SELECT revision, created_at, action, agents_changed, document FROM revisions"
+            " WHERE revision = ?", [revision])
+        if not rs.rows:
+            return None
+        row = rs.rows[0]
+        return _info(row), AgentConfigDocument.model_validate_json(row[4])
+
     def close(self) -> None:
         self._client.close()
+
+
+def _info(row) -> RevisionInfo:
+    return RevisionInfo(revision=int(row[0]), created_at=row[1], action=row[2],
+                        agents_changed=json.loads(row[3]))

@@ -603,11 +603,11 @@ user-initiated configuration change, not an agent write and not business data),
 - Revert validates the old document against today's nodes (a section or model that no longer
   exists is dropped, and the response says which agents were adjusted), then saves it as a new
   revision with `action="revert"`.
-- [ ] Tests: history is newest-first and capped at 50; `agents_changed` is correct for save, reset
+- [x] Tests: history is newest-first and capped at 50; `agents_changed` is correct for save, reset
       and revert; revert of revision N yields a document equal to N's (after validation) at a new
       revision number; unknown revision → 404; stale `expected_revision` → 409; revert when
       `writable=false` → 403.
-- [ ] Implement; `make gen`.
+- [x] Implement; `make gen`.
 
 ### T3.2 History in the canvas
 **Files:** create `components/canvas/HistoryPanel.tsx` (+ test); modify `AgentCanvas.tsx`,
