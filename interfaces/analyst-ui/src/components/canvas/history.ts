@@ -47,6 +47,10 @@ function fieldsOf(node: AgentNode, o: AgentOverride | null | undefined): FieldCh
     const extras = o?.prompt?.extra_instructions ?? [];
     out.push(value("Added instructions", extras.length ? extras.map((x) => `• ${x}`).join("\n") : "None"));
   }
+  if (node.max_iters_limit != null) {
+    out.push(value("Max tool iterations", String(o?.max_iters ?? node.max_iters)));
+  }
+  if (node.enabled_editable) out.push(value("Enabled", o?.enabled === false ? "Off" : "On"));
   return out;
 }
 
@@ -54,7 +58,6 @@ function fieldsOf(node: AgentNode, o: AgentOverride | null | undefined): FieldCh
 export function changesSince(nodes: AgentNode[], document: AgentConfigDocument): AgentChange[] {
   const changes: AgentChange[] = [];
   for (const node of nodes) {
-    if (node.kind === "evaluator") continue;
     const then = fieldsOf(node, document.agents?.[node.name]);
     const now = fieldsOf(node, node.override);
     const fields = then

@@ -1,4 +1,5 @@
 import type { AgentNode } from "../../types";
+import { isOff } from "./draft";
 
 const KIND_LABEL: Record<AgentNode["kind"], string> = {
   orchestrator: "Orchestrator",
@@ -13,7 +14,8 @@ export function kindLabel(kind: AgentNode["kind"]): string {
 /**
  * One agent in the tree: a toggle button whose accessible name states label, kind, model and any
  * edit state. `model` is what the agent answers with now (a saved, still-allowed model, else the
- * default). Edit markers are blue (P81): amber, red and gray stay reserved for risk.
+ * default). Edit markers are blue (P81): amber, red and gray stay reserved for risk. A switched-off
+ * agent (P83) gets a dashed border, muted text and a blue "Off" tag — never a gray badge.
  */
 export function AgentNodeCard({
   node,
@@ -30,11 +32,13 @@ export function AgentNodeCard({
 }) {
   const toolCount = node.tools.length;
   const shown = model ?? "not configured";
-  const state = [node.modified && "edited", unsaved && "unsaved changes"].filter(Boolean).join(", ");
+  const off = isOff(node);
+  const state = [off && "switched off", node.modified && "edited", unsaved && "unsaved changes"]
+    .filter(Boolean).join(", ");
   return (
     <button
       type="button"
-      className={`canvas-node canvas-node-${node.kind}${selected ? " selected" : ""}`}
+      className={`canvas-node canvas-node-${node.kind}${selected ? " selected" : ""}${off ? " off" : ""}`}
       data-node={node.name}
       aria-pressed={selected}
       aria-label={`${node.label}, ${kindLabel(node.kind)}, model ${shown}${state ? `, ${state}` : ""}`}
@@ -43,6 +47,7 @@ export function AgentNodeCard({
       <span className="canvas-node-head">
         <span className="canvas-node-label">{node.label}</span>
         <span className="canvas-node-kind">{kindLabel(node.kind)}</span>
+        {off && <span className="canvas-tag canvas-off-tag" aria-hidden="true">Off</span>}
       </span>
       <span className="canvas-node-model mono">{shown}</span>
       <span className="canvas-node-foot">

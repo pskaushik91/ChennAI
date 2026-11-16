@@ -7,6 +7,7 @@ import { type Draft, draftFrom, draftProblems, isDirty } from "./draft";
 import { ModelPicker } from "./ModelPicker";
 import { PromptEditor } from "./PromptEditor";
 import { SaveBar } from "./SaveBar";
+import { SettingsPanel } from "./SettingsPanel";
 import { ToolList } from "./ToolList";
 
 const TABS = [
@@ -44,27 +45,6 @@ function ModelTab({ node, editing, draft }: { node: AgentNode; editing: Editing;
   return (
     <ModelPicker node={node} selectable={editing.selectable} draft={draft}
                  disabled={!editing.writable || editing.busy} onChange={editing.setDraft} />
-  );
-}
-
-function SettingsTab({ node }: { node: AgentNode }) {
-  const rows: [string, ReactNode][] = [
-    ["Routing keywords", node.keywords.length ? node.keywords.join(", ") : "None — not routed by keyword"],
-    ["Max tool iterations", node.max_iters ?? "Not applicable"],
-    ["Timeout", node.timeout_seconds != null ? `${node.timeout_seconds} s` : "Not applicable"],
-  ];
-  return (
-    <div className="canvas-section">
-      <p className="canvas-note">Read-only settings.</p>
-      <dl className="canvas-settings">
-        {rows.map(([term, value]) => (
-          <div key={term}>
-            <dt>{term}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
   );
 }
 
@@ -123,7 +103,7 @@ export function AgentInspector({ node, editing }: { node: AgentNode | null; edit
     model: <ModelTab node={node} editing={editing} draft={draft} />,
     prompt: <PromptEditor node={node} draft={draft} disabled={disabled} onChange={editing.setDraft} />,
     tools: <ToolList tools={node.tools} />,
-    settings: <SettingsTab node={node} />,
+    settings: <SettingsPanel node={node} draft={draft} disabled={disabled} onChange={editing.setDraft} />,
   };
 
   return (

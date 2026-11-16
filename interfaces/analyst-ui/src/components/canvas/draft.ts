@@ -8,6 +8,10 @@ export interface Draft {
   model: string | null;
   sections: Record<string, string>;
   extras: string[];
+  /** Max tool iterations; null follows the code default, NaN is a cleared field (P83). */
+  maxIters: number | null;
+  /** False switches the agent off; on is the default (P83). */
+  enabled: boolean;
 }
 
 /** A draft that starts from the agent's saved edits (or its defaults when there are none). */
@@ -17,6 +21,8 @@ export function draftFrom(node: AgentNode): Draft {
     model: o?.model ?? null,
     sections: { ...(o?.prompt?.sections ?? {}) },
     extras: [...(o?.prompt?.extra_instructions ?? [])],
+    maxIters: o?.max_iters ?? null,
+    enabled: o?.enabled !== false,
   };
 }
 
@@ -32,9 +38,13 @@ export function sparseOverride(node: AgentNode, draft: Draft): AgentOverride {
   const extras = draft.extras.map((x) => x.trim()).filter(Boolean);
   const model = draft.model && draft.model !== node.default_model ? draft.model : null;
   const hasPrompt = Object.keys(sections).length > 0 || extras.length > 0;
+  const maxIters = node.max_iters_limit != null && draft.maxIters != null
+    && draft.maxIters !== node.max_iters ? draft.maxIters : null;
   return {
     model,
     prompt: hasPrompt ? { sections, extra_instructions: extras } : null,
+    max_iters: maxIters,
+    enabled: node.enabled_editable && !draft.enabled ? false : null,
   };
 }
 
@@ -44,6 +54,8 @@ function canonical(o: AgentOverride | null | undefined): string {
     model: o?.model ?? null,
     sections: Object.keys(sections).sort().map((k) => [k, sections[k]]),
     extras: o?.prompt?.extra_instructions ?? [],
+    maxIters: String(o?.max_iters ?? null), // a cleared field (NaN) is a change to flag
+    enabled: o?.enabled ?? null,
   });
 }
 
@@ -69,7 +81,17 @@ export function draftProblems(node: AgentNode, draft: Draft): string[] {
   if (extras.some((x) => x.length > node.max_extra_instruction_chars)) {
     problems.push(`An added instruction is over its ${node.max_extra_instruction_chars}-character limit.`);
   }
+  const limit = node.max_iters_limit;
+  if (limit != null && draft.maxIters != null
+      && !(Number.isInteger(draft.maxIters) && draft.maxIters >= 1 && draft.maxIters <= limit)) {
+    problems.push(`Max tool iterations must be a whole number from 1 to ${limit}.`);
+  }
   return problems;
+}
+
+/** True when the saved configuration switched this agent off (P83). */
+export function isOff(node: AgentNode): boolean {
+  return node.override?.enabled === false;
 }
 
 /** The model the agent actually answers with: a saved, still-allowed model, else the default. */

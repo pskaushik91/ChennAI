@@ -73,7 +73,8 @@ test("Save confirms, then sends the sparse override with the current revision", 
   expect(String(url)).toContain("/api/v1/agents/limmon");
   expect(JSON.parse(String(init!.body))).toEqual({
     expected_revision: 3,
-    override: { model: null, prompt: { sections: { goal: "A new goal." }, extra_instructions: [] } },
+    override: { model: null, prompt: { sections: { goal: "A new goal." }, extra_instructions: [] },
+                max_iters: null, enabled: null },
   });
   await waitFor(() => expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull());
 });

@@ -620,3 +620,81 @@
 .history-revert {
   margin-top: 16px;
 }
+
+/* ---- settings (P83) ---- */
+/* A switched-off agent: dashed border and muted text, with a blue "Off" tag. Never a gray badge:
+   gray means "limitation" (UI requirement 5). Muted, not faded: opacity would fail contrast. */
+.canvas-node.off {
+  border-style: dashed;
+}
+.canvas-node.off .canvas-node-label,
+.canvas-node.off .canvas-node-model {
+  color: var(--muted);
+}
+.canvas-node-head .canvas-off-tag {
+  margin-left: 0;
+}
+.canvas-setting {
+  margin-bottom: 16px;
+}
+.canvas-setting-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.canvas-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.canvas-switch-row .canvas-setting-label {
+  margin-bottom: 0;
+}
+.canvas-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px 3px 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.canvas-switch-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.12s ease;
+}
+.canvas-switch.on {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+.canvas-switch.on .canvas-switch-thumb {
+  background: var(--blue);
+}
+.canvas-switch:disabled {
+  cursor: not-allowed;
+}
+.canvas-switch:focus-visible,
+.canvas-stepper:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.canvas-stepper {
+  width: 80px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
