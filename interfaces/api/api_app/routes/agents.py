@@ -3,7 +3,8 @@
 ``GET /api/v1/agents`` serves every agent's code defaults plus its saved edits. ``PUT`` replaces
 one agent's whole override; ``DELETE`` resets one agent or all of them. Every write names the
 revision it was based on (409 ``CONFLICT`` when someone saved first), is refused with 403
-``READ_ONLY`` when the deployment switched writes off, and returns the fresh canvas. Model names and
+``READ_ONLY`` when the deployment switched writes off, and returns the fresh canvas. A write that
+would change nothing appends no revision. Model names and
 prompt text are shown by design; no key, base URL, tool result, stack trace — or, in an error,
 any submitted text — ever is.
 
@@ -95,6 +96,16 @@ def _write(state: AppState, document: AgentConfigDocument, expected: int, action
                 extra={"correlation_id": cid})
 
 
+def _changes_nothing(state: AppState, snapshot: Snapshot, document: AgentConfigDocument,
+                     expected: int) -> bool:
+    """True when the write would store what is already current, so no revision is appended: the
+    history keeps its 50 rows for real changes (``python -m agentconfig reset`` skips the same
+    way). Refusals still come first — with writes switched off, no store, or a stale
+    ``expected``, this is False and ``_write`` refuses as usual."""
+    return (state.settings.agent_config_writable and snapshot.available
+            and expected == snapshot.revision and document == snapshot.document)
+
+
 def _current(state: AppState, cid: str) -> Snapshot:
     snapshot = load_snapshot(state, cid)
     if not snapshot.available and state.agent_config is not None:
@@ -183,8 +194,10 @@ async def revert(request: Request, body: AgentConfigRevertRequest,
         nodes = await _nodes(state)
         _, old = _revision(state, body.revision, cid)
         document, adjusted = reconcile(nodes, old)
-        changed = changed_agents(_current(state, cid).document, document)
-        _write(state, document, body.expected_revision, "revert", changed, cid)
+        snapshot = _current(state, cid)
+        if not _changes_nothing(state, snapshot, document, body.expected_revision):
+            changed = changed_agents(snapshot.document, document)
+            _write(state, document, body.expected_revision, "revert", changed, cid)
         canvas = _canvas(state, _current(state, cid), nodes, cid)
     except _Refused as e:
         return _refusal(request, e)
@@ -214,7 +227,9 @@ async def save_agent(request: Request, agent: str, body: AgentConfigUpdate,
         if not is_empty(override):
             saved[agent] = override
         action = "reset" if is_empty(override) else "save"
-        _write(state, AgentConfigDocument(agents=saved), body.expected_revision, action, [agent], cid)
+        document = AgentConfigDocument(agents=saved)
+        if not _changes_nothing(state, snapshot, document, body.expected_revision):
+            _write(state, document, body.expected_revision, action, [agent], cid)
         return _canvas(state, _current(state, cid), nodes, cid)
     except _Refused as e:
         return _refusal(request, e)
@@ -248,7 +263,9 @@ async def _reset(request: Request, state: AppState | None, expected: int, agent:
         for name in changed:
             saved.pop(name, None)
         action = "reset" if agent is not None else "reset_all"
-        _write(state, AgentConfigDocument(agents=saved), expected, action, changed, cid)
+        document = AgentConfigDocument(agents=saved)
+        if not _changes_nothing(state, snapshot, document, expected):
+            _write(state, document, expected, action, changed, cid)
         return _canvas(state, _current(state, cid), nodes, cid)
     except _Refused as e:
         return _refusal(request, e)

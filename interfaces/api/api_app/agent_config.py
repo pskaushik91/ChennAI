@@ -11,6 +11,7 @@ and lengths only.
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from chennai_platform.contracts import (
@@ -29,8 +30,10 @@ from api_app.deps import AppState
 
 logger = get_logger("chennai-api")
 
-# Any control character except a newline (tabs included: they render unpredictably in a prompt).
-_CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
+# Refused in saved text: control characters (Cc) other than a newline — tabs included, they render
+# unpredictably in a prompt — and invisible formatting characters (Cf): zero-width and bidi-override
+# code points would let an instruction reach the model that nobody reading the canvas can see.
+_UNSEEN_CATEGORIES = frozenset({"Cc", "Cf"})
 _WHITESPACE_RUN = re.compile(r"\s+")
 
 
@@ -81,9 +84,13 @@ def effective_overrides(snapshot: Snapshot) -> dict[str, AgentOverride]:
     return out
 
 
+def _has_unseen(text: str) -> bool:
+    return any(ch != "\n" and unicodedata.category(ch) in _UNSEEN_CATEGORIES for ch in text)
+
+
 def _clean(text: str, *, collapse: bool, what: str) -> str:
-    if _CONTROL.search(text):
-        raise AgentConfigError(f"{what} contains a control character.")
+    if _has_unseen(text):
+        raise AgentConfigError(f"{what} contains a control or invisible formatting character.")
     text = text.strip()
     if not text:
         raise AgentConfigError(f"{what} is empty; use Restore default instead.")

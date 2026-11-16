@@ -8,7 +8,7 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P83 — Agent Canvas settings: specialist max tool iterations, and switching a specialist or the evaluator off.
+- **Latest recorded decision:** P84 — Agent Canvas pre-ship review: invisible characters refused, no-op writes append no revision, a dropped saved model is not re-sent.
 - **Agent Canvas:** `AGENT_CANVAS_IMPLEMENTATION_PLAN.md` Phases 1–4 and final acceptance done (P80 read-only, P81 saved editing, P82 history and revert, P83 settings). Run `make agent-config-reset` before live acceptance.
 - **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. The main LLM now goes through OpenRouter, set in `.env` (P78).
 - **Open external blockers:** none. Live checks run on OpenRouter from `.env` (P78).
@@ -65,6 +65,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — Agent Canvas saved editing | — | `P81` |
 | Post-Phase-4 — Agent Canvas revision history and revert | — | `P82` |
 | Post-Phase-4 — Agent Canvas settings: max tool iterations and on/off | — | `P83` |
+| Post-Phase-4 — Agent Canvas pre-ship review fixes | — | `P84` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1475,6 +1476,22 @@ Verified on the final commit with the stack up: `make lint`, `make test-structur
 74): `make gate` 7/7 and `make eval-live` 3/3, then one edited-prompt and one switched-off-specialist
 turn (revisions 75–76), reset to empty (77); server logs clean. A specialist's prompt edit does not
 reach a grounded answer's wording (narration uses the shared prompt) — recorded, not fixed. Details in **P83**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — Agent Canvas pre-ship review fixes (P84)
+
+A review of the finished canvas before shipping fixed three defects: prompt edits now refuse
+invisible Unicode formatting characters as well as control characters; a save, reset or revert
+that changes nothing appends no revision, so History keeps its 50 rows for real changes; and the
+canvas no longer re-sends a saved model the allowlist dropped, which had made every later save of
+that agent a 422. Also the narrow-layout connector, equal-height specialist cards and the
+max-tool-iterations hint. Verified with the stack up and the API restarted: `make lint`,
+`make gen-check`, `make typecheck-ui`, `make ui-test` 173, `make test` 768 passed / 1 skipped,
+Playwright `agent-canvas`, `a11y`, `keyboard` 16/16 and `agent-settings` 2/2. Live on
+`gpt-5.4-nano` on an empty configuration (revision 98): `make gate` 7/7. `make eval` and
+`make eval-live` were not re-run. Details in **P84**.
 
 ### External blockers
 - None.

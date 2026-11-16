@@ -50,7 +50,7 @@ one turn is `chat_service.handle_chat`. Module map and test seeding: **P71**.
   `DELETE /api/v1/agents/{agent}?expected_revision=N` and `DELETE /api/v1/agents?expected_revision=N`
   (P81). Validated in `api_app/agent_config.py` against the agent's node; a stale revision is 409
   `CONFLICT`, writes switched off 403 `READ_ONLY`, bad input 422 — never echoing submitted text —
-  and an unavailable store 503. Each chat turn loads the saved configuration **once**, hands it to
+  and an unavailable store 503. A write that changes nothing appends no revision (P84). Each chat turn loads the saved configuration **once**, hands it to
   the agents as `TurnRequest.overrides` (a saved model no longer allowed falls back to the
   default), and stamps the answer with `agent_config` when an edit took part. An unreadable store
   degrades to code defaults and is deliberately **not** a `/ready` check. It shows answering models

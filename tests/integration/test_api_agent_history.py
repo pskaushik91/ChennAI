@@ -108,6 +108,14 @@ def test_reverting_to_n_saves_ns_configuration_as_a_new_revision(store) -> None:
     assert store.get(4)[1] == store.get(1)[1]
 
 
+def test_reverting_to_what_is_already_current_appends_no_revision(store) -> None:
+    client = _client(store)
+    _put(client, "limmon", _goal("A."), 0)
+    r = _revert(client, 1, 1)
+    assert r.status_code == 200 and r.json()["revision"] == 1
+    assert len(store.history()) == 1
+
+
 @pytest.mark.parametrize("revision", [0, 7])
 def test_an_unknown_revision_is_404(store, revision) -> None:
     client = _client(store)

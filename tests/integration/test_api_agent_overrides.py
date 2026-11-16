@@ -156,6 +156,9 @@ def test_an_unreadable_store_answers_on_defaults_and_refuses_saves() -> None:
     (_goal("x" * 901), "901"),
     ({"prompt": {"sections": {"tone": "Formal."}}}, "unknown section"),
     (_goal("Bell\x07 rings."), "control"),
+    (_goal("Bell\u202e rings."), "invisible"),                                # bidi override
+    (_goal("Bell\u200b rings."), "invisible"),                                # zero-width space
+    ({"prompt": {"extra_instructions": ["Bell\u2066 rings."]}}, "invisible"),  # bidi isolate
     ({"prompt": {"extra_instructions": ["One."] * 6}}, "at most 5"),
     ({"prompt": {"extra_instructions": ["y" * 241]}}, "241"),
     ({"model": "not-a-model"}, "allowed"),
@@ -186,6 +189,28 @@ def test_reset_one_and_reset_all(store) -> None:
     assert {n["name"] for n in one["nodes"] if n["modified"]} == {"jira"}
     every = client.delete("/api/v1/agents", params={"expected_revision": 3}).json()
     assert every["revision"] == 4 and not any(n["modified"] for n in every["nodes"])
+
+
+def test_a_write_that_changes_nothing_appends_no_revision(store) -> None:
+    """Reset of an untouched agent, reset-all on an empty configuration and a save equal to what
+    is stored leave the history alone — its 50 rows are for real changes."""
+    client, _ = _client(store)
+    assert client.delete("/api/v1/agents", params={"expected_revision": 0}).json()["revision"] == 0
+    assert client.delete("/api/v1/agents/limmon", params={"expected_revision": 0}).json()["revision"] == 0
+    default_goal = load_agent_module("limmon").build_spec().prompt_sections["goal"]
+    assert _put(client, "limmon", _goal(default_goal)).json()["revision"] == 0
+    assert _put(client, "limmon", _goal("A.")).json()["revision"] == 1
+    again = _put(client, "limmon", _goal("A."), rev=1)
+    assert again.status_code == 200 and again.json()["revision"] == 1
+    assert [r.revision for r in store.history()] == [1]
+
+
+def test_a_stale_write_that_changes_nothing_is_still_409(store) -> None:
+    client, _ = _client(store)
+    _put(client, "limmon", _goal("A."))
+    assert _put(client, "limmon", _goal("A."), rev=0).status_code == 409
+    assert client.delete("/api/v1/agents/jira", params={"expected_revision": 0}).status_code == 409
+    assert len(store.history()) == 1
 
 
 def test_writes_switched_off_are_403_and_the_canvas_says_so(store, monkeypatch) -> None:

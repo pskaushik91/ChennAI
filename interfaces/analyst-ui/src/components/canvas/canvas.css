@@ -140,6 +140,10 @@
 .canvas-specialists .canvas-node {
   max-width: none;
 }
+/* Cards in one row share its height, whether or not a label wraps its kind tag onto a second line. */
+.canvas-specialists > li {
+  display: flex;
+}
 .canvas-node:hover {
   background: var(--surface-2);
   border-color: var(--muted);

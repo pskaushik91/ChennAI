@@ -14,11 +14,15 @@ export interface Draft {
   enabled: boolean;
 }
 
-/** A draft that starts from the agent's saved edits (or its defaults when there are none). */
-export function draftFrom(node: AgentNode): Draft {
+/**
+ * A draft that starts from the agent's saved edits (or its defaults when there are none). A saved
+ * model the allowlist no longer contains is left out: the agent already runs on its default, and
+ * re-sending it would make the API refuse every later save of this agent.
+ */
+export function draftFrom(node: AgentNode, selectable: string[]): Draft {
   const o = node.override;
   return {
-    model: o?.model ?? null,
+    model: o?.model && selectable.includes(o.model) ? o.model : null,
     sections: { ...(o?.prompt?.sections ?? {}) },
     extras: [...(o?.prompt?.extra_instructions ?? [])],
     maxIters: o?.max_iters ?? null,

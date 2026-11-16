@@ -142,3 +142,25 @@ test("added instructions stop at the limit", async () => {
   expect(screen.getAllByRole("textbox", { name: /Added instruction/ })).toHaveLength(5);
   expect(add.disabled).toBe(true);
 });
+
+test("a saved model the allowlist dropped is not re-sent with a later edit", async () => {
+  // The agent already runs on its default (the API ignores the stale model); re-sending it would
+  // make every later save of this agent a 422 until the user re-picked a model.
+  const stale: AgentCanvasResponse = {
+    ...WRITABLE,
+    nodes: WRITABLE.nodes.map((n) => (n.name === "limmon"
+      ? { ...n, modified: true, override: { model: "model-retired" } } : n)),
+  };
+  const fetchMock = serve((_url, init) => (init?.method === "PUT" ? { status: 200, body: WRITABLE }
+                                                                   : { status: 200, body: stale }));
+  render(<AgentCanvas onClose={() => {}} />);
+  await userEvent.click(await screen.findByRole("button", { name: /^LimMon Limits,/ }));
+  expect(screen.getByText(/is no longer allowed/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("tab", { name: "Prompt" }));
+  await userEvent.type(screen.getByRole("textbox", { name: /Goal/ }), " Keep it short.");
+  await userEvent.click(screen.getByRole("button", { name: "Save for everyone" }));
+  await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Save for everyone" }));
+  await waitFor(() => expect(fetchMock.mock.calls.some(([, i]) => i?.method === "PUT")).toBe(true));
+  const [, init] = fetchMock.mock.calls.find(([, i]) => i?.method === "PUT")!;
+  expect(JSON.parse(String(init!.body)).override.model).toBeNull();
+});

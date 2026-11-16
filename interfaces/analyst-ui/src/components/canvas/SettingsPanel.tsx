@@ -63,8 +63,9 @@ function IterationsStepper({ node, limit, draft, disabled, onChange }: {
                onChange({ ...draft, maxIters: e.target.valueAsNumber });
              }} />
       <p id={`${id}-hint`} className="canvas-note">
-        From 1 to {limit}; the default is {node.max_iters}. Each iteration is one round of tool
-        calls before the agent must answer.
+        From 1 to {limit}; the default is {node.max_iters}. Each iteration is one model round, and
+        the last must be the answer itself: a limit too low for a question marks its answer as
+        possibly incomplete.
       </p>
     </div>
   );

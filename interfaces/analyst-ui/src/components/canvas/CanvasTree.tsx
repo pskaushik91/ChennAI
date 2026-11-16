@@ -36,7 +36,11 @@ function measure(root: HTMLElement): Links | null {
     const key = Math.round(s.top);
     rows.set(key, [...(rows.get(key) ?? []), s]);
   }
-  let prevBottom = orch.bottom;
+  // Stacked (narrow) layout: the evaluator sits between the orchestrator and the specialists, so
+  // the first bus is drawn below it — halfway from the orchestrator it would hide behind that card.
+  const evalEl = root.querySelector('[data-node-kind="evaluator"] .canvas-node');
+  const ev = evalEl ? boxOf(evalEl, origin) : null;
+  let prevBottom = ev && ev.top >= orch.bottom ? ev.bottom : orch.bottom;
   let lastBus: number | null = null;
   for (const [top, row] of [...rows.entries()].sort((a, b) => a[0] - b[0])) {
     const busY = prevBottom + (top - prevBottom) / 2;
@@ -47,10 +51,8 @@ function measure(root: HTMLElement): Links | null {
     lastBus = busY;
   }
   if (lastBus !== null) tree.unshift(`M ${orch.cx} ${orch.bottom} V ${lastBus}`);
-  const evalEl = root.querySelector('[data-node-kind="evaluator"] .canvas-node');
   let audit: Links["audit"] = null;
-  if (evalEl) {
-    const ev = boxOf(evalEl, origin);
+  if (ev) {
     audit = ev.left >= orch.right
       ? { d: `M ${orch.right} ${orch.cy} H ${ev.left}`, lx: (orch.right + ev.left) / 2, ly: orch.cy - 6 }
       : { d: `M ${orch.right} ${orch.cy} H ${ev.cx} V ${ev.top}`, lx: ev.cx + 8, ly: (orch.cy + ev.top) / 2 };

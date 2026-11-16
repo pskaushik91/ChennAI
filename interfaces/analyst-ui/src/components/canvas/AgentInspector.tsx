@@ -96,7 +96,7 @@ export function AgentInspector({ node, editing }: { node: AgentNode | null; edit
     );
   }
 
-  const draft = editing.draft ?? draftFrom(node);
+  const draft = editing.draft ?? draftFrom(node, editing.selectable);
   const disabled = !editing.writable || editing.busy;
   const dirty = isDirty(node, editing.draft);
   const panels: Record<TabId, ReactNode> = {
