@@ -8,8 +8,8 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P82 — Agent Canvas revision history and revert, fitted to today's agents.
-- **Agent Canvas:** `AGENT_CANVAS_IMPLEMENTATION_PLAN.md` Phases 1–3 done (P80 read-only, P81 saved editing, P82 history and revert); Phase 4 (extra settings) not started. Run `make agent-config-reset` before live acceptance.
+- **Latest recorded decision:** P83 — Agent Canvas settings: specialist max tool iterations, and switching a specialist or the evaluator off.
+- **Agent Canvas:** `AGENT_CANVAS_IMPLEMENTATION_PLAN.md` Phases 1–4 and final acceptance done (P80 read-only, P81 saved editing, P82 history and revert, P83 settings). Run `make agent-config-reset` before live acceptance.
 - **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. The main LLM now goes through OpenRouter, set in `.env` (P78).
 - **Open external blockers:** none. Live checks run on OpenRouter from `.env` (P78).
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
@@ -64,6 +64,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — Agent Canvas, read-only | — | `P80` |
 | Post-Phase-4 — Agent Canvas saved editing | — | `P81` |
 | Post-Phase-4 — Agent Canvas revision history and revert | — | `P82` |
+| Post-Phase-4 — Agent Canvas settings: max tool iterations and on/off | — | `P83` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1456,6 +1457,22 @@ confirmed "Revert to this revision". Verified with the stack up: `make lint`, `m
 21, `make test` 740 passed / 1 skipped, `make eval` 84, `make eval-fast` 54, `make gen-check`,
 `make typecheck-ui`, `make ui-test` 165, Playwright 57/57. Live on `gpt-5.4-nano` via OpenRouter,
 on an empty configuration (revision 28): `make gate` 7/7. Details in **P82**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — Agent Canvas settings: max tool iterations and on/off (P83)
+
+The Agent Canvas's Settings tab now edits a specialist's max tool iterations (1–8, the data loop
+only) and switches a specialist or the grounding evaluator off. A switched-off specialist is routed
+but never run: the answer carries the limitation "The {label} specialist is switched off…" and no
+figure, `PARTIAL` when another domain answered. A switched-off evaluator skips the audit and every
+answer's chip says "grounding check off". Revert keeps both settings, and History lists them.
+Verified with the stack up: `make lint`, `make test-structure` 21, `make test` 760 passed / 1
+skipped, `make eval` 84, `make eval-fast` 54, `make gen-check`, `make typecheck-ui`,
+`make ui-test` 172, Playwright 59/59. Live on `gpt-5.4-nano` on an empty configuration (revision
+55): `make gate` 7/7, then one edited-prompt and one switched-off-specialist turn (revisions 56–57),
+reset to empty (58). Details in **P83**.
 
 ### External blockers
 - None.

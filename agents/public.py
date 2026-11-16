@@ -28,10 +28,12 @@ from agents.canvas import describe_agents
 from agents.evaluator import EvaluatorDeps, build_roster
 from agents.load import load_agent_module, preload_all
 from agents.orchestrator.orchestrator import ManifestCache, ProgressCallback, run_orchestrator
-from agents.roster import model_selectable_agents
+from agents.roster import EVALUATOR, ORCHESTRATOR, model_selectable_agents
 
 __all__ = [
+    "EVALUATOR",
     "MODEL_SELECTABLE_AGENTS",
+    "ORCHESTRATOR",
     "AgentRuntime",
     "ChatLLM",
     "LinkedEntity",

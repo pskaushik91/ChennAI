@@ -631,7 +631,7 @@ user-initiated configuration change, not an agent write and not business data),
 **Files:** modify `api_app/agent_config.py` (accept `max_iters` 1–8 on specialists only),
 `agents/_runtime/harness.py` (`_run_data_loop` uses `override.max_iters or spec.max_iters`); tests
 extend `test_agent_overrides.py`, `test_api_agent_overrides.py`.
-- [ ] Tests: an override of 1 stops the data loop after one model round (count the double's
+- [x] Tests: an override of 1 stops the data loop after one model round (count the double's
       calls); 0 and 9 → 422; narration's own iteration bound is unaffected. Implement.
 
 ### T4.2 Specialist on/off
@@ -642,7 +642,7 @@ orchestrator), `agents/orchestrator/fanout.py`; tests `tests/integration/test_di
   "The {label} specialist is switched off in the agent configuration, so its part of this answer
   is missing." Emit `agent_started` then `agent_finished(FAILED)` so the progress contract holds.
   Routing and the router prompt are untouched (snapshots stay green).
-- [ ] Tests: one of two routed specialists disabled → `PARTIAL`, the other's claims intact, the
+- [x] Tests: one of two routed specialists disabled → `PARTIAL`, the other's claims intact, the
       limitation present; the only routed specialist disabled → no claims, an `error_state` with
       the limitation, no fabricated figure (review focus 6); the disabled specialist's `answer` is
       never awaited; the ledger has no entry for it. Implement.
@@ -652,7 +652,7 @@ orchestrator), `agents/orchestrator/fanout.py`; tests `tests/integration/test_di
 `chat_service.py`, `agents/public.py` (`run_turn(..., evaluate=True)` passes `evaluator=None` when
 false); tests extend `test_api_agent_overrides.py`.
 - `stamp` sets `evaluator_disabled=True` and returns a stamp even when no agent is edited.
-- [ ] Tests: disabled → `evaluation is None`, no `evaluating` stage in the SSE stream, stamp says
+- [x] Tests: disabled → `evaluation is None`, no `evaluating` stage in the SSE stream, stamp says
       so; enabled again → verdict returns. Implement.
 
 ### T4.4 UI and records
@@ -664,10 +664,10 @@ node allows), `AgentNodeCard.tsx`, `ConfigStamp.tsx`; extend tests and `e2e/agen
   carry no independent grounding check."). Keywords and timeouts stay read-only.
 - **Node card when off:** dashed border, muted text and an "Off" tag — not a gray badge.
 - **Chip:** appends "· grounding check off" when `evaluator_disabled`.
-- [ ] vitest + Playwright: switch a specialist off → ask its question → limitation shown, no
+- [x] vitest + Playwright: switch a specialist off → ask its question → limitation shown, no
       figure; switch the evaluator off → no verdict chip, config chip says so; reset all restores
       both. axe clean.
-- [ ] Decision record: the three settings, why temperature stays out (P50), and that the
+- [x] Decision record: the three settings, why temperature stays out (P50), and that the
       capability manifest still lists a switched-off specialist (**not built** — recorded, so it is
       not mistaken for an oversight). Update `agents/CLAUDE.md`, `interfaces/CLAUDE.md`, status.
 

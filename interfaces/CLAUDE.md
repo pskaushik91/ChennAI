@@ -147,7 +147,8 @@ gradient buttons, no panels/cards with a single accent border down one side.**
     limitation badges, so kind labels are plain text. An answer produced under saved edits carries a
     blue-outline "Custom agent configuration · rev N" chip naming the edited agents in its
     accessible description and never a model. A **History** view lists revisions (current
-    tagged blue) and reverts through the same confirm (P82).
+    tagged blue) and reverts through the same confirm (P82). Settings edits max tool iterations and
+    switches agents off ("Off" cards; the chip adds "grounding check off") (P83).
 
 ### UI — generated architecture metadata
 The System Architecture and Technical Details overlays are documentation aids that read nothing from

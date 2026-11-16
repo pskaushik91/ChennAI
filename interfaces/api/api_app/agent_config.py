@@ -24,11 +24,10 @@ from chennai_platform.contracts import (
 from chennai_platform.observability import get_logger
 from chennai_platform.shared.config import allowed_models
 
+from agents.public import EVALUATOR, ORCHESTRATOR
 from api_app.deps import AppState
 
 logger = get_logger("chennai-api")
-
-EVALUATOR = "evaluator"  # the grounding evaluator's node name (agents.canvas)
 
 # Any control character except a newline (tabs included: they render unpredictably in a prompt).
 _CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
@@ -176,7 +175,7 @@ def stamp(snapshot: Snapshot, overrides: dict[str, AgentOverride],
     """Which saved edits took part in this answer: the orchestrator's (it answers every turn),
     those of the specialists it consulted, and a switched-off evaluator (P83), which marks every
     answer. None when no edit applied."""
-    involved = {"orchestrator", *(a.agent for a in result.agents_consulted)}
+    involved = {ORCHESTRATOR, *(a.agent for a in result.agents_consulted)}
     edited = sorted(a for a in involved if a in overrides)
     off = evaluator_disabled(overrides)
     if not edited and not off:

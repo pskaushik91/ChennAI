@@ -205,7 +205,9 @@ the one emitter) and `prompts.py`.
   specialist ran. `evaluator=None` leaves `evaluation` null on every turn.
 - Each agent's model comes from `ctx.model_for(agent, request)`: a request `agent_models` entry (P29,
   kept for tests and scripts), then the agent's saved Agent Canvas edit, then the default (P81). The
-  API hands saved edits in as `TurnRequest.overrides`; no agent reads a store.
+  API hands saved edits in as `TurnRequest.overrides`; no agent reads a store. A saved `max_iters`
+  bounds the data loop; a switched-off specialist is never run and `fanout` yields its limitation;
+  `run_turn(evaluate=False)` skips the audit (P83).
 
 ## Interfaces
 Each agent: input = task/question plus resolved entities and context; output = the agent-result

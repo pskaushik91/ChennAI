@@ -109,7 +109,7 @@ def _evaluator_node(evaluator: EvaluatorDeps | None, settings: Settings) -> Agen
     text = system_prompt()
     section = PromptSection(id="system", label="Audit prompt", text=text, editable=False,
                             max_chars=len(text))
-    return AgentNode(name="evaluator", label="Grounding evaluator", kind="evaluator",
+    return AgentNode(name=roster.EVALUATOR, label="Grounding evaluator", kind="evaluator",
                      purpose=_EVALUATOR_PURPOSE if evaluator else "Not configured for this deployment.",
                      default_model=evaluator.model if evaluator else None, model_editable=False,
                      prompt_sections=[section], locked_rules=[], max_extra_instructions=0,

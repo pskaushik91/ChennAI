@@ -22,6 +22,8 @@ from typing import Final
 
 ORCHESTRATOR: Final = "orchestrator"
 ORCHESTRATOR_LABEL: Final = "Orchestrator"
+# The grounding evaluator's wire name: not a specialist, but a node on the Agent Canvas (P80, P83).
+EVALUATOR: Final = "evaluator"
 
 
 @dataclass(frozen=True)

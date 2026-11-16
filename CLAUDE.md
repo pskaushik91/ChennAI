@@ -23,7 +23,8 @@ A locally runnable, modular enterprise credit-risk platform built on agentic AI:
 - An **Atlatica** knowledge/lineage layer over a libSQL graph store for semantic grounding, entity
   resolution, and lineage.
 - An **Agent Canvas** where users view each agent's model, prompt and tools and save a safe subset of
-  edits server-wide, in its own store with a revertable history (P80–P82).
+  edits server-wide — model, prompt, max tool iterations, on/off — in its own store with a
+  revertable history (P80–P83).
 - Internally consistent, entirely fictional cross-system sample data.
 - Tool-first execution, schema validation, scoped tool access, provenance on every answer, and
   observable, auditable behaviour.
