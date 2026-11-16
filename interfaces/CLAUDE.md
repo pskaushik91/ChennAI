@@ -55,6 +55,12 @@ one turn is `chat_service.handle_chat`. Module map and test seeding: **P71**.
   default), and stamps the answer with `agent_config` when an edit took part. An unreadable store
   degrades to code defaults and is deliberately **not** a `/ready` check. It shows answering models
   and prompt text by design; never a key, base URL, tool result or stack trace.
+- `GET /api/v1/agents/history` (newest 50 `RevisionInfo`s and `current_revision`),
+  `GET /api/v1/agents/history/{revision}` (its `AgentConfigDocument`; unknown → 404 `NOT_FOUND`) and
+  `POST /api/v1/agents/revert` (`{revision, expected_revision}`) (P82). A revert fits the old
+  document to today's agents — a section, model or agent that no longer fits is dropped, named in
+  `adjusted_agents` — and appends it as a new `revert` revision under the same 409/403/503 rules.
+  Registered before `/{agent}`.
 - **Refuse to return a response missing mandatory provenance fields** — contract validation on the way
   out is this component's grounding duty. Pass orchestrator results through faithfully; never
   synthesize or invent provenance.
@@ -143,7 +149,12 @@ gradient buttons, no panels/cards with a single accent border down one side.**
     markers ("Edited", "Unsaved") are **blue**: amber, red and gray stay reserved for risk and
     limitation badges, so kind labels are plain text. An answer produced under saved edits carries a
     blue-outline "Custom agent configuration · rev N" chip naming the edited agents in its
-    accessible description and never a model.
+    accessible description and never a model. **History (P82):** a header **History** button
+    shows, in place of the inspector, every revision newest first ("Rev N · date UTC · action ·
+    agents", the current one tagged blue); selecting one lists, per agent, each field that differs
+    from now as two labelled blocks (code defaults shown where nothing was saved). "Revert to this
+    revision" confirms, discards drafts, and names any agent whose old edits were trimmed. No author
+    column: there is no auth.
 
 ### UI — generated architecture metadata
 The System Architecture and Technical Details overlays are documentation aids that read nothing from

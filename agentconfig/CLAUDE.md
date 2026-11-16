@@ -29,9 +29,12 @@ no validation, no LLM, no business data.
 
 ## Interfaces
 `AgentConfigStore` — `current() -> (revision, AgentConfigDocument)` (raises on a corrupt row; the
-API degrades to code defaults), `save(...) -> int`, `close()`. `python -m agentconfig reset`
+API degrades to code defaults), `save(...) -> int`, `history(limit=50) -> list[RevisionInfo]`
+(newest first; reads no document, so a corrupt one cannot hide the list), `get(revision) ->
+(RevisionInfo, AgentConfigDocument) | None` (P82), `close()`. `python -m agentconfig reset`
 (`make agent-config-reset`) appends a `reset_all` revision and works while the stack runs.
 
 ## Verification
 `tests/integration/test_agent_config_store.py`: empty store, save, stale save writes nothing,
-explicit path beats the env var, corrupt row raises, the reset CLI.
+explicit path beats the env var, corrupt row raises, the reset CLI, history newest-first and capped
+at 50, `get`, and history surviving a corrupt document.

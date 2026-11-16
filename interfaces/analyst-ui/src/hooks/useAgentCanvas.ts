@@ -8,6 +8,7 @@ import {
   fetchAgentCanvas,
   resetAgent,
   resetAllAgents,
+  revertAgentConfig,
   saveAgentOverride,
 } from "../api";
 import { type Draft, isDirty, sparseOverride } from "../components/canvas/draft";
@@ -17,6 +18,7 @@ export type CanvasStatus = "loading" | "ready" | "error";
 
 export const CONFLICT_NOTICE = "Someone else saved first. Review and save again.";
 export const READ_ONLY_NOTICE = "Editing is switched off for this deployment.";
+export const ADJUSTED_NOTICE = "Reverted. Edits that no longer fit today's agents were left out for:";
 
 export interface AgentCanvasState {
   canvas: AgentCanvasResponse | null;
@@ -30,6 +32,7 @@ export interface AgentCanvasState {
   save: (agent: string) => Promise<boolean>;
   reset: (agent: string) => Promise<boolean>;
   resetAll: () => Promise<boolean>;
+  revert: (revision: number) => Promise<boolean>;
   busy: boolean;
   notice: string | null;
 }
@@ -83,13 +86,14 @@ export function useAgentCanvas(): AgentCanvasState {
   }, []);
 
   async function write(run: (revision: number) => Promise<AgentCanvasResponse>,
-                       done: () => void): Promise<boolean> {
+                       done: (body: AgentCanvasResponse) => void): Promise<boolean> {
     if (!canvas) return false;
     setBusy(true);
     try {
-      setCanvas(await run(canvas.revision));
-      done();
+      const body = await run(canvas.revision);
+      setCanvas(body);
       setNotice(null);
+      done(body);
       return true;
     } catch (e) {
       const status = e instanceof AgentConfigWriteError ? e.status : 0;
@@ -113,11 +117,18 @@ export function useAgentCanvas(): AgentCanvasState {
   };
   const reset = (agent: string) => write((rev) => resetAgent(agent, rev), () => discard(agent));
   const resetAll = () => write((rev) => resetAllAgents(rev), () => setDrafts({}));
+  // A revert replaces every agent's edits, so every draft goes; edits the old revision held that
+  // today's agents no longer accept were dropped by the server, and the notice names whose.
+  const revert = (revision: number) => write((rev) => revertAgentConfig(revision, rev), (body) => {
+    setDrafts({});
+    const labels = body.adjusted_agents.map((a) => body.nodes.find((n) => n.name === a)?.label ?? a);
+    if (labels.length) setNotice(`${ADJUSTED_NOTICE} ${labels.join(", ")}.`);
+  });
 
   const dirtyAgents = (canvas?.nodes ?? [])
     .filter((n) => isDirty(n, drafts[n.name]))
     .map((n) => n.name);
 
   return { canvas, status, error, reload, drafts, setDraft, discard, dirtyAgents, save, reset,
-           resetAll, busy, notice };
+           resetAll, revert, busy, notice };
 }

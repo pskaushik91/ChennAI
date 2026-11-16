@@ -7,7 +7,8 @@ import { ask, fmtViolations, seriousOrCritical } from "./helpers";
 // Agent Canvas: opened from the top bar, eight agents from GET /api/v1/agents, an inspector per
 // agent, keyboard-only operation, axe clean in both themes, zero console errors (P80) — and saved
 // editing (P81), whose one test writes server-wide state, so it resets the configuration through
-// the API before and after itself. Drives the real stack (`make dev-up`).
+// the API before and after itself — as does the revision history (P82). Drives the real stack
+// (`make dev-up`). History is append-only and shared, so its checks are relative, never counts.
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -152,4 +153,49 @@ test.describe("saved editing (P81)", () => {
     await expect(plain.locator(".config-stamp")).toHaveCount(0);
     expect(consoleErrors, consoleErrors.join("; ")).toHaveLength(0);
   });
+
+  async function saveGoal(request: APIRequestContext, text: string) {
+    const canvas = await (await request.get(`${API}/api/v1/agents`)).json();
+    const r = await request.put(`${API}/api/v1/agents/limmon`, {
+      data: { expected_revision: canvas.revision, override: { prompt: { sections: { goal: text } } } },
+    });
+    expect(r.status()).toBe(200);
+    return (await r.json()).revision as number;
+  }
+
+  for (const theme of ["dark", "light"] as const) {
+    test(`history — two saves, revert to the first, the node shows it (${theme} theme)`, async ({ page, request }) => {
+      const consoleErrors = trackConsole(page);
+      const first = await saveGoal(request, "First history edit: list breaches only.");
+      const second = await saveGoal(request, "Second history edit: list warnings only.");
+      await page.goto("/");
+      if (theme === "light") await page.getByRole("button", { name: /switch to light theme/i }).click();
+      await page.getByRole("button", { name: "Agent Canvas" }).click();
+      const dialog = page.getByRole("dialog", { name: "Agent Canvas" });
+      await dialog.getByRole("button", { name: "History" }).click();
+      const list = dialog.getByRole("list", { name: "Revisions" });
+      const items = list.getByRole("button");
+      await expect(items.nth(0)).toHaveText(new RegExp(`^Rev ${second} · .* · Saved · LimMon LimitsCurrent$`));
+      await expect(items.nth(1)).toHaveText(new RegExp(`^Rev ${first} · .* · Saved · LimMon Limits$`));
+
+      await items.nth(1).click();
+      const changes = dialog.getByRole("region", { name: "LimMon Limits changes" });
+      await expect(changes).toContainText("First history edit: list breaches only.");
+      await expect(changes).toContainText("Second history edit: list warnings only.");
+      const v = await seriousOrCritical(page);
+      expect(v, fmtViolations(v)).toHaveLength(0);
+
+      await dialog.getByRole("button", { name: "Revert to this revision" }).click();
+      const confirm = page.getByRole("alertdialog", { name: `Revert to revision ${first}?` });
+      await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+      await confirm.getByRole("button", { name: "Revert for everyone" }).click();
+      await expect(items.nth(0)).toHaveText(/ · Reverted · LimMon LimitsCurrent$/);
+
+      await dialog.getByRole("button", { name: /^LimMon Limits,.*edited$/ }).click();
+      await dialog.getByRole("tab", { name: "Prompt" }).click();
+      await expect(dialog.getByRole("textbox", { name: /Goal/ }))
+        .toHaveValue("First history edit: list breaches only.");
+      expect(consoleErrors, consoleErrors.join("; ")).toHaveLength(0);
+    });
+  }
 });

@@ -8,8 +8,8 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P81 — Agent Canvas saved editing: server-wide edits in an `agentconfig/` store, applied per turn; the canvas replaces the Models pane.
-- **Agent Canvas:** `AGENT_CANVAS_IMPLEMENTATION_PLAN.md` Phases 1–2 done (P80 read-only, P81 saved editing); Phases 3–4 (history and revert, extra settings) not started. Run `make agent-config-reset` before live acceptance.
+- **Latest recorded decision:** P82 — Agent Canvas revision history and revert, fitted to today's agents.
+- **Agent Canvas:** `AGENT_CANVAS_IMPLEMENTATION_PLAN.md` Phases 1–3 done (P80 read-only, P81 saved editing, P82 history and revert); Phase 4 (extra settings) not started. Run `make agent-config-reset` before live acceptance.
 - **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. The main LLM now goes through OpenRouter, set in `.env` (P78).
 - **Open external blockers:** none. Live checks run on OpenRouter from `.env` (P78).
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
@@ -63,6 +63,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-8 — Display names resolve; one matching rule for both resolvers | — | `P79` |
 | Post-Phase-4 — Agent Canvas, read-only | — | `P80` |
 | Post-Phase-4 — Agent Canvas saved editing | — | `P81` |
+| Post-Phase-4 — Agent Canvas revision history and revert | — | `P82` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1439,6 +1440,22 @@ skipped, `make eval` 84, `make eval-fast` 54, `make gen-check`, `make typecheck-
 156, Playwright 55/55. Live on `gpt-5.4-nano` via OpenRouter: `make gate` 7/7 on two reruns after one
 S18 trend failure, and one edited LimMon turn that carried the stamp and kept its BREACH severity.
 Details in **P81**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — Agent Canvas revision history and revert (P82)
+
+The Agent Canvas now lists its saved revisions and reverts to any of them. The store gained
+`history()` and `get()`; the API gained `GET /api/v1/agents/history`, `GET
+/api/v1/agents/history/{revision}` and `POST /api/v1/agents/revert`, which fits the old revision to
+today's agents (dropping what no longer validates, named in `adjusted_agents`) and appends it as a
+new `revert` revision under the same 409/403/503 rules as a save. The canvas header's **History**
+button shows the revisions in place of the inspector, the differences from now per agent, and a
+confirmed "Revert to this revision". Verified with the stack up: `make lint`, `make test-structure`
+21, `make test` 740 passed / 1 skipped, `make eval` 84, `make eval-fast` 54, `make gen-check`,
+`make typecheck-ui`, `make ui-test` 165, Playwright 57/57. Live on `gpt-5.4-nano` via OpenRouter,
+on an empty configuration (revision 28): `make gate` 7/7. Details in **P82**.
 
 ### External blockers
 - None.

@@ -617,11 +617,11 @@ user-initiated configuration change, not an agent write and not business data),
   Selecting one shows, per changed agent, the fields that differ from the current config (old
   text and current text in two labelled blocks; no diff library). "Revert to this revision" opens
   the confirm dialog. There is no author column: the platform has no auth.
-- [ ] vitest: list renders, selection shows differences, revert calls the API with the current
+- [x] vitest: list renders, selection shows differences, revert calls the API with the current
       revision, empty history says "No saved changes yet."
-- [ ] Playwright: two saves → History lists both → revert to the first → the node shows the
+- [x] Playwright: two saves → History lists both → revert to the first → the node shows the
       first edit. axe clean.
-- [ ] Decision record + status entry; update `interfaces/CLAUDE.md`. Phase gate as Phase 2's.
+- [x] Decision record + status entry; update `interfaces/CLAUDE.md`. Phase gate as Phase 2's.
 
 ---
 

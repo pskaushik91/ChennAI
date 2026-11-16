@@ -567,3 +567,56 @@
   border-radius: 999px;
   padding: 0 7px;
 }
+
+/* Revision history (P82): in place of the inspector. The current marker is the blue canvas tag. */
+.history-panel .canvas-panel {
+  overflow-y: auto;
+}
+.history-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.history-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.history-item:hover {
+  border-color: var(--blue);
+}
+.history-item.selected {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+.history-agent {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.history-field + .history-field {
+  margin-top: 12px;
+}
+.history-block-label {
+  margin: 6px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.history-revert {
+  margin-top: 16px;
+}

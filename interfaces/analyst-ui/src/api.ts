@@ -1,6 +1,8 @@
 import { API_BASE_DEFAULT } from "./endpoints.generated";
 import type {
   AgentCanvasResponse,
+  AgentConfigHistoryResponse,
+  AgentConfigRevisionResponse,
   AgentOverride,
   ChatResponse,
   ChatTurn,
@@ -126,16 +128,30 @@ export const CANVAS_UNREACHABLE = "The agent configuration is unavailable.";
  * error envelope's message on a non-200, or a fixed message when the API cannot be reached —
  * never a raw payload.
  */
-export async function fetchAgentCanvas(signal?: AbortSignal): Promise<AgentCanvasResponse> {
+export function fetchAgentCanvas(signal?: AbortSignal): Promise<AgentCanvasResponse> {
+  return readCanvas<AgentCanvasResponse>("/api/v1/agents", signal);
+}
+
+/** The saved-configuration revisions, newest first, at most 50 (P82). */
+export function fetchAgentHistory(signal?: AbortSignal): Promise<AgentConfigHistoryResponse> {
+  return readCanvas<AgentConfigHistoryResponse>("/api/v1/agents/history", signal);
+}
+
+/** One revision and the configuration it saved (P82). */
+export function fetchAgentRevision(revision: number, signal?: AbortSignal): Promise<AgentConfigRevisionResponse> {
+  return readCanvas<AgentConfigRevisionResponse>(`/api/v1/agents/history/${revision}`, signal);
+}
+
+async function readCanvas<T>(path: string, signal?: AbortSignal): Promise<T> {
   let resp: Response;
   try {
-    resp = await fetch(`${API_BASE}/api/v1/agents`, { signal });
+    resp = await fetch(`${API_BASE}${path}`, { signal });
   } catch (e) {
     if ((e as { name?: string })?.name === "AbortError") throw e;
     throw new Error(CANVAS_UNREACHABLE);
   }
   if (!resp.ok) await raiseTransportError(resp);
-  return (await resp.json()) as AgentCanvasResponse;
+  return (await resp.json()) as T;
 }
 
 /**
@@ -208,4 +224,13 @@ export function resetAgent(agent: string, expectedRevision: number): Promise<Age
 /** Drop every saved edit. */
 export function resetAllAgents(expectedRevision: number): Promise<AgentCanvasResponse> {
   return writeCanvas(`/api/v1/agents?expected_revision=${expectedRevision}`, { method: "DELETE" });
+}
+
+/** Save revision `revision`'s configuration again, as a new revision, for every user (P82). */
+export function revertAgentConfig(revision: number, expectedRevision: number): Promise<AgentCanvasResponse> {
+  return writeCanvas("/api/v1/agents/revert", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ revision, expected_revision: expectedRevision }),
+  });
 }

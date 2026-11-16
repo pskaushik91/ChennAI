@@ -2,10 +2,12 @@ import { useCallback, useRef, useState } from "react";
 
 import { useAgentCanvas } from "../../hooks/useAgentCanvas";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import type { AgentCanvasResponse } from "../../types";
+import type { AgentCanvasResponse, RevisionInfo } from "../../types";
 import { AgentInspector, type Editing } from "./AgentInspector";
 import { CanvasTree } from "./CanvasTree";
 import { ConfirmDialog, type ConfirmRequest } from "./ConfirmDialog";
+import type { AgentChange } from "./history";
+import { HistoryPanel } from "./HistoryPanel";
 import "./canvas.css";
 
 const UNAVAILABLE = "Saved configuration is unavailable; agents are running on their defaults.";
@@ -18,14 +20,16 @@ function labelOf(canvas: AgentCanvasResponse | null, agent: string): string {
 /**
  * Agent Canvas: the orchestrator, the six specialists and the grounding evaluator as a tree, with
  * an inspector that views every agent and edits what the agent allows — its model, its editable
- * prompt sections and added instructions — saved server-side for every user (P80, P81). Every
- * save, reset and close-with-unsaved-edits goes through a confirm dialog. Pass a stable `onClose`.
+ * prompt sections and added instructions — saved server-side for every user (P80, P81), and a
+ * History view that lists the saved revisions and reverts to one (P82). Every save, reset, revert
+ * and close-with-unsaved-edits goes through a confirm dialog. Pass a stable `onClose`.
  */
 export function AgentCanvas({ onClose }: { onClose: () => void }) {
   const state = useAgentCanvas();
   const { canvas, status, error, reload, drafts, dirtyAgents, busy, notice } = state;
   const [selected, setSelected] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
 
   // The focus trap re-runs whenever its callback changes, so close reads the latest state through
@@ -76,6 +80,20 @@ export function AgentCanvas({ onClose }: { onClose: () => void }) {
     }, () => state.reset(node.name)),
   };
   const anyModified = canvas?.nodes.some((n) => n.modified) ?? false;
+  const select = (agent: string) => {
+    setSelected(agent);
+    setShowHistory(false);
+  };
+  const onRevert = (info: RevisionInfo, changes: AgentChange[]) => {
+    const unsaved = dirtyAgents.length
+      ? ` Unsaved edits to ${dirtyAgents.map((a) => labelOf(canvas, a)).join(", ")} will be discarded.` : "";
+    confirmThen({
+      title: `Revert to revision ${info.revision}?`,
+      text: `This changes how ${changes.map((c) => c.label).join(", ")} answer for every user. `
+        + `It is saved as a new revision; the history is kept.${unsaved}`,
+      confirmLabel: "Revert for everyone",
+    }, () => state.revert(info.revision));
+  };
 
   // The confirm is a sibling, not a child, of the overlay: React events bubble through portals,
   // so a click inside it would otherwise also reach the overlay's close handler.
@@ -100,6 +118,12 @@ export function AgentCanvas({ onClose }: { onClose: () => void }) {
             </p>
           </div>
           <div className="canvas-head-actions">
+            {status === "ready" && (
+              <button type="button" className="canvas-secondary" aria-pressed={showHistory}
+                      onClick={() => setShowHistory((v) => !v)}>
+                History
+              </button>
+            )}
             {anyModified && editing.writable && (
               <button type="button" className="canvas-secondary" disabled={busy}
                       onClick={() => confirmThen({
@@ -135,8 +159,13 @@ export function AgentCanvas({ onClose }: { onClose: () => void }) {
             )}
             <div className="canvas-body">
               <CanvasTree nodes={canvas.nodes} selectable={canvas.selectable_models}
-                          selected={selected} unsaved={dirtyAgents} onSelect={setSelected} />
-              <AgentInspector node={node} editing={editing} />
+                          selected={showHistory ? null : selected} unsaved={dirtyAgents}
+                          onSelect={select} />
+              {showHistory ? (
+                <HistoryPanel canvas={canvas} editable={editing.writable && !busy} onRevert={onRevert} />
+              ) : (
+                <AgentInspector node={node} editing={editing} />
+              )}
             </div>
           </>
         )}
