@@ -3769,6 +3769,13 @@ mattered once their heads became editable.
 - No author is recorded on a revision: there is no identity to record.
 - The canvas loads the configuration when opened and after a refused write; it does not poll, so
   another user's save appears on the next open or the next 409.
+- **`CONVERSATION_RULES` carries no locked no-advice line**, although the conversation persona is now
+  editable. Found in the Phase 2 grounding review; the user chose to leave it as is (2026-11-16).
+  Its locked rules still forbid stating any figure, and a conversational turn makes no tool call.
+  Adding `READ_ONLY_RULE` there would regenerate the `orchestrator_conversation_system` snapshot.
+- **Added instructions render as ordinary constraint bullets** after the locked rules, unlabelled,
+  as plan T2.3 specifies; a model may weigh them like a rule. Labelling them is left unless live
+  use shows a problem.
 
 **Supersedes:** P29 — the session-scoped, per-request Models pane and its reset on New chat. P29's
 API allowlist enforcement stands, now applied to saved edits too.
