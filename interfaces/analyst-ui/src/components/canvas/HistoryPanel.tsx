@@ -123,7 +123,7 @@ export function HistoryPanel({ canvas, editable, onRevert }: {
             ))}
           </ul>
         )}
-        {info && <Detail info={info} canvas={canvas} editable={editable} onRevert={onRevert} />}
+        {info && <Detail key={info.revision} info={info} canvas={canvas} editable={editable} onRevert={onRevert} />}
       </div>
     </aside>
   );
