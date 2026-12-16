@@ -1,0 +1,704 @@
+/* Agent Canvas (Phase 1). Reuses the shared modal chrome (.arch-overlay / .arch-modal / .arch-head)
+   and the hub tab buttons. Root rule 12: flat surfaces, no gradients, no single-side accent borders.
+   Amber, red and gray badges are reserved for risk and limitations, so canvas state is BLUE. */
+
+.arch-modal.canvas-modal {
+  width: min(1440px, 96vw);
+  height: min(88vh, 900px);
+}
+
+.canvas-state {
+  padding: 32px 22px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.canvas-state p {
+  margin: 0;
+}
+
+.canvas-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  overflow: hidden;
+}
+@media (max-width: 1099px) {
+  .canvas-body {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+}
+
+/* ---- tree ---- */
+.canvas-tree {
+  position: relative;
+  container-type: inline-size;
+  padding: 28px 24px 32px;
+  overflow: auto;
+  background: var(--bg);
+}
+.canvas-links {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.canvas-link {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+.canvas-link-audit {
+  stroke-dasharray: 5 4;
+}
+.canvas-link-label {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.canvas-root,
+.canvas-specialists {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* Top row: orchestrator centred, evaluator to its right; specialists span the row below. The
+   orchestrator <li> keeps its nested list (the structure assistive tech reads) but lays out its
+   children directly on this grid. */
+.canvas-root {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas:
+    ". orch eval"
+    "spec spec spec";
+  row-gap: 56px;
+  column-gap: 24px;
+  align-items: center;
+}
+.canvas-orchestrator {
+  display: contents;
+}
+.canvas-orchestrator > .canvas-node {
+  grid-area: orch;
+}
+.canvas-evaluator {
+  grid-area: eval;
+  justify-self: end;
+}
+/* Two columns (three rows) when narrow, one row of six when wide. Either way the orchestrator's
+   centre falls in a column gap, which is where the connector spine runs. */
+.canvas-specialists {
+  grid-area: spec;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 28px;
+}
+@container (min-width: 840px) {
+  .canvas-specialists {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 40px 12px;
+  }
+}
+@media (max-width: 640px) {
+  .canvas-root {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "orch" "eval" "spec";
+    row-gap: 40px;
+  }
+  .canvas-evaluator {
+    justify-self: center;
+  }
+}
+
+.canvas-node {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-width: 0;
+  max-width: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.canvas-specialists .canvas-node {
+  max-width: none;
+}
+/* Cards in one row share its height, whether or not a label wraps its kind tag onto a second line. */
+.canvas-specialists > li {
+  display: flex;
+}
+.canvas-node:hover {
+  background: var(--surface-2);
+  border-color: var(--muted);
+}
+/* Opaque: the connector layer sits beneath every card. The tint is an inset shadow over the
+   solid surface, so no line shows through a selected card. */
+.canvas-node.selected {
+  outline: 1.5px solid var(--blue);
+  outline-offset: 0;
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 999px var(--blue-soft);
+}
+.canvas-node-evaluator {
+  border-style: dashed;
+}
+.canvas-node-orchestrator {
+  min-width: 220px;
+}
+.canvas-node-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.canvas-node-label {
+  font-weight: 700;
+  font-size: 14px;
+}
+/* A plain text label, deliberately not a badge: gray badges mean "limitation" (UI requirement 5). */
+.canvas-node-kind {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.canvas-node-model {
+  font-size: 12px;
+  color: var(--blue-text);
+  overflow-wrap: anywhere;
+}
+.canvas-node-tools {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---- inspector ---- */
+.canvas-inspector {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+@media (max-width: 1099px) {
+  .canvas-inspector {
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
+.canvas-inspector-empty {
+  padding: 28px 22px;
+  color: var(--muted);
+}
+.canvas-inspector-empty p {
+  margin: 0;
+}
+.canvas-inspector-head {
+  padding: 18px 22px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.canvas-inspector-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+.canvas-inspector-purpose {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.canvas-tabs {
+  padding: 8px 22px 12px;
+}
+.canvas-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 22px 24px;
+}
+
+.canvas-section + .canvas-section {
+  margin-top: 18px;
+}
+.canvas-section-label {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.canvas-section-label ~ .canvas-section-label {
+  margin-top: 16px;
+}
+.canvas-section-text {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Blue outline tag: a canvas state marker, never a risk or limitation colour. */
+.canvas-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--blue-text);
+  border: 1px solid var(--blue);
+  border-radius: 999px;
+  padding: 1px 8px;
+  margin-left: 8px;
+}
+.canvas-section-label .canvas-tag {
+  margin-left: 0;
+}
+.canvas-note {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.canvas-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.canvas-model {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.canvas-model-list,
+.canvas-rules,
+.canvas-tool-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.canvas-model-list li {
+  font-size: 13px;
+}
+.canvas-rules li {
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+.canvas-tool-group + .canvas-tool-group {
+  margin-top: 12px;
+}
+.canvas-tool-source {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.canvas-tool-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+.canvas-tool-name {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--text);
+}
+.canvas-tool-desc {
+  color: var(--muted);
+  line-height: 1.45;
+}
+.canvas-settings {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.canvas-settings dt {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.canvas-settings dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ---- editing (P81) ---- */
+.canvas-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.canvas-confirm-overlay {
+  z-index: 50; /* above the canvas overlay it confirms for */
+}
+.canvas-banners {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.canvas-banner {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--blue-soft);
+  border: 1px solid var(--blue);
+  border-radius: var(--radius-sm);
+}
+.canvas-primary,
+.canvas-secondary {
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.canvas-primary {
+  background: var(--blue-solid);
+  border: 1px solid var(--blue-solid);
+  color: var(--blue-ink);
+}
+.canvas-secondary {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+}
+.canvas-secondary:hover:not(:disabled) {
+  border-color: var(--blue);
+}
+.canvas-primary:disabled,
+.canvas-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.canvas-link-btn {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--blue-text);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.canvas-link-btn:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.canvas-reset {
+  margin-left: auto;
+}
+.canvas-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.canvas-textarea,
+.canvas-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.canvas-textarea:focus-visible,
+.canvas-input:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.canvas-textarea:disabled,
+.canvas-input:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+.canvas-counter {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+  text-align: right;
+}
+/* Over the limit is a form error, not a risk: bold text, no red (reserved for breaches). */
+.canvas-counter.over {
+  color: var(--text);
+  font-weight: 700;
+}
+.canvas-extras {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.canvas-extras li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+}
+.canvas-extras .canvas-counter {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+.canvas-fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.canvas-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.canvas-radio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  cursor: pointer;
+}
+.canvas-radio.selected {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 999px var(--blue-soft);
+}
+.canvas-radio input {
+  accent-color: var(--blue);
+}
+.canvas-fieldset:disabled .canvas-radio {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.canvas-invalid {
+  color: var(--text);
+}
+.canvas-savebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.canvas-savebar-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+}
+.canvas-savebar-title {
+  font-weight: 700;
+}
+.canvas-savebar-problem {
+  color: var(--text);
+}
+.canvas-node-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.canvas-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--blue-text);
+}
+.canvas-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.canvas-marker-unsaved {
+  border: 1px dashed var(--blue);
+  border-radius: 999px;
+  padding: 0 7px;
+}
+
+/* Revision history (P82): in place of the inspector. The current marker is the blue canvas tag. */
+.history-panel .canvas-panel {
+  overflow-y: auto;
+}
+.history-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.history-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.history-item:hover {
+  border-color: var(--blue);
+}
+.history-item.selected {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+.history-agent {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.history-field + .history-field {
+  margin-top: 12px;
+}
+.history-block-label {
+  margin: 6px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.history-revert {
+  margin-top: 16px;
+}
+
+/* ---- settings (P83) ---- */
+/* A switched-off agent: dashed border and muted text, with a blue "Off" tag. Never a gray badge:
+   gray means "limitation" (UI requirement 5). Muted, not faded: opacity would fail contrast. */
+.canvas-node.off {
+  border-style: dashed;
+}
+.canvas-node.off .canvas-node-label,
+.canvas-node.off .canvas-node-model {
+  color: var(--muted);
+}
+.canvas-node-head .canvas-off-tag {
+  margin-left: 0;
+}
+.canvas-setting {
+  margin-bottom: 16px;
+}
+.canvas-setting-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.canvas-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.canvas-switch-row .canvas-setting-label {
+  margin-bottom: 0;
+}
+.canvas-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px 3px 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.canvas-switch-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.12s ease;
+}
+.canvas-switch.on {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+.canvas-switch.on .canvas-switch-thumb {
+  background: var(--blue);
+}
+.canvas-switch:disabled {
+  cursor: not-allowed;
+}
+.canvas-switch:focus-visible,
+.canvas-stepper:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.canvas-stepper {
+  width: 80px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}

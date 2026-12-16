@@ -126,9 +126,11 @@ ingestion = 10.0         # Atlatica ingestion → atlas-lineage
 [runtime]
 gateway_transport = "http"       # GATEWAY_TRANSPORT; dev_up.sh exports "stdio" for the running stack
 max_concurrent_specialists = 4   # MAX_CONCURRENT_SPECIALISTS
+agent_config_writable = true     # AGENT_CONFIG_WRITABLE; false makes the Agent Canvas read-only (P81)
 
-# Relative to the repo root. Env overrides: CHAT_MEMORY_DB, ATLATICA_GRAPH_DB.
+# Relative to the repo root. Env overrides: CHAT_MEMORY_DB, ATLATICA_GRAPH_DB, AGENT_CONFIG_DB.
 [paths]
 chat_memory_db = "memory/_data/chat_memory.db"
+agent_config_db = "agentconfig/_data/agent_config.db"
 atlatica_graph_db = "knowledge/atlatica/_data/atlatica_graph.db"
 seed_out_dir = "data/seeds/_out"

@@ -46,7 +46,7 @@ class ModelsFile:
     """The committed model policy in `config/models.toml` (P61) — names only, never secrets."""
 
     default_model: Optional[str]
-    #: Phase 3 (P29): the fixed set of models the UI may select per agent, enforced at the API
+    #: P29/P81: the fixed set of models an agent may run on, chosen in the Agent Canvas, enforced at the API
     #: boundary. Any model added here must be checked against `model_call_kwargs()` in .llm —
     #: Luna, for one, cannot call tools without a per-model parameter (P50).
     selectable: frozenset[str]

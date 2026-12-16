@@ -23,7 +23,7 @@ from agents._runtime import (
 from agents._runtime.harness import AgentSpec
 from agents.domain.claims import fx_rate_claims, money_claim_text
 from agents.domain.labels import source_label
-from agents.domain.persona import compose_prompt, credit_risk_spec
+from agents.domain.persona import PromptParts, compose_parts, credit_risk_spec
 from agents.domain.thresholds import (
     BREACH_UTILIZATION_PCT,
     WARNING_UTILIZATION_PCT,
@@ -56,7 +56,7 @@ CAPABILITY_MESSAGE = (
     "What would you like to explore?"
 )
 
-SYSTEM_PROMPT = compose_prompt(
+PARTS = PromptParts(
     role="NSE / Stress specialist",
     goal=("Answer counterparty credit-exposure questions — NSE, approved limit, utilization and "
           "collateral; product breakdowns; cross-counterparty rankings, aggregates and tables; "
@@ -70,6 +70,7 @@ SYSTEM_PROMPT = compose_prompt(
     out_of_scope=("Limit hierarchies and breaches (LimMon); capital, RWA, HVAR (Capital & RWA, "
                   "GSST / HVAR); tickets (JIRA); anything outside credit exposure."),
 )
+SYSTEM_PROMPT = compose_parts(PARTS)
 
 
 def _build_result(guard: ToolFirstGuard, invocations: list[ToolInvocation], spec: AgentSpec) -> BuiltResult:
@@ -265,7 +266,7 @@ def _overview_claims(overview: dict) -> list[Claim]:
 
 
 SPEC = credit_risk_spec(
-    name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
+    name=AGENT_NAME, prompt_parts=PARTS,
     gateway_tool_names=(NSE_TOOL, PRODUCTS_TOOL, LIST_TOOL, OVERVIEW_TOOL, STRESS_TOOL,
                         STRESS_LIST_TOOL, INTRADAY_TOOL, FX_TOOL, GatewayTool.METADATA),
     data_tools=(NSE_TOOL, PRODUCTS_TOOL, LIST_TOOL, OVERVIEW_TOOL, STRESS_TOOL, INTRADAY_TOOL, FX_TOOL),

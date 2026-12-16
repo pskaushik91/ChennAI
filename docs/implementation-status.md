@@ -8,7 +8,8 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P78 — the main LLM provider is OpenRouter, set in `.env` at the user's request.
+- **Latest recorded decision:** P84 — Agent Canvas pre-ship review: invisible characters refused, no-op writes append no revision, a dropped saved model is not re-sent.
+- **Agent Canvas:** `AGENT_CANVAS_IMPLEMENTATION_PLAN.md` Phases 1–4 and final acceptance done (P80 read-only, P81 saved editing, P82 history and revert, P83 settings). Run `make agent-config-reset` before live acceptance.
 - **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. The main LLM now goes through OpenRouter, set in `.env` (P78).
 - **Open external blockers:** none. Live checks run on OpenRouter from `.env` (P78).
 - **Not scheduled:** everything in [Phase 5+ backlog](#phase-5-backlog-recorded-not-scheduled) —
@@ -59,6 +60,12 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-6 — Refactor Phases 7–8: contract additions and goal-shaped prompts | — | `P72`, `P73`, `P74`, `P75`, `P76` |
 | Post-Phase-8 — Live acceptance via OpenRouter | — | `P77` |
 | Post-Phase-8 — OpenRouter is the configured provider | — | `P78` |
+| Post-Phase-8 — Display names resolve; one matching rule for both resolvers | — | `P79` |
+| Post-Phase-4 — Agent Canvas, read-only | — | `P80` |
+| Post-Phase-4 — Agent Canvas saved editing | — | `P81` |
+| Post-Phase-4 — Agent Canvas revision history and revert | — | `P82` |
+| Post-Phase-4 — Agent Canvas settings: max tool iterations and on/off | — | `P83` |
+| Post-Phase-4 — Agent Canvas pre-ship review fixes | — | `P84` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1376,6 +1383,115 @@ At the user's request, `.env` now points the main LLM at OpenRouter: `OPENAI_BAS
 `OPENAI_API_KEY` replaced by the OpenRouter key. Model names are unchanged, and no value was
 printed or committed. Verified: a plain `make dev-up` then `make gate` passed (7 turns) on
 `gpt-5.4-nano`, plus `gpt-5.6-luna` on the last turn. Details in **P78**.
+
+### External blockers
+- None.
+
+## Post-Phase-8 — Display names resolve; one matching rule for both resolvers (P79)
+
+Two name-resolution defects found while capturing demo answers had one cause: the registry resolver
+behind `resolve_counterparty` indexed only aliases and the exact ID, while Atlatica's
+`/entities/resolve` also matched the display name, and neither dropped the "(demo)" marker. A
+follow-up turn, whose only handle on the counterparty is the display name in conversation memory,
+therefore ended in "I couldn't identify a counterparty". `data/canonical/loader.py::lookup_keys` now
+states which strings identify a counterparty and both resolvers match against it; shared names and
+"Meridian" stay ambiguous (F2). No seed, registry or graph change. Verified with the stack up:
+`make lint` clean, `make test-structure` 21 passed, `make test` 654 passed / 1 skipped / 0 failed,
+`make eval-fast` 54 passed (its 40 plus the 14 new cases, added to the target), `make gen-check`
+current. The resolver fix alone made the reported follow-up answer (6 of 6 live conversations), but
+in 3 of those the model tried an invented ID first, which cost the audit a `PARTIALLY_GROUNDED`; so
+`memory/store.py` now lists each counterparty as `display name [ID]`, after which 5 of 5 live
+follow-ups went straight to `COR_017_NYC` and audited `GROUNDED`. 25 live turns after the fixes, on
+`gpt-5.4-nano`; F2 clarification intact. The browser UI was not driven. Details in **P79**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — Agent Canvas, read-only (P80)
+
+Phase 1 of `AGENT_CANVAS_IMPLEMENTATION_PLAN.md`. Specialist prompts are now `PromptParts` composed by
+`compose_parts`, and the orchestrator's three answer prompts are an editable head plus locked rules —
+a byte-identical refactor (prompt snapshots untouched). `agents.public.describe_agents` describes the
+orchestrator, the six specialists and the evaluator; `GET /api/v1/agents` serves it as
+`AgentCanvasResponse`, which now shows the answering models (superseding P59 for that payload only).
+The UI gained an **Agent Canvas** top-bar button: a tree with measured connectors and an inspector with
+Model, Prompt, Tools and Settings tabs, read-only. Verified with the stack up: `make lint`,
+`make test-structure` 21, `make test` 686 passed / 1 skipped, `make eval-fast` 54, `make gen-check`,
+`make typecheck-ui`, `make ui-test` 151, Playwright 54/54 including the new 4-test
+`e2e/agent-canvas.spec.ts` (axe clean in both themes); the full Playwright run drove the live model
+(`gpt-5.4-nano` via OpenRouter) on its chat specs, while the canvas makes no LLM call. The review's
+grounding-wording finding was resolved by keeping the plan; T2.3 gained one item, a locked no-advice
+line for the orchestrator's synthesis and enrichment rules.
+Details in **P80**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — Agent Canvas saved editing (P81)
+
+Phase 2 of `AGENT_CANVAS_IMPLEMENTATION_PLAN.md`. A new `agentconfig/` component stores saved agent
+edits as append-only libSQL revisions; the API loads them once per turn, validates writes
+(`PUT`/`DELETE /api/v1/agents…`, 409 on a stale revision, 403 when switched off) and hands them to the
+agents as `TurnRequest.overrides`, so agents still read no store. Specialists recompose their prompt
+from edited parts; the orchestrator replaces only editable heads, and its synthesis and enrichment
+rules gained a locked no-advice line (two snapshots regenerated, deliberately). The canvas now edits
+model, prompt sections and added instructions with confirm dialogs, and replaces the Models pane;
+answers under edits carry a "Custom agent configuration" chip. `make gate` fails fast while edits are
+saved. Verified with the stack up: `make lint`, `make test-structure` 21, `make test` 726 passed / 1
+skipped, `make eval` 84, `make eval-fast` 54, `make gen-check`, `make typecheck-ui`, `make ui-test`
+156, Playwright 55/55. Live on `gpt-5.4-nano` via OpenRouter: `make gate` 7/7 on two reruns after one
+S18 trend failure, and one edited LimMon turn that carried the stamp and kept its BREACH severity.
+Details in **P81**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — Agent Canvas revision history and revert (P82)
+
+The Agent Canvas now lists its saved revisions and reverts to any of them. The store gained
+`history()` and `get()`; the API gained `GET /api/v1/agents/history`, `GET
+/api/v1/agents/history/{revision}` and `POST /api/v1/agents/revert`, which fits the old revision to
+today's agents (dropping what no longer validates, named in `adjusted_agents`) and appends it as a
+new `revert` revision under the same 409/403/503 rules as a save. The canvas header's **History**
+button shows the revisions in place of the inspector, the differences from now per agent, and a
+confirmed "Revert to this revision". Verified with the stack up: `make lint`, `make test-structure`
+21, `make test` 740 passed / 1 skipped, `make eval` 84, `make eval-fast` 54, `make gen-check`,
+`make typecheck-ui`, `make ui-test` 165, Playwright 57/57. Live on `gpt-5.4-nano` via OpenRouter,
+on an empty configuration (revision 28): `make gate` 7/7. Details in **P82**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — Agent Canvas settings: max tool iterations and on/off (P83)
+
+The Agent Canvas's Settings tab now edits a specialist's max tool iterations (1–8, the data loop
+only) and switches a specialist or the grounding evaluator off. A switched-off specialist is routed
+but never run: the answer carries the limitation "The {label} specialist is switched off…" and no
+figure, `PARTIAL` when another domain answered. A switched-off evaluator skips the audit and every
+answer's chip says "grounding check off". Revert keeps both settings, and History lists them.
+An exhausted data loop is now reported as FAILED or PARTIAL rather than as an OK greeting.
+Verified on the final commit with the stack up: `make lint`, `make test-structure` 21, `make test`
+762 passed / 1 skipped, `make eval` 84, `make eval-fast` 54, `make gen-check`, `make typecheck-ui`,
+`make ui-test` 172, Playwright 59/59. Live on `gpt-5.4-nano` on an empty configuration (revision
+74): `make gate` 7/7 and `make eval-live` 3/3, then one edited-prompt and one switched-off-specialist
+turn (revisions 75–76), reset to empty (77); server logs clean. A specialist's prompt edit does not
+reach a grounded answer's wording (narration uses the shared prompt) — recorded, not fixed. Details in **P83**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — Agent Canvas pre-ship review fixes (P84)
+
+A review of the finished canvas before shipping fixed three defects: prompt edits now refuse
+invisible Unicode formatting characters as well as control characters; a save, reset or revert
+that changes nothing appends no revision, so History keeps its 50 rows for real changes; and the
+canvas no longer re-sends a saved model the allowlist dropped, which had made every later save of
+that agent a 422. Also the narrow-layout connector, equal-height specialist cards and the
+max-tool-iterations hint. Verified with the stack up and the API restarted: `make lint`,
+`make gen-check`, `make typecheck-ui`, `make ui-test` 173, `make test` 768 passed / 1 skipped,
+Playwright `agent-canvas`, `a11y`, `keyboard` 16/16 and `agent-settings` 2/2. Live on
+`gpt-5.4-nano` on an empty configuration (revision 98): `make gate` 7/7. `make eval` and
+`make eval-live` were not re-run. Details in **P84**.
 
 ### External blockers
 - None.

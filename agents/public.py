@@ -24,13 +24,16 @@ from chennai_platform.shared.settings import Settings
 from agents._runtime import RegistryResolver, RunContext, TurnRequest, make_gateway_client
 from agents._runtime.context import ChatLLM
 from agents._runtime.retrieval_client import RetrievalClient
+from agents.canvas import describe_agents
 from agents.evaluator import EvaluatorDeps, build_roster
 from agents.load import load_agent_module, preload_all
 from agents.orchestrator.orchestrator import ManifestCache, ProgressCallback, run_orchestrator
-from agents.roster import model_selectable_agents
+from agents.roster import EVALUATOR, ORCHESTRATOR, model_selectable_agents
 
 __all__ = [
+    "EVALUATOR",
     "MODEL_SELECTABLE_AGENTS",
+    "ORCHESTRATOR",
     "AgentRuntime",
     "ChatLLM",
     "LinkedEntity",
@@ -38,11 +41,12 @@ __all__ = [
     "TurnRequest",
     "agent_loaded",
     "build_runtime",
+    "describe_agents",
     "link_entities",
     "preload_all",
 ]
 
-# Agents whose model may be overridden per request (orchestrator + the six specialists, P29).
+# Agents whose model may be chosen (orchestrator + the six specialists): per request (P29) or saved (P81).
 MODEL_SELECTABLE_AGENTS: frozenset[str] = model_selectable_agents()
 
 _PROBE_AGENT = "nse-stress"
@@ -77,9 +81,13 @@ class AgentRuntime:
         return self.ctx_base.default_model
 
     async def run_turn(self, request: TurnRequest, correlation_id: str,
-                       progress: ProgressCallback | None = None) -> AgentResult:
+                       progress: ProgressCallback | None = None, *,
+                       evaluate: bool = True) -> AgentResult:
+        """``evaluate=False`` skips the grounding audit for this turn: the saved agent
+        configuration switched the evaluator off (P83)."""
         ctx = dataclasses.replace(self.ctx_base, correlation_id=correlation_id)
-        return await run_orchestrator(request, ctx, progress=progress, evaluator=self.evaluator,
+        return await run_orchestrator(request, ctx, progress=progress,
+                                      evaluator=self.evaluator if evaluate else None,
                                       manifest=self.manifest)
 
     async def ready(self) -> dict[str, bool]:

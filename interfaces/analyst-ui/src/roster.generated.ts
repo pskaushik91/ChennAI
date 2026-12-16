@@ -13,7 +13,7 @@ export const MODEL_AGENTS = [
   "release-notes",
 ] as const;
 
-/** Display name per agent (the model pane). */
+/** Display name per agent (the Agent Canvas and the answer chip). */
 export const AGENT_LABELS: Record<string, string> = {
   orchestrator: "Orchestrator",
   "nse-stress": "NSE / Stress",

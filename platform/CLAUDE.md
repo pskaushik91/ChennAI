@@ -66,8 +66,8 @@ P61); keys and provider endpoints live in `.env`. Every file value is overridabl
 variable (`OPENAI_MODEL`, `EVALUATOR_MODEL`, `EVALUATOR_REASONING_EFFORT`), so env still wins. Both set a bounded per-request
 timeout (`Config.timeout_seconds` — `LLM_TIMEOUT_SECONDS`, default 60 in `config/services.toml`) — the SDK default of 600 s lets one stalled provider call
 outlast a whole specialist budget (observed live, P45). `allowed_models()` reads `[selectable].models` from that file on every call (P66) — an empty list is a startup error, never a silent default (BUG-9) — the fixed set the UI may
-select per agent, enforced by the API at its boundary (P29, P50, P61) and served to the UI by
-`GET /api/v1/models` so the pane cannot drift from the file. `get_evaluator_client()` builds the grounding evaluator's client from the optional
+select per agent, enforced by the API at its boundary (P29, P50, P61) and served to the Agent Canvas
+by `GET /api/v1/agents` (P81), so the UI cannot drift from the file. `get_evaluator_client()` builds the grounding evaluator's client from the optional
 `EVALUATOR_API_KEY` / `EVALUATOR_MODEL` / `EVALUATOR_BASE_URL` triple — a **second provider**, not a
 second model string — and returns `None` when unset, which simply leaves `evaluation` null on every
 response. Its model is deliberately **not** in `allowed_models()` (that set is probed against the
@@ -87,8 +87,9 @@ fresh dict, and `{}` for any model not in its table — so unlisted models behav
 Its table is `[selectable.call_kwargs]` in `config/models.toml` (P61); it exists because
 `gpt-5.6-luna` rejects function tools on `/v1/chat/completions` unless `reasoning_effort="none"` is
 sent explicitly (P50). These are facts about an endpoint, not preferences. `OPENAI_MODEL` remains in
-`SECRET_ENV_KEYS`, so keep the table out of `redact_config()` payloads — the one model name that is
-deliberately public is the **evaluator's**, which the audit popup names (P59).
+`SECRET_ENV_KEYS`, so keep the table out of `redact_config()` payloads and logs. Model names reach
+the UI only on purpose: the **evaluator's**, which the audit popup names (P59), and each agent's
+answering model in the Agent Canvas payload, `GET /api/v1/agents` (P80).
 
 ## Interfaces
 Owns the Pydantic v2 models (which double as the JSON-Schema source), `load_config()`,

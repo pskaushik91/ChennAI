@@ -1,14 +1,12 @@
 /** The chat shell: layout and wiring only (T6.3). State lives in the two hooks. */
-import { useEffect, useRef, useState } from "react";
-import { fetchModelsInfo } from "./api";
-import type { AgentModel, AgentModels, ModelsInfo } from "./types";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useChatStream } from "./hooks/useChatStream";
 import { useConversations } from "./hooks/useConversations";
 import { Composer } from "./components/Composer";
 import { MessageList } from "./components/MessageList";
-import { ModelPane } from "./components/ModelPane";
 import { Sidebar } from "./components/Sidebar";
 import { AboutHub } from "./components/AboutHub";
+import { AgentCanvas } from "./components/canvas/AgentCanvas";
 import { TopBar } from "./components/TopBar";
 import type { Theme } from "./components/ThemeToggle";
 
@@ -25,26 +23,17 @@ export function App({
   onSignOut: () => void;
 }) {
   const conv = useConversations();
-  // Per-agent model selection (P29): session-only, sent per request, reset by New chat.
-  const [agentModels, setAgentModels] = useState<AgentModels>({});
-  const chat = useChatStream(conv, agentModels);
+  // Model choice is server-side Agent Canvas configuration now (P81), not per request.
+  const chat = useChatStream(conv);
   const [input, setInput] = useState("");
-  const [paneOpen, setPaneOpen] = useState(false);
   const [hubOpen, setHubOpen] = useState(false);
-  // Which models this deployment runs (P59). Fetched once; the pane degrades to
-  // "not configured" if the call fails, and nothing else depends on it.
-  const [modelsInfo, setModelsInfo] = useState<ModelsInfo | null>(null);
+  const [canvasOpen, setCanvasOpen] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const modelsBtnRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    let live = true;
-    fetchModelsInfo().then((info) => {
-      if (live) setModelsInfo(info);
-    });
-    return () => {
-      live = false;
-    };
+  const canvasBtnRef = useRef<HTMLButtonElement>(null);
+  // Stable, because the canvas's focus trap re-runs (and re-focuses) when its onClose changes.
+  const closeCanvas = useCallback(() => {
+    setCanvasOpen(false);
+    canvasBtnRef.current?.focus(); // return focus to the trigger (WS4)
   }, []);
 
   // Focus the composer on first mount so keyboard users can type immediately.
@@ -58,11 +47,10 @@ export function App({
     void chat.submit(text);
   }
 
-  // Start over: a fresh conversation_id, an empty composer, default models (P29), focus back on
-  // the composer for keyboard users (WS4).
+  // Start over: a fresh conversation_id, an empty composer, focus back on the composer for
+  // keyboard users (WS4).
   function resetComposer() {
     setInput("");
-    setAgentModels({});
     composerRef.current?.focus();
   }
 
@@ -76,7 +64,7 @@ export function App({
     // active id, so deleting that conversation mid-answer would silently discard the response.
     // The Sidebar also disables the control, but this is the load-bearing guard.
     if (chat.busy) return;
-    if (conv.remove(id)) setAgentModels({}); // the last one went: a fresh session's models
+    conv.remove(id);
   }
 
   function clearAllConversations() {
@@ -86,9 +74,6 @@ export function App({
     resetComposer();
   }
 
-  function setAgentModel(agent: string, model: AgentModel) {
-    setAgentModels((m) => ({ ...m, [agent]: model }));
-  }
 
   return (
     <div className="shell">
@@ -104,12 +89,11 @@ export function App({
       />
       <div className="app">
         <TopBar
-          ref={modelsBtnRef}
+          ref={canvasBtnRef}
           theme={theme}
-          paneOpen={paneOpen}
           onToggleTheme={onToggleTheme}
           onOpenAbout={() => setHubOpen(true)}
-          onToggleModels={() => setPaneOpen((o) => !o)}
+          onOpenCanvas={() => setCanvasOpen(true)}
           onSignOut={onSignOut}
         />
         <MessageList
@@ -127,18 +111,8 @@ export function App({
           onStop={chat.stop}
         />
       </div>
-      {paneOpen && (
-        <ModelPane
-          models={agentModels}
-          modelsInfo={modelsInfo}
-          onChange={setAgentModel}
-          onClose={() => {
-            setPaneOpen(false);
-            modelsBtnRef.current?.focus(); // return focus to the trigger (WS4)
-          }}
-        />
-      )}
       {hubOpen && <AboutHub onClose={() => setHubOpen(false)} />}
+      {canvasOpen && <AgentCanvas onClose={closeCanvas} />}
     </div>
   );
 }

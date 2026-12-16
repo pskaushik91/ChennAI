@@ -17,7 +17,7 @@ const RESPONSE = { message_markdown: "answer" } as ChatResponse;
 function setup() {
   return renderHook(() => {
     const conv = useConversations();
-    return { conv, chat: useChatStream(conv, {}) };
+    return { conv, chat: useChatStream(conv) };
   });
 }
 
@@ -46,7 +46,7 @@ test("Stop drops the pending placeholder and keeps the question", async () => {
 
 test("progress folds into the pending bubble without changing its id", async () => {
   let release: (r: ChatResponse) => void = () => {};
-  sendChatStream.mockImplementation((_m, _h, _c, _a, onProgress) => {
+  sendChatStream.mockImplementation((_m, _h, _c, onProgress) => {
     onProgress({ stage: "agent_started", agent: "limmon" });
     return new Promise((r) => { release = r; });
   });

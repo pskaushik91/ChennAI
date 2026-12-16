@@ -43,12 +43,23 @@ test("a11y — streaming in progress (aria-live log announces stages)", async ({
   expect(v, fmtViolations(v)).toHaveLength(0);
 });
 
-test("a11y — model pane open", async ({ page }) => {
+test("a11y — agent canvas editor with an unsaved draft and the save confirm", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /^Models$/i }).click();
-  await expect(page.getByRole("dialog", { name: /Model selection/i })).toBeVisible();
-  const v = await seriousOrCritical(page);
+  await page.getByRole("button", { name: "Agent Canvas" }).click();
+  const dialog = page.getByRole("dialog", { name: "Agent Canvas" });
+  await dialog.getByRole("button", { name: /^LimMon Limits,/ }).click();
+  await dialog.getByRole("tab", { name: "Prompt" }).click();
+  await dialog.getByRole("textbox", { name: /Goal/ }).press("End");
+  await dialog.getByRole("textbox", { name: /Goal/ }).type(" Draft only.");
+  await expect(dialog.getByRole("region", { name: "Unsaved changes" })).toBeVisible();
+  let v = await seriousOrCritical(page);
   expect(v, fmtViolations(v)).toHaveLength(0);
+  // The confirm dialog, then Cancel: nothing is ever saved by this test.
+  await dialog.getByRole("button", { name: "Save for everyone" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  v = await seriousOrCritical(page);
+  expect(v, fmtViolations(v)).toHaveLength(0);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
 });
 
 test("a11y — sidebar with multiple conversations", async ({ page }) => {

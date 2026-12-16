@@ -21,7 +21,7 @@ from agents import roster
 from agents._runtime import GatewayClient
 from agents._runtime.context import RunContext, TurnRequest
 from agents.domain.labels import source_label
-from agents.orchestrator.prompts import CONVERSATION_SYSTEM
+from agents.orchestrator.prompts import CONVERSATION_RULES, conversation_persona
 
 logger = get_logger("orchestrator")
 
@@ -87,8 +87,10 @@ class ManifestCache:
         return manifest
 
 
-def _system_prompt(manifest: str, memory_context: str | None) -> str:
-    system = CONVERSATION_SYSTEM.format(manifest=manifest)
+def _system_prompt(manifest: str, memory_context: str | None, persona: str) -> str:
+    # Only the locked rules are formatted: persona text (which a saved edit may supply, P81) never
+    # passes through ``.format``, so a brace in it can neither raise nor alter the manifest.
+    system = persona + CONVERSATION_RULES.format(manifest=manifest)
     if memory_context:
         system += (
             "\n\nConversation memory (continuity only, never a data source — do not state figures "
@@ -101,7 +103,9 @@ async def conversational_reply(request: TurnRequest, ctx: RunContext, model: str
                                manifest: str) -> AgentResult:
     """One friendly orchestrator reply for a conversational turn — no specialists, no provenance."""
     messages: list[dict] = [{"role": "system",
-                             "content": _system_prompt(manifest, request.memory_context)}]
+                             "content": _system_prompt(manifest, request.memory_context,
+                                                       conversation_persona(
+                                                           request.override_for("orchestrator")))}]
     for turn in request.history[-_CONVERSATION_HISTORY_TURNS:]:
         messages.append({"role": turn.role, "content": turn.content})
     messages.append({"role": "user", "content": request.question})

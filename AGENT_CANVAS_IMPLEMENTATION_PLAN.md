@@ -242,11 +242,11 @@ No behaviour change to any answer. The Models pane is untouched.
 `contracts/__init__.py`, `scripts/gen_artifacts.py` (`render_chat_schema` models list: add
 `AgentCanvasResponse` as `"serialization"`); test `tests/contract/test_agent_config_contract.py`.
 Read [platform/CLAUDE.md](platform/CLAUDE.md) first.
-- [ ] Write tests: `AgentOverride()` dumps with every field `None`; `AgentCanvasResponse`
+- [x] Write tests: `AgentOverride()` dumps with every field `None`; `AgentCanvasResponse`
       round-trips; `AgentNode.kind` rejects an unknown value.
-- [ ] Add every model in §3 except `AgentConfigUpdate`, `AgentConfigStamp`, `RevisionInfo` (later
+- [x] Add every model in §3 except `AgentConfigUpdate`, `AgentConfigStamp`, `RevisionInfo` (later
       phases). Field descriptions follow the house style in `contracts/chat.py`.
-- [ ] `make gen` → `chat.schema.json` and `contract.generated.ts` now carry the new types;
+- [x] `make gen` → `chat.schema.json` and `contract.generated.ts` now carry the new types;
       `tests/contract/test_generated_artifacts.py` passes.
 
 ### T1.2 Prompts as parts (byte-identical refactor)
@@ -294,16 +294,16 @@ Split exactly at the sentence boundaries shown; the trailing space belongs to th
 `conversation._system_prompt` becomes `persona + CONVERSATION_RULES.format(manifest=manifest)` so
 user text is never passed through `.format` (review focus 1).
 
-- [ ] Write `test_prompt_parts.py`: for all six specialists `compose_parts(module.PARTS) ==
+- [x] Write `test_prompt_parts.py`: for all six specialists `compose_parts(module.PARTS) ==
       module.SYSTEM_PROMPT` and equals `build_spec().system_prompt`; `compose_parts` with one extra
       instruction contains it as a `- ` line before `FORMAT_RULE`; the three orchestrator
       head+rules concatenations equal the exported `*_SYSTEM` constants; `CONVERSATION_PERSONA`
       contains no `{`.
-- [ ] Implement. `AgentSpec` new fields default to empty mapping / `()` / `None`.
-- [ ] `tests/structure/test_prompts.py`: `CONVERSATION_SYSTEM` is now built from two names, so the
+- [x] Implement. `AgentSpec` new fields default to empty mapping / `()` / `None`.
+- [x] `tests/structure/test_prompts.py`: `CONVERSATION_SYSTEM` is now built from two names, so the
       static fold sees nothing — add it to `_COMPOSED_CONSTANTS`. Read
       `test_prompt_scan_finds_the_prompts` and keep it green without loosening a limit.
-- [ ] Run `pytest tests/integration/test_prompt_snapshots.py tests/structure -q` — all pass with
+- [x] Run `pytest tests/integration/test_prompt_snapshots.py tests/structure -q` — all pass with
       **no snapshot regenerated**.
 
 ### T1.3 Describe the agents
@@ -332,20 +332,20 @@ orchestrator, the six specialists in `roster.ROSTER` order, evaluator.
   `atlatica_data_quality_anomalies`) through a public accessor, not a private name.
 - `default_model` = `runtime.model` for orchestrator and specialists; `model_editable=True` for them.
 
-- [ ] Tests with `tests/_helpers.make_runtime` and a fake gateway: eight nodes in order; a
+- [x] Tests with `tests/_helpers.make_runtime` and a fake gateway: eight nodes in order; a
       specialist's gateway tool names equal `build_spec().gateway_tool_names`; a raising gateway
       still yields names; evaluator node is view-only; no node text contains a key or base URL.
-- [ ] Implement; keep `agents.public.__all__` sorted.
+- [x] Implement; keep `agents.public.__all__` sorted.
 
 ### T1.4 `GET /api/v1/agents`
 **Files:** create `interfaces/api/api_app/routes/agents.py`; modify `api_app/main.py` (router
 list); test `tests/integration/test_api_agents.py`. Read [interfaces/CLAUDE.md](interfaces/CLAUDE.md).
-- [ ] Tests (`tests/_helpers.api_client`): 200 with eight nodes, `revision == 0`,
+- [x] Tests (`tests/_helpers.api_client`): 200 with eight nodes, `revision == 0`,
       `writable is False`, `store_available is True`, `selectable_models == sorted(allowed_models())`,
       a correlation ID echoed in the header; unconfigured app → 503 with the error envelope.
-- [ ] Implement using `get_state_or_none`, `correlation_id_of`, `error_response`. In this phase
+- [x] Implement using `get_state_or_none`, `correlation_id_of`, `error_response`. In this phase
       `revision=0`, `writable=False` and `store_available=True` are constants; T2.4 makes them real.
-- [ ] `make gen` (the route appears in the generated REST surface) and `make gen-check`.
+- [x] `make gen` (the route appears in the generated REST surface) and `make gen-check`.
 
 ### T1.5 UI data layer
 **Files:** modify `interfaces/analyst-ui/src/types.ts` (re-export the generated canvas types),
@@ -354,7 +354,7 @@ list); test `tests/integration/test_api_agents.py`. Read [interfaces/CLAUDE.md](
 - `fetchAgentCanvas(): Promise<AgentCanvasResponse>` — throws an `Error` with the envelope's
   message on a non-200, never a raw payload.
 - `useAgentCanvas()` → `{ canvas, status: "loading" | "ready" | "error", error, reload }`.
-- [ ] Tests first (mock `fetch`): success, 503, network failure. Then implement.
+- [x] Tests first (mock `fetch`): success, 503, network failure. Then implement.
 
 ### T1.6 The canvas UI
 **Files:** create under `interfaces/analyst-ui/src/components/canvas/`: `AgentCanvas.tsx` (overlay
@@ -393,25 +393,25 @@ Layout and look:
 - Loading and error states: a neutral "Loading agents…" and "The agent configuration is
   unavailable." with a Retry button — never a blank modal.
 
-- [ ] vitest: renders eight nodes from a fixture; clicking a node shows its inspector; arrow keys
+- [x] vitest: renders eight nodes from a fixture; clicking a node shows its inspector; arrow keys
       move between tabs; Tools tab lists a fixture tool; the evaluator's Model tab says view only;
       error state shows Retry; no text matching `/sk-|api[_-]?key|base_url/i` is rendered.
-- [ ] Implement. `make typecheck-ui && make ui-test`.
+- [x] Implement. `make typecheck-ui && make ui-test`.
 
 ### T1.7 Browser checks and records
 **Files:** create `interfaces/analyst-ui/e2e/agent-canvas.spec.ts`; modify `interfaces/CLAUDE.md`,
 `agents/CLAUDE.md`, `docs/architecture/decisions.md`, `docs/implementation-status.md`.
-- [ ] Playwright (import `test` from `./fixtures`): open the canvas from the top bar; eight nodes
+- [x] Playwright (import `test` from `./fixtures`): open the canvas from the top bar; eight nodes
       visible; select LimMon → Tools tab lists a `limits.` tool; keyboard-only open → select →
       switch tab → Escape, focus back on the button; axe clean in both themes; zero console errors.
-- [ ] Record the decision with the [`/adr`](.claude/skills/adr/SKILL.md) procedure (next free
+- [x] Record the decision with the [`/adr`](.claude/skills/adr/SKILL.md) procedure (next free
       number; `P79` at the time of writing): the read-only canvas, `GET /api/v1/agents`, prompts
       held as parts with locked rules, and that **the API now shows each agent's answering model
       and prompt text** — which supersedes P59's "not the answering default / answering models
       remain redacted" for the API payload only (logs and `Config.__repr__` stay redacted).
-- [ ] Update `interfaces/CLAUDE.md` (API route list, a UI requirement for the canvas) and
+- [x] Update `interfaces/CLAUDE.md` (API route list, a UI requirement for the canvas) and
       `agents/CLAUDE.md` (prompt parts, `agents/canvas.py`). `make gen`, `make gen-check`.
-- [ ] Phase gate: `make lint && make test && make ui-test && make typecheck-ui` (`make test` runs
+- [x] Phase gate: `make lint && make test && make ui-test && make typecheck-ui` (`make test` runs
       the contract, structure, integration and evaluation suites — compare with the baseline),
       then the new Playwright spec against the running stack.
 
@@ -435,23 +435,23 @@ component mirrors it.
   `make agent-config-reset` wraps it.
 - `tests/conftest.py`: an **autouse** fixture sets `AGENT_CONFIG_DB` to a per-test `tmp_path`
   file, so no test ever reads a developer's saved edits.
-- [ ] Tests: empty store → `(0, empty)`; save → revision 1 and `current()` returns it; stale
+- [x] Tests: empty store → `(0, empty)`; save → revision 1 and `current()` returns it; stale
       `expected_revision` raises `StaleRevision` and writes nothing; explicit `db_path` beats the
       env var; a corrupt `document` row makes `current()` raise (the API handles it in T2.4);
       `close()` then process exit does not hang.
-- [ ] Implement; add both env names to the list in `tests/contract/test_settings.py`.
-- [ ] `agentconfig/CLAUDE.md` (≤ 60 lines, breadcrumb first line as in `memory/CLAUDE.md`): pure
+- [x] Implement; add both env names to the list in `tests/contract/test_settings.py`.
+- [x] `agentconfig/CLAUDE.md` (≤ 60 lines, breadcrumb first line as in `memory/CLAUDE.md`): pure
       store, no validation, no LLM, no imports from `agents`/`interfaces`; append-only revisions.
-- [ ] Root `CLAUDE.md`: add the §2 index row; amend §1's component list and §3 rule 9 (the third
+- [x] Root `CLAUDE.md`: add the §2 index row; amend §1's component list and §3 rule 9 (the third
       private libSQL database).
 
 ### T2.2 Contract additions
 **Files:** modify `contracts/agent_config.py`, `contracts/chat.py`, `contracts/errors.py`,
 `contracts/__init__.py`, `scripts/gen_artifacts.py`; extend `tests/contract/test_agent_config_contract.py`.
-- [ ] Add `AgentConfigUpdate`, `AgentConfigStamp`; `ChatResponse.agent_config:
+- [x] Add `AgentConfigUpdate`, `AgentConfigStamp`; `ChatResponse.agent_config:
       Optional[AgentConfigStamp] = None`; `ErrorCode.CONFLICT`, `ErrorCode.READ_ONLY`.
-- [ ] Add `AgentConfigUpdate` (`"validation"`) to `render_chat_schema`; `make gen`.
-- [ ] Tests: `ChatResponse` without the field still validates (old fixtures unaffected);
+- [x] Add `AgentConfigUpdate` (`"validation"`) to `render_chat_schema`; `make gen`.
+- [x] Tests: `ChatResponse` without the field still validates (old fixtures unaffected);
       `AgentConfigUpdate` requires `expected_revision`.
 
 ### T2.3 Agents honour overrides
@@ -469,13 +469,19 @@ component mirrors it.
   default. `conversation.py`, `synthesis.synthesize` and `synthesis.enrich_single` take the
   resolved system string from their callers, which pass `request.override_for("orchestrator")`.
   The router keeps `ROUTER_SYSTEM`.
-- [ ] Tests with a recording LLM double (see `_RecordingLLM` in `test_prompt_snapshots.py`):
+- [x] Tests with a recording LLM double (see `_RecordingLLM` in `test_prompt_snapshots.py`):
       no override → the sent system prompt is byte-equal to today's; a `goal` override appears in
       the sent prompt and every locked rule is still present; an extra instruction is a `- ` line;
       a saved model is used, and a request `agent_models` entry beats it; an orchestrator
       `conversation` override containing `{not_a_field}` produces a reply without raising and the
       manifest is still substituted; a specialist override does not leak into another specialist.
-- [ ] Implement. `pytest tests/integration/test_prompt_snapshots.py -q` still passes untouched.
+- [x] **Added 2026-11-15 (P80 review): lock a no-advice sentence into `SYNTHESIS_RULES` and
+      `ENRICH_RULES` before their heads become editable.** Neither carries one today, and
+      `READ_ONLY_RULE` reaches only the specialists. This is a deliberate prompt change and the
+      stated exception to §4's no-regenerate rule: regenerate exactly those two snapshots, run
+      `make eval`, and make one live turn. Strike this item if the user decides against it.
+- [x] Implement. `pytest tests/integration/test_prompt_snapshots.py -q` still passes untouched
+      (apart from the two snapshots the item above regenerates).
 
 ### T2.4 API: load, validate, save, stamp
 **Files:** create `interfaces/api/api_app/agent_config.py`; modify `deps.py` (`AppState.agent_config:
@@ -515,13 +521,13 @@ def stamp(snapshot: Snapshot, result: AgentResult) -> AgentConfigStamp | None
   the API not-ready.
 - `tests/_helpers.py::api_client` builds `AppState` by hand: give it an `agent_config=None`
   parameter. `AppState.agent_config is None` means "no store" → `Snapshot(0, empty, False)`.
-- [ ] Tests: review-focus cases 2, 3, 4 and 5 (each as its own test); save → next `/chat`
+- [x] Tests: review-focus cases 2, 3, 4 and 5 (each as its own test); save → next `/chat`
       turn's recorded system prompt carries the edit and the response carries `agent_config`
       with the revision and the right `edited_agents`; a turn with no relevant edits has
       `agent_config is None`; reset one / reset all; `writable=false` → 403 and GET says so; PUT to
       `evaluator` or to an unknown agent → 422; the response never contains prompt text in an
       error message.
-- [ ] Implement. `make gen` (new routes), `make gen-check`.
+- [x] Implement. `make gen` (new routes), `make gen-check`.
 
 ### T2.5 UI: editing, and retiring the Models pane
 **Files:** modify `src/api.ts`, `src/hooks/useAgentCanvas.ts`, `components/canvas/*`,
@@ -550,10 +556,10 @@ reuse the chrome of `ClearAllDialog.tsx`); delete `components/ModelPane.tsx` and
 - Remove the Models button, `ModelPane`, `agentModels` state and the `agent_models` request field
   from the UI (`useChatStream`, `api.ts`); drop `ALLOWED_MODELS` / `DEFAULT_MODEL` / `AgentModel`
   from `types.ts`. `New chat` no longer resets models.
-- [ ] vitest: editing marks dirty and enables Save; counter blocks over-limit; Save sends the
+- [x] vitest: editing marks dirty and enables Save; counter blocks over-limit; Save sends the
       sparse override and the current revision; 409 keeps the draft; Discard restores; read-only
       mode disables inputs; closing with a draft prompts.
-- [ ] Rewrite the model-pane steps in the three e2e specs to drive the canvas; implement.
+- [x] Rewrite the model-pane steps in the three e2e specs to drive the canvas; implement.
 
 ### T2.6 The answer marker
 **Files:** create `components/ConfigStamp.tsx` (+ test); modify `components/AssistantBubble.tsx`.
@@ -561,26 +567,26 @@ reuse the chrome of `ClearAllDialog.tsx`); delete `components/ModelPane.tsx` and
   "Custom agent configuration · rev {n}", with the edited agents' labels in its accessible
   description. It renders on conversational answers too (which have no provenance block), never
   names a model, and is not amber, red, gray or purple.
-- [ ] vitest: renders with a stamp, absent without one, lists agent labels.
+- [x] vitest: renders with a stamp, absent without one, lists agent labels.
 
 ### T2.7 Acceptance hygiene and records
 **Files:** modify `scripts/live_smoke.py`, `tests/CLAUDE.md`, `interfaces/CLAUDE.md`,
 `agents/CLAUDE.md`, `platform/CLAUDE.md`, `docs/CLAUDE.md` (governance: the canvas write is a
 user-initiated configuration change, not an agent write and not business data),
 `docs/architecture/decisions.md`, `docs/implementation-status.md`; extend `e2e/agent-canvas.spec.ts`.
-- [ ] `live_smoke.py` reads `GET /api/v1/agents` first, prints the revision, and **fails fast when
+- [x] `live_smoke.py` reads `GET /api/v1/agents` first, prints the revision, and **fails fast when
       any node is modified** unless `--allow-agent-config` is passed; the acceptance report states
       the revision beside the model actually used.
-- [ ] `tests/CLAUDE.md`: add "reset the agent configuration (`make agent-config-reset`)" to the
+- [x] `tests/CLAUDE.md`: add "reset the agent configuration (`make agent-config-reset`)" to the
       acceptance checklist before the live tiers.
-- [ ] Playwright: edit LimMon's goal → confirm → node shows "Edited" → ask a LimMon question →
+- [x] Playwright: edit LimMon's goal → confirm → node shows "Edited" → ask a LimMon question →
       the answer carries the chip → Reset → chip gone on the next answer. The spec resets the
       config in `beforeEach` and `afterEach` through the API. axe clean with the editor open.
-- [ ] Decision record (next number): the store and its ownership; root rule 9 amended; server-wide
+- [x] Decision record (next number): the store and its ownership; root rule 9 amended; server-wide
       saved edits **supersede P29's** session-scoped selection and reset-on-New-chat; model choice
       gains a runtime home bounded by P61's committed allowlist; the no-auth exposure and the
       read-only switch; the narrative-wording risk from §1; UI requirement 8 rewritten.
-- [ ] Phase gate: everything in the Phase 1 gate, plus `make eval`, one live turn with an edited
+- [x] Phase gate: everything in the Phase 1 gate, plus `make eval`, one live turn with an edited
       prompt through the configured model (`make gate` after a reset; then one manual edited turn),
       and the full Playwright suite.
 
@@ -597,11 +603,11 @@ user-initiated configuration change, not an agent write and not business data),
 - Revert validates the old document against today's nodes (a section or model that no longer
   exists is dropped, and the response says which agents were adjusted), then saves it as a new
   revision with `action="revert"`.
-- [ ] Tests: history is newest-first and capped at 50; `agents_changed` is correct for save, reset
+- [x] Tests: history is newest-first and capped at 50; `agents_changed` is correct for save, reset
       and revert; revert of revision N yields a document equal to N's (after validation) at a new
       revision number; unknown revision → 404; stale `expected_revision` → 409; revert when
       `writable=false` → 403.
-- [ ] Implement; `make gen`.
+- [x] Implement; `make gen`.
 
 ### T3.2 History in the canvas
 **Files:** create `components/canvas/HistoryPanel.tsx` (+ test); modify `AgentCanvas.tsx`,
@@ -611,11 +617,11 @@ user-initiated configuration change, not an agent write and not business data),
   Selecting one shows, per changed agent, the fields that differ from the current config (old
   text and current text in two labelled blocks; no diff library). "Revert to this revision" opens
   the confirm dialog. There is no author column: the platform has no auth.
-- [ ] vitest: list renders, selection shows differences, revert calls the API with the current
+- [x] vitest: list renders, selection shows differences, revert calls the API with the current
       revision, empty history says "No saved changes yet."
-- [ ] Playwright: two saves → History lists both → revert to the first → the node shows the
+- [x] Playwright: two saves → History lists both → revert to the first → the node shows the
       first edit. axe clean.
-- [ ] Decision record + status entry; update `interfaces/CLAUDE.md`. Phase gate as Phase 2's.
+- [x] Decision record + status entry; update `interfaces/CLAUDE.md`. Phase gate as Phase 2's.
 
 ---
 
@@ -625,7 +631,7 @@ user-initiated configuration change, not an agent write and not business data),
 **Files:** modify `api_app/agent_config.py` (accept `max_iters` 1–8 on specialists only),
 `agents/_runtime/harness.py` (`_run_data_loop` uses `override.max_iters or spec.max_iters`); tests
 extend `test_agent_overrides.py`, `test_api_agent_overrides.py`.
-- [ ] Tests: an override of 1 stops the data loop after one model round (count the double's
+- [x] Tests: an override of 1 stops the data loop after one model round (count the double's
       calls); 0 and 9 → 422; narration's own iteration bound is unaffected. Implement.
 
 ### T4.2 Specialist on/off
@@ -636,7 +642,7 @@ orchestrator), `agents/orchestrator/fanout.py`; tests `tests/integration/test_di
   "The {label} specialist is switched off in the agent configuration, so its part of this answer
   is missing." Emit `agent_started` then `agent_finished(FAILED)` so the progress contract holds.
   Routing and the router prompt are untouched (snapshots stay green).
-- [ ] Tests: one of two routed specialists disabled → `PARTIAL`, the other's claims intact, the
+- [x] Tests: one of two routed specialists disabled → `PARTIAL`, the other's claims intact, the
       limitation present; the only routed specialist disabled → no claims, an `error_state` with
       the limitation, no fabricated figure (review focus 6); the disabled specialist's `answer` is
       never awaited; the ledger has no entry for it. Implement.
@@ -646,7 +652,7 @@ orchestrator), `agents/orchestrator/fanout.py`; tests `tests/integration/test_di
 `chat_service.py`, `agents/public.py` (`run_turn(..., evaluate=True)` passes `evaluator=None` when
 false); tests extend `test_api_agent_overrides.py`.
 - `stamp` sets `evaluator_disabled=True` and returns a stamp even when no agent is edited.
-- [ ] Tests: disabled → `evaluation is None`, no `evaluating` stage in the SSE stream, stamp says
+- [x] Tests: disabled → `evaluation is None`, no `evaluating` stage in the SSE stream, stamp says
       so; enabled again → verdict returns. Implement.
 
 ### T4.4 UI and records
@@ -658,10 +664,10 @@ node allows), `AgentNodeCard.tsx`, `ConfigStamp.tsx`; extend tests and `e2e/agen
   carry no independent grounding check."). Keywords and timeouts stay read-only.
 - **Node card when off:** dashed border, muted text and an "Off" tag — not a gray badge.
 - **Chip:** appends "· grounding check off" when `evaluator_disabled`.
-- [ ] vitest + Playwright: switch a specialist off → ask its question → limitation shown, no
+- [x] vitest + Playwright: switch a specialist off → ask its question → limitation shown, no
       figure; switch the evaluator off → no verdict chip, config chip says so; reset all restores
       both. axe clean.
-- [ ] Decision record: the three settings, why temperature stays out (P50), and that the
+- [x] Decision record: the three settings, why temperature stays out (P50), and that the
       capability manifest still lists a switched-off specialist (**not built** — recorded, so it is
       not mistaken for an oversight). Update `agents/CLAUDE.md`, `interfaces/CLAUDE.md`, status.
 

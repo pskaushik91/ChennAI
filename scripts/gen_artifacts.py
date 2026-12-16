@@ -47,6 +47,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from chennai_platform.contracts import (
+    AgentCanvasResponse,
+    AgentConfigHistoryResponse,
+    AgentConfigRevertRequest,
+    AgentConfigRevisionResponse,
+    AgentConfigUpdate,
     ChatProgressEvent,
     ChatRequest,
     ChatResponse,
@@ -347,8 +352,8 @@ def render_endpoints_ts() -> str:
 def render_roster_ts() -> str:
     """The UI's agent list and labels, from agents/roster.py (T3.1).
 
-    ``MODEL_AGENTS`` is the model pane's rows (orchestrator first, then display order) and
-    ``AGENT_LABELS`` their names, so neither ``types.ts`` nor ``ModelPane.tsx`` lists the roster.
+    ``MODEL_AGENTS`` lists the orchestrator, then the specialists in display order, and
+    ``AGENT_LABELS`` their names, so no UI source lists the roster.
     """
     from agents import roster  # noqa: PLC0415 — needs ROOT on sys.path first
 
@@ -363,7 +368,7 @@ def render_roster_ts() -> str:
         *(f"  {_ts_str(n)}," for n in names),
         "] as const;",
         "",
-        "/** Display name per agent (the model pane). */",
+        "/** Display name per agent (the Agent Canvas and the answer chip). */",
         "export const AGENT_LABELS: Record<string, string> = {",
         *(f"  {_ts_key(n)}: {_ts_str(roster.label_of(n))}," for n in names),
         "};",
@@ -392,7 +397,11 @@ def render_chat_schema() -> str:
     """
     models = [(ChatRequest, "validation"), (ChatResponse, "serialization"),
               (ChatProgressEvent, "serialization"), (ModelsResponse, "serialization"),
-              (ConversationDeleteResponse, "serialization")]
+              (ConversationDeleteResponse, "serialization"),
+              (AgentCanvasResponse, "serialization"), (AgentConfigUpdate, "validation"),
+              (AgentConfigHistoryResponse, "serialization"),
+              (AgentConfigRevisionResponse, "serialization"),
+              (AgentConfigRevertRequest, "validation")]
     refs, top = models_json_schema(models, schema_generator=_SentFieldsRequired,
                                    ref_template="#/$defs/{model}")
     for model_schema in top["$defs"].values():

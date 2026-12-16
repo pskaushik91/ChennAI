@@ -1,19 +1,19 @@
-/** The brand mark and the top-bar actions: theme, About, Models, Sign out (T6.3). */
+/** The brand mark and the top-bar actions: theme, About, Agent Canvas, Sign out (T6.3). */
 import { forwardRef } from "react";
 import { ThemeToggle, type Theme } from "./ThemeToggle";
 
-/** The forwarded ref is the Models button, so closing the pane can return focus to it (WS4). */
+/** The forwarded ref is the Agent Canvas button, so closing the canvas returns focus to it (WS4).
+ *  The Models pane it replaced is gone: model choice is saved per agent in the canvas (P81). */
 export const TopBar = forwardRef<
   HTMLButtonElement,
   {
     theme: Theme;
-    paneOpen: boolean;
     onToggleTheme: () => void;
     onOpenAbout: () => void;
-    onToggleModels: () => void;
+    onOpenCanvas: () => void;
     onSignOut: () => void;
   }
->(function TopBar({ theme, paneOpen, onToggleTheme, onOpenAbout, onToggleModels, onSignOut }, ref) {
+>(function TopBar({ theme, onToggleTheme, onOpenAbout, onOpenCanvas, onSignOut }, ref) {
   return (
     <header className="topbar">
       <div className="brand">
@@ -30,14 +30,8 @@ export const TopBar = forwardRef<
         <button className="topbar-btn" onClick={onOpenAbout} aria-haspopup="dialog">
           About ChennAI
         </button>
-        <button
-          ref={ref}
-          className="topbar-btn models-toggle"
-          onClick={onToggleModels}
-          aria-expanded={paneOpen}
-          aria-haspopup="dialog"
-        >
-          Models
+        <button ref={ref} className="topbar-btn" onClick={onOpenCanvas} aria-haspopup="dialog">
+          Agent Canvas
         </button>
         {/* Last in the group on purpose: keeps existing name-anchored selectors unambiguous and
             makes the tab-order change purely additive. */}

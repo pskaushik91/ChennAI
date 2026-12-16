@@ -1,10 +1,21 @@
 // The chat contract's types are GENERATED from platform/contracts (T6.4): `make gen` writes
 // contract/chat.schema.json, `npm run gen:types` compiles it, and src/contract.test.ts fails when the
 // two drift. This file re-exports them and adds only what the UI alone owns.
-import type { ChatProgressEvent, ChatResponse, ModelsResponse, Stage } from "./contract.generated";
+import type { ChatProgressEvent, ChatResponse, Stage } from "./contract.generated";
 
 export type {
+  AgentCanvasResponse,
   AgentConsulted,
+  AgentNode,
+  AgentConfigDocument,
+  AgentConfigHistoryResponse,
+  AgentConfigRevisionResponse,
+  AgentConfigStamp,
+  AgentOverride,
+  PromptOverride,
+  PromptSection,
+  RevisionInfo,
+  ToolInfo,
   ChatResponse,
   ChatTurn,
   DataQuality,
@@ -16,21 +27,6 @@ export type {
   Stage,
   ToolCallRecord,
 } from "./contract.generated";
-
-// GET /api/v1/models — so the evaluator's model is never hard-coded in UI source (root §4).
-export type ModelsInfo = ModelsResponse;
-
-// Phase 3 (P29): per-agent model selection, sent per request; resets on New chat.
-// P61: the authoritative list is `config/models.toml`, served by GET /api/v1/models. These
-// constants are only the fallback for when that fetch fails — do not add a model here alone.
-export type AgentModel = "gpt-5.4-nano" | "gpt-5.6-luna";
-export type AgentModels = Record<string, AgentModel>;
-
-// The agent list is generated from agents/roster.py (T3.1) — never list the roster here.
-export { MODEL_AGENTS } from "./roster.generated";
-
-export const ALLOWED_MODELS: AgentModel[] = ["gpt-5.4-nano", "gpt-5.6-luna"];
-export const DEFAULT_MODEL: AgentModel = "gpt-5.4-nano";
 
 // Phase 3 (P28), revised by P45: one SSE progress event from POST /api/v1/chat/stream.
 // Specialists run in parallel, so agent_started/agent_finished pairs interleave arbitrarily. The

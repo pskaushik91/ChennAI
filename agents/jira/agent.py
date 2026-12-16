@@ -11,7 +11,7 @@ from chennai_platform.contracts import Claim, DataQuality
 from agents._runtime import specialist_entry
 from agents.domain.claims import document_claims
 from agents.domain.labels import source_label
-from agents.domain.persona import compose_prompt, credit_risk_spec
+from agents.domain.persona import PromptParts, compose_parts, credit_risk_spec
 from agents.domain.tool_names import GatewayTool
 
 AGENT_NAME = "jira"
@@ -30,13 +30,14 @@ CAPABILITY_MESSAGE = (
 NUDGE = ("I can help with epic/ticket status, blockers and their reasons, or the issues in a given "
          "sprint or release.")
 
-SYSTEM_PROMPT = compose_prompt(
+PARTS = PromptParts(
     role="JIRA specialist for the credit-risk technology platform",
     goal=("Answer questions about tickets, epics, sprints, blockers and Confluence-style documents "
           "in plain business language, citing the ticket key (e.g. CHEN-741) on every item."),
     constraints=("Blocker reasons come only from the data; never infer one.",),
     out_of_scope="Risk or financial metrics (the risk specialists), compiling release notes (Release Notes).",
 )
+SYSTEM_PROMPT = compose_parts(PARTS)
 
 
 def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
@@ -57,7 +58,7 @@ def _build_claims(grounded: dict[str, dict]) -> tuple[list[Claim], list[str]]:
 
 
 SPEC = credit_risk_spec(
-    name=AGENT_NAME, system_prompt=SYSTEM_PROMPT,
+    name=AGENT_NAME, prompt_parts=PARTS,
     gateway_tool_names=(ISSUES_TOOL, LIST_DOCS_TOOL, GET_DOC_TOOL, GatewayTool.METADATA),
     data_tools=(ISSUES_TOOL, LIST_DOCS_TOOL, GET_DOC_TOOL),
     claim_builder=_build_claims, nudge=NUDGE, source_display=source_label("work-management"),

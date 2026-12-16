@@ -40,6 +40,7 @@ from agents.orchestrator.conversation import (
 )
 from agents.orchestrator.fanout import GuardFactory
 from agents.orchestrator.progress import ProgressCallback, ProgressEmitter, Stage
+from agents.orchestrator.prompts import enrich_system
 
 __all__ = ["GuardFactory", "ManifestCache", "ProgressCallback", "Stage", "run_orchestrator"]
 
@@ -118,8 +119,10 @@ async def _single_domain(t: _Turn, r: AgentResult) -> AgentResult:
     if r.claims and t.ctx.retrieval is not None:
         t.emit(Stage.SYNTHESIZING)
         ledger = list(r.tool_calls)
+        writer = synthesis.Writer(t.ctx.llm, t.model,
+                                  enrich_system(t.request.override_for("orchestrator")))
         narrative, atlatica_claims = await synthesis.enrich_single(
-            t.ctx.llm, t.model, t.request.question, r, t.ctx.retrieval, ledger)
+            writer, t.request.question, r, t.ctx.retrieval, ledger)
         r.tool_calls = ledger
         if narrative:
             r.narrative = narrative

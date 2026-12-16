@@ -14,6 +14,7 @@ import json
 import math
 from typing import Any, Optional
 
+from data.canonical import lookup_keys, normalize_name
 from knowledge.atlatica.embedding import Embedder  # noqa: F401 (re-exported; injectable in tests)
 from knowledge.atlatica.graph_store import connect, graph_ready  # noqa: F401 (re-exported)
 
@@ -172,11 +173,14 @@ def flags_for_concept(conn, concept_id: str) -> list[str]:
 
 
 def resolve_entity(conn, name: str) -> dict[str, Any]:
-    qn = _norm(name)
+    """Match ``name`` against each Entity's canonical lookup keys — its ID, its display name with
+    and without the "(demo)" marker, and each alias (P79). The rule is the registry's own, so
+    retrieval and the agents' ``resolve_counterparty`` tool cannot disagree about a name."""
+    qn = normalize_name(name)
     matches: list[dict[str, Any]] = []
     for r in conn.execute("SELECT * FROM nodes WHERE kind='Entity'").fetchall():
-        aliases = [_norm(a) for a in (json.loads(r["aliases"]) if r["aliases"] else [])]
-        if qn == _norm(r["name"]) or qn == r["node_id"].lower() or qn in aliases:
+        aliases = json.loads(r["aliases"]) if r["aliases"] else []
+        if qn in lookup_keys(r["node_id"], r["name"], aliases):
             matches.append({"counterparty_id": r["node_id"], "display_name": r["name"]})
     matches.sort(key=lambda x: x["counterparty_id"])
     if not matches:

@@ -22,6 +22,9 @@ A locally runnable, modular enterprise credit-risk platform built on agentic AI:
   fully unaware of agents, MCP, and LLMs.
 - An **Atlatica** knowledge/lineage layer over a libSQL graph store for semantic grounding, entity
   resolution, and lineage.
+- An **Agent Canvas** where users view each agent's model, prompt and tools and save a safe subset of
+  edits server-wide — model, prompt, max tool iterations, on/off — in its own store with a
+  revertable history (P80–P83).
 - Internally consistent, entirely fictional cross-system sample data.
 - Tool-first execution, schema validation, scoped tool access, provenance on every answer, and
   observable, auditable behaviour.
@@ -48,6 +51,7 @@ component**, and only then (§9).
 | [agents/](agents/CLAUDE.md) | The orchestrator, the six specialists (listed once, in `agents/roster.py`), and the shared agent runtime | Touching the runtime, a specialist, routing, or narration prompts |
 | [interfaces/](interfaces/CLAUDE.md) | The public query API (8400) and the chat web application (5173) | Changing the chat contract, an API route, or anything the user sees |
 | [memory/](memory/CLAUDE.md) | The per-conversation chat-memory libSQL graph, orchestrated by the API | Changing conversation memory or its schema |
+| [agentconfig/](agentconfig/CLAUDE.md) | The Agent Canvas's saved agent edits, as append-only libSQL revisions | Changing how agent edits are stored |
 | [tests/](tests/CLAUDE.md) | Contract, integration, and evaluation suites plus live-LLM and browser acceptance, and the end-to-end acceptance checklist | Choosing which suite to run; running final acceptance |
 | [docs/](docs/CLAUDE.md) | Decisions, implementation status, [scenarios](docs/scenarios.md), the generated [tool catalogue](docs/contracts/tool-catalogue.md), governance | Looking up a decision by ID, project history, or a scenario |
 
@@ -77,7 +81,7 @@ component**, and only then (§9).
 9. **Tech stack.** Python + FastAPI for all backend services, agents, gateway, seeding, and
    contracts. React + TypeScript for the chat UI. A separate SQLite DB per source-system simulator;
    Atlatica's knowledge graph and the chat memory are their own private libSQL databases (nodes/edges
-   + recursive CTEs). No Kafka, Redis, Kubernetes, auth providers, or cloud infra.
+   + recursive CTEs), and the Agent Canvas's saved edits a third (append-only revisions, P81). No Kafka, Redis, Kubernetes, auth providers, or cloud infra.
 10. **App authentication.** The chat UI carries a **client-side demo sign-in gate** (fixed demo
     credentials, a `sessionStorage` flag) whose only purpose is to present a realistic landing page.
     It is **not a security control** and must never be described as one (**P48**). Real authn/authz

@@ -324,7 +324,7 @@ def test_disallowed_model_rejected_on_both_endpoints():
 def test_agent_models_reach_orchestrator(monkeypatch):
     captured: dict = {}
 
-    async def fake_run_turn(request, correlation_id, progress=None):
+    async def fake_run_turn(request, correlation_id, progress=None, *, evaluate=True):
         captured["agent_models"] = dict(request.agent_models)
         return AgentResult(agent="orchestrator", status=AgentStatus.OK, claims=[], warnings=[],
                            limitations=[], correlation_id=correlation_id, narrative="ok")

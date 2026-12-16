@@ -16,6 +16,7 @@ other 60-odd never load. Never read either end-to-end.
 | [contracts/tool-catalogue.md](contracts/tool-catalogue.md) | **Generated** by `scripts/gen_artifacts.py`: every MCP tool with its description, source system, and wrapped route; per-agent scopes; the full REST surface. | Needing a tool's exact name, scope or wrapped route |
 | [../CODE_REFACTOR_IMPLEMENTATION_PLAN.md](../CODE_REFACTOR_IMPLEMENTATION_PLAN.md) | The structural review against the coding standards (findings R-01…R-41, defects BUG-1…BUG-12) and the phased refactor plan. **Frozen** point-in-time record (root §9.8), written at `f944fd9`; lives at the repo root. | Executing or reviewing the refactor |
 | [../AGENT_CANVAS_IMPLEMENTATION_PLAN.md](../AGENT_CANVAS_IMPLEMENTATION_PLAN.md) | The design and phased task plan for **Agent Canvas** — the agent tree with per-agent model, prompt, tools and settings, saved server-side. §1–§4 are a point-in-time record written at `a8c813d`; §5–§8 are the live task tracker. Lives at the repo root. | Implementing or reviewing Agent Canvas |
+| [../scripts/demo-video/README.md](../scripts/demo-video/README.md) | The **product film**: a motion-graphic demo for prospective customers, built from screenshots and responses of the running app and rendered to MP4. Presentation material only; lives under `scripts/` because it is runnable. | Re-rendering or updating the demo video |
 | [refactor-baseline.md](refactor-baseline.md) | Every check's pass/fail/skip lists at `f944fd9`, stack up and stack down, plus the browser run — the baseline each refactor phase diffs against (T0.1). **Frozen** (root §9.8). | Judging whether a failure after a refactor step is new |
 | `phase-2/3/4-handoff.md` | The per-phase build plans and their end-to-end acceptance records. **Frozen** point-in-time records (root §9.8) — their `root §N` citations refer to the numbering of the day. | Reconstructing why a phase was built the way it was |
 
@@ -56,6 +57,10 @@ These apply project-wide and cannot be loosened by a document:
 - **Limit monitoring is NOT in that set.** LimMon is a fully implemented component — a running
   simulator on port 8103, `limits.*` gateway tools, and its own specialist agent (decision **P44**).
   Never list it as an out-of-scope governance concept.
+- **An Agent Canvas save is a user-initiated configuration change** (**P81**): a person edits an
+  agent's model or prompt wording and confirms it. It is not an agent write, not business data, and
+  touches no source system; agents stay read-only. Because there is no authentication, anyone who
+  can reach the API can make it; `agent_config_writable = false` switches it off per deployment.
 - **Scoping is not security.** The gateway's per-agent tool scoping guards against accidental
   out-of-scope tool use by an agent loop; caller identity is self-declared. Never describe it as a
   security control.

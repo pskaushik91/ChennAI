@@ -9,7 +9,9 @@ turn costs roughly the slowest one instead of the sum. Invariants:
 - ``gather`` keeps **input order**, which ``sectioned_narrative``'s zip, ``merge``'s flatten and the
   API's ``claims[0].as_of_date`` rely on;
 - a timeout or exception becomes a FAILED placeholder with **zero claims** (no fabricated
-  provenance), while ``CancelledError`` is re-raised — a Stop is never a fake limitation.
+  provenance), while ``CancelledError`` is re-raised — a Stop is never a fake limitation;
+- a specialist switched off in the saved agent configuration (P83) is never run: it becomes the
+  same kind of placeholder, with its own limitation, and still reports started/finished.
 
 Limits come from ``ctx.settings`` (``config/services.toml``, P66).
 """
@@ -23,6 +25,7 @@ from typing import Any
 from chennai_platform.contracts import AgentResult, AgentStatus
 from chennai_platform.observability import get_logger
 
+from agents import roster
 from agents._runtime.context import RunContext, TurnRequest
 from agents.load import load_agent_module
 from agents.orchestrator.progress import ProgressEmitter, Stage
@@ -47,6 +50,19 @@ def failed_specialist(name: str, exc: BaseException, ctx: RunContext) -> AgentRe
                        limitations=[msg], correlation_id=ctx.correlation_id, narrative=None)
 
 
+def disabled_specialist(name: str, ctx: RunContext) -> AgentResult:
+    """Placeholder for a routed specialist that is switched off (P83): no call, no claims."""
+    msg = (f"The {roster.label_of(name)} specialist is switched off in the agent configuration, "
+           "so its part of this answer is missing.")
+    return AgentResult(agent=name, status=AgentStatus.FAILED, claims=[], warnings=[],
+                       limitations=[msg], correlation_id=ctx.correlation_id, narrative=None)
+
+
+def _switched_off(name: str, request: TurnRequest) -> bool:
+    override = request.override_for(name)
+    return override is not None and override.enabled is False
+
+
 async def run_specialists(names: Sequence[str], request: TurnRequest, ctx: RunContext,
                           emit: ProgressEmitter, guard_factory: GuardFactory | None) -> list[AgentResult]:
     """One result per name, in ``names`` order; failures isolated into FAILED placeholders."""
@@ -55,6 +71,9 @@ async def run_specialists(names: Sequence[str], request: TurnRequest, ctx: RunCo
     async def _run_one(name: str) -> AgentResult:
         async with sem:
             emit(Stage.AGENT_STARTED, name)
+            if _switched_off(name, request):
+                emit(Stage.AGENT_FINISHED, name, AgentStatus.FAILED.value)
+                return disabled_specialist(name, ctx)
             result = await asyncio.wait_for(
                 load_agent_module(name).answer(
                     request, ctx, guard=guard_factory(name) if guard_factory is not None else None),

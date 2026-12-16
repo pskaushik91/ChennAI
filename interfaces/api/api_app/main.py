@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api_app.deps import lifespan, ready_checks
-from api_app.routes import chat, conversations, meta
+from api_app.routes import agents, chat, conversations, meta
 
 
 def create_app() -> FastAPI:
@@ -25,7 +25,7 @@ def create_app() -> FastAPI:
     # The API keeps its own 422 message and a null ``details`` (T2.1: its body is unchanged).
     install_common(app, "chennai-api", ready_checks=ready_checks(app),
                    validation_message="Invalid chat request.", validation_details=False)
-    for module in (meta, chat, conversations):
+    for module in (meta, chat, conversations, agents):
         app.include_router(module.router)
     return app
 

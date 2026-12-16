@@ -2,6 +2,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ChatResponse } from "../types";
 import { Badges } from "./Badges";
+import { ConfigStamp } from "./ConfigStamp";
 import { ProvenanceBlock } from "./ProvenanceBlock";
 
 export function AssistantBubble({ response }: { response: ChatResponse }) {
@@ -26,6 +27,9 @@ export function AssistantBubble({ response }: { response: ChatResponse }) {
             <li key={i}>{l}</li>
           ))}
         </ul>
+      )}
+      {response.agent_config && (
+        <ConfigStamp stamp={response.agent_config} id={`stamp-${response.correlation_id}`} />
       )}
       <ProvenanceBlock response={response} />
     </div>

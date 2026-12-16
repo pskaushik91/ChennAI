@@ -11,6 +11,8 @@ OpenAI tool conversion), `narration.py`, `results.py` (generic assembly only), `
 the HTTP and stdio transports), the resolver and the guard. The harness holds **no credit-risk
 default**: the persona, the calculator's field hint and the failed-tool labeller arrive on the spec
 from `domain/persona.py::credit_risk_spec`, and shared claim builders live in `domain/claims.py`.
+Prompts are held as editable parts plus **locked rules** (every constraint line); the Agent Canvas
+describes all eight agents from them via `agents/canvas.py` (P80).
 A specialist module is data plus `answer, build_spec = specialist_entry(SPEC)`; `answer(request,
 ctx, guard=None)`. Every LLM call goes through `chennai_platform.shared.llm.chat_complete`. Credit-risk
 constants live once in `domain/` (P66): `thresholds.py` (the utilization bands and
@@ -201,8 +203,11 @@ the one emitter) and `prompts.py`.
   the grounding audit once, after whichever pipeline step answered (P58). `synthesis.merge` and the
   single-domain path record `agents_consulted` before `r.agent = "orchestrator"` erases which
   specialist ran. `evaluator=None` leaves `evaluation` null on every turn.
-- Per-agent model selection (`agent_models`, P29) is threaded from the request to each specialist and
-  to the orchestrator's own classify/synthesis calls.
+- Each agent's model comes from `ctx.model_for(agent, request)`: a request `agent_models` entry (P29,
+  kept for tests and scripts), then the agent's saved Agent Canvas edit, then the default (P81). The
+  API hands saved edits in as `TurnRequest.overrides`; no agent reads a store. A saved `max_iters`
+  bounds the data loop; a switched-off specialist is never run and `fanout` yields its limitation;
+  `run_turn(evaluate=False)` skips the audit (P83).
 
 ## Interfaces
 Each agent: input = task/question plus resolved entities and context; output = the agent-result

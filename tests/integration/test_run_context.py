@@ -46,3 +46,23 @@ def test_both_are_frozen() -> None:
 def test_history_dicts_become_chat_turns_with_todays_defaults() -> None:
     req = TurnRequest.build("q", history=[{"role": "assistant", "content": "hi"}, {}])
     assert req.history == (ChatTurn(role="assistant", content="hi"), ChatTurn(role="user", content=""))
+
+
+def test_model_precedence_request_then_saved_edit_then_default() -> None:
+    from chennai_platform.contracts import AgentOverride
+
+    saved = {"limmon": AgentOverride(model="saved-m")}
+    assert _ctx().model_for("limmon", TurnRequest.build("q", overrides=saved)) == "saved-m"
+    both = TurnRequest.build("q", agent_models={"limmon": "request-m"}, overrides=saved)
+    assert _ctx().model_for("limmon", both) == "request-m"
+    assert _ctx().model_for("jira", TurnRequest.build("q", overrides=saved)) == "default-m"
+    no_model = TurnRequest.build("q", overrides={"limmon": AgentOverride()})
+    assert _ctx().model_for("limmon", no_model) == "default-m"
+
+
+def test_with_resolved_carries_the_overrides() -> None:
+    from chennai_platform.contracts import AgentOverride
+
+    req = TurnRequest.build("q", overrides={"limmon": AgentOverride(model="m")})
+    assert req.with_resolved({}).override_for("limmon") == AgentOverride(model="m")
+    assert req.override_for("jira") is None

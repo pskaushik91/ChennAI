@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol
 
+from chennai_platform.contracts.agent_config import AgentOverride
 from chennai_platform.contracts.chat import ChatTurn
 from chennai_platform.contracts.retrieval import ResolvedEntity
 from chennai_platform.shared.settings import Settings, load_settings
@@ -50,6 +51,12 @@ class TurnRequest:
     # alias as the user typed it -> canonical entity, resolved in code by the orchestrator before
     # fan-out (T7.3, P74). Specialists seed their resolutions from it; the tool stays for misses.
     resolved_entities: Mapping[str, ResolvedEntity] = field(default_factory=lambda: MappingProxyType({}))
+    # Saved Agent Canvas edits (P81), loaded by the API once per turn and handed in as data, so no
+    # agent reads a store. Keyed by agent name; an absent agent runs on its code defaults.
+    overrides: Mapping[str, AgentOverride] = field(default_factory=lambda: MappingProxyType({}))
+
+    def override_for(self, agent: str) -> AgentOverride | None:
+        return self.overrides.get(agent)
 
     def with_resolved(self, resolved: Mapping[str, ResolvedEntity]) -> TurnRequest:
         return dataclasses.replace(self, resolved_entities=MappingProxyType(dict(resolved)))
@@ -57,10 +64,12 @@ class TurnRequest:
     @classmethod
     def build(cls, question: str, history: Iterable[Mapping[str, Any] | ChatTurn] | None = None,
               memory_context: str | None = None,
-              agent_models: Mapping[str, str] | None = None) -> TurnRequest:
+              agent_models: Mapping[str, str] | None = None,
+              overrides: Mapping[str, AgentOverride] | None = None) -> TurnRequest:
         """From the loose shapes callers hold today (``list[dict]`` history, optional mapping)."""
         return cls(question=question, history=_turns(history), memory_context=memory_context,
-                   agent_models=MappingProxyType(dict(agent_models or {})))
+                   agent_models=MappingProxyType(dict(agent_models or {})),
+                   overrides=MappingProxyType(dict(overrides or {})))
 
 
 @dataclass(frozen=True)
@@ -74,5 +83,9 @@ class RunContext:
     settings: Settings = field(default_factory=load_settings)
 
     def model_for(self, agent: str, request: TurnRequest) -> str:
-        """The model ``agent`` runs on this turn: a per-request choice (P29), else the default."""
-        return request.agent_models.get(agent, self.default_model)
+        """The model ``agent`` runs on this turn: a per-request choice (P29), then a saved edit
+        (P81), then the default."""
+        if agent in request.agent_models:
+            return request.agent_models[agent]
+        override = request.override_for(agent)
+        return (override.model if override else None) or self.default_model

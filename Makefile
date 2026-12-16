@@ -5,7 +5,7 @@ PY := ./.venv/bin/python
 PIP := ./.venv/bin/pip
 RUFF := ./.venv/bin/ruff
 
-.PHONY: help setup seeds ingest ingest-full dev-up dev-down test test-contract test-structure eval eval-fast eval-live gate model-check gen gen-check lint lint-fix format format-check typecheck-ui ui-install ui-test clean
+.PHONY: help setup seeds ingest ingest-full dev-up dev-down test test-contract test-structure eval eval-fast eval-live gate model-check gen gen-check agent-config-reset lint lint-fix format format-check typecheck-ui ui-install ui-test clean
 
 help:
 	@echo "ChennAI targets:"
@@ -16,6 +16,7 @@ help:
 	@echo "  dev-up       start sims(8101-8106), retrieval(8200), gateway(8300), api(8400), ui(5173)"
 	@echo "               (agents use the stdio MCP transport by default — GATEWAY_TRANSPORT=stdio, P24)"
 	@echo "  dev-down     stop the stack"
+	@echo "  agent-config-reset  drop every saved Agent Canvas edit (appends a reset revision; P81)"
 	@echo "  gen          regenerate the derived architecture/tool artifacts"
 	@echo "  gen-check    fail if those artifacts are stale (also asserted by the contract suite)"
 	@echo "  lint         ruff lint over the Python tree (config: ruff.toml)"
@@ -59,6 +60,9 @@ dev-up:
 
 dev-down:
 	bash scripts/dev_down.sh
+
+agent-config-reset:
+	PYTHONPATH=$(CURDIR) $(PY) -m agentconfig reset
 
 # Derive the UI architecture metadata, tool catalogue, and mcp/CLAUDE.md registry tables from
 # registry.py + the agent specs + the FastAPI routes, so they cannot drift (see the script docstring).
@@ -111,7 +115,8 @@ test-structure:
 eval-fast:
 	EVAL_FAIL_ON_SKIP=1 PYTHONPATH=$(CURDIR) $(PY) -m pytest \
 	  tests/evaluation/test_grading_unit.py tests/evaluation/test_routing.py \
-	  tests/evaluation/test_unresolved_entity.py -q -rs
+	  tests/evaluation/test_unresolved_entity.py \
+	  tests/evaluation/test_display_name_resolution.py -q -rs
 
 eval:
 	PYTHONPATH=$(CURDIR) $(PY) -m pytest tests/evaluation -q -rs
