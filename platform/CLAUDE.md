@@ -81,6 +81,12 @@ validates a JSON-mode reply into a Pydantic model (`None` on failure), and `assi
 turns a reply back into a messages entry. `tests/structure` allows `.chat.completions.create` here
 and in `scripts/live_model_check.py` only.
 
+**Cost metering (P86).** `chat_complete` also reports each call to `shared/usage.py`'s `CostMeter`,
+held in a ContextVar that `metering()` opens around a unit of work (the API: one chat turn), so
+parallel specialist tasks share it with no parameter threaded through the agents. Cost is the
+provider's own `usage.cost` — never a price table; a call with no reported cost, or cancelled or
+timed out in flight, counts as `unreported`. No meter open means a no-op.
+
 `model_call_kwargs(model)` lives here too, beside the factories: provider **capability quirks** for
 allow-listed models, applied by `chat_complete` to every request. It returns a
 fresh dict, and `{}` for any model not in its table — so unlisted models behave exactly as before.
@@ -90,7 +96,8 @@ both selectable models run tools bare, and Muse Ember refuses `"none"` (P85). Th
 an endpoint, not preferences — `make model-check` verifies them. `OPENAI_MODEL` remains in
 `SECRET_ENV_KEYS`, so keep the table out of `redact_config()` payloads and logs. Model names reach
 the UI only on purpose: the **evaluator's**, which the audit popup names (P59), and each agent's
-answering model in the Agent Canvas payload, `GET /api/v1/agents` (P80).
+answering model in the Agent Canvas payload, `GET /api/v1/agents` (P80), and the per-model cost
+breakdown on each chat response (P86).
 
 ## Interfaces
 Owns the Pydantic v2 models (which double as the JSON-Schema source), `load_config()`,

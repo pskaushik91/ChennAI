@@ -9,11 +9,13 @@ passed in, keeping this component free of LLM/registry dependencies.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Optional
 
 import libsql_client
 from chennai_platform.shared.settings import load_settings
+from chennai_platform.shared.usage import ModelTally
 
 _SCHEMA = [
     """
@@ -35,6 +37,18 @@ _SCHEMA = [
         src INTEGER NOT NULL,
         dst INTEGER NOT NULL,
         rel TEXT NOT NULL
+    )
+    """,
+    # P86: the running API cost per conversation and model. A table of its own, not graph nodes:
+    # it is accounting, never context, and an atomic increment keeps a concurrent write exact.
+    """
+    CREATE TABLE IF NOT EXISTS costs (
+        conversation_id TEXT NOT NULL,
+        model TEXT NOT NULL,
+        usd REAL NOT NULL DEFAULT 0,
+        calls INTEGER NOT NULL DEFAULT 0,
+        unreported INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (conversation_id, model)
     )
     """,
     "CREATE INDEX IF NOT EXISTS idx_nodes_conv ON nodes(conversation_id, kind)",
@@ -177,6 +191,30 @@ class ConversationMemory:
                          f"brackets): {', '.join(recent)}.")
         return "\n".join(lines)
 
+    # ---- API cost (P86) ----
+    def add_costs(self, conversation_id: str, tallies: Mapping[str, ModelTally]) -> None:
+        """Add one turn's per-model cost to the conversation's running totals."""
+        for model, t in tallies.items():
+            self._client.execute(
+                """
+                INSERT INTO costs (conversation_id, model, usd, calls, unreported)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(conversation_id, model) DO UPDATE SET
+                    usd = usd + excluded.usd,
+                    calls = calls + excluded.calls,
+                    unreported = unreported + excluded.unreported
+                """,
+                [conversation_id, model, float(t.usd), int(t.calls), int(t.unreported)],
+            )
+
+    def costs(self, conversation_id: str) -> dict[str, ModelTally]:
+        """The conversation's running cost per model; empty when nothing was recorded."""
+        rs = self._client.execute(
+            "SELECT model, usd, calls, unreported FROM costs WHERE conversation_id=? ORDER BY model",
+            [conversation_id],
+        )
+        return {str(r[0]): ModelTally(float(r[1]), int(r[2]), int(r[3])) for r in rs.rows}
+
     # ---- deletes ----
     def delete_conversation(self, conversation_id: str) -> int:
         """Purge every node and edge for one conversation. Returns the node count removed (P49).
@@ -197,6 +235,7 @@ class ConversationMemory:
             "SELECT COUNT(*) FROM nodes WHERE conversation_id=?", [conversation_id]
         )
         removed = int(rs.rows[0][0]) if rs.rows else 0
+        self._client.execute("DELETE FROM costs WHERE conversation_id=?", [conversation_id])
         self._client.execute("DELETE FROM edges WHERE conversation_id=?", [conversation_id])
         self._client.execute("DELETE FROM nodes WHERE conversation_id=?", [conversation_id])
         return removed

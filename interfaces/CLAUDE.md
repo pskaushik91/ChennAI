@@ -27,7 +27,10 @@ one turn is `chat_service.handle_chat`. Module map and test seeding: **P71**.
   `tool`, `as_of_date`, `data_quality`), `source_systems`, `tools_used`, `as_of_date`,
   `data_quality`, `correlation_id`, `warnings[]`, `limitations[]`, `error_state?`, plus the P58
   audit: `tool_calls[]` (the complete code-recorded ledger, arguments included),
-  `agents_consulted[]`, and an advisory `evaluation?`. **`tools_used` stays claim-derived** —
+  `agents_consulted[]`, and an advisory `evaluation?`. Plus `conversation_cost?` (P86): the
+  conversation's running API cost `{total_usd, complete, by_model[]}`. `handle_chat` meters the whole
+  turn and, in a `finally` that also runs when a Stop cancels it, adds the turn to the memory
+  store's total; null when memory is unavailable, never a partial figure posing as the total. **`tools_used` stays claim-derived** —
   "tools that grounded a claim" — so neither field has to lie to serve the other.
 - `POST /api/v1/chat/stream` — SSE, emitting the ordered progress events (…`synthesizing` →
   `evaluating` → `final`) then the final payload.
@@ -149,6 +152,13 @@ gradient buttons, no panels/cards with a single accent border down one side.**
     accessible description and never a model. A **History** view lists revisions (current
     tagged blue) and reverts through the same confirm (P82). Settings edits max tool iterations and
     switches agents off ("Off" cards; the chip adds "grounding check off") (P83).
+
+14. **Conversation API cost (P86).** A small muted `API cost $0.0184` button at the top-left of the
+    conversation, under the top bar, read from the newest answer's `conversation_cost`: four
+    decimals under $1, two from $1, `—` with no figure, a `+` when any call went unpriced. Hover or
+    focus shows a `role="tooltip"` with the fixed scope sentence and the cost per model; Escape and
+    blur close it. It names models and the provider on purpose — the user asked for the breakdown —
+    and is separate from the grounding audit, whose no-model-name rule is unchanged.
 
 ### UI — generated architecture metadata
 The System Architecture and Technical Details overlays are documentation aids that read nothing from

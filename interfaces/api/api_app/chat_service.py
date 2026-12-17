@@ -9,14 +9,15 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from chennai_platform.contracts import ChatRequest, ChatResponse
+from chennai_platform.contracts import ChatRequest, ChatResponse, ConversationCost
 from chennai_platform.observability import get_logger
+from chennai_platform.shared.usage import ModelTally, metering
 
 from agents.public import ProgressCallback, TurnRequest, link_entities
 from api_app.agent_config import effective_overrides, evaluator_disabled, load_snapshot, stamp
 from api_app.deps import AppState
 from api_app.memory_facts import extract_facts
-from api_app.response import internal_error, result_to_chat
+from api_app.response import conversation_cost, internal_error, result_to_chat
 
 logger = get_logger("chennai-api")
 
@@ -45,12 +46,47 @@ def _remember_reply(state: AppState, conversation_id: str, reply: str) -> None:
         pass
 
 
+def _settle_cost(state: AppState, conversation_id: str | None,
+                 tallies: Mapping[str, ModelTally], correlation_id: str) -> ConversationCost | None:
+    """Add this turn's cost to the conversation's running total and return that total (P86).
+
+    Runs in ``handle_chat``'s ``finally``, so a turn the user stopped is still recorded. Without a
+    ``conversation_id`` the turn is the whole conversation. Without memory, or when it fails, there
+    is no honest total to show, so None — never a smaller figure that looks like the total.
+    """
+    if not conversation_id:
+        return conversation_cost(tallies)
+    if state.memory is None:
+        return None
+    try:
+        if tallies:
+            state.memory.add_costs(conversation_id, tallies)
+        return conversation_cost(state.memory.costs(conversation_id))
+    except Exception as e:  # accounting is enhancement, never blocks the answer
+        logger.info("cost not recorded: %s", type(e).__name__,
+                    extra={"correlation_id": correlation_id})
+        return None
+
+
 async def handle_chat(state: AppState | None, body: ChatRequest, correlation_id: str,
                       agent_models: Mapping[str, str],
                       progress: ProgressCallback | None = None) -> ChatResponse:
-    """The whole turn. ``state`` is None when the API is unconfigured."""
+    """The whole turn, metered: every LLM call inside it is costed (P86). ``state`` is None when
+    the API is unconfigured."""
     if state is None:
         return internal_error(correlation_id)
+    with metering() as meter:
+        try:
+            response = await _answer(state, body, correlation_id, agent_models, progress)
+        finally:  # also on cancellation: a stopped turn's calls were billed too
+            cost = _settle_cost(state, body.conversation_id, meter.tallies(), correlation_id)
+    return response.model_copy(update={"conversation_cost": cost})
+
+
+async def _answer(state: AppState, body: ChatRequest, correlation_id: str,
+                  agent_models: Mapping[str, str],
+                  progress: ProgressCallback | None) -> ChatResponse:
+    """Remember the user's turn, run the agents, remember the reply."""
     try:
         conversation_id = body.conversation_id or correlation_id
         history = [{"role": t.role, "content": t.content} for t in (body.history or [])]

@@ -586,6 +586,18 @@
           ],
           "default": null
         },
+        "conversation_cost": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConversationCost"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Running API cost of this conversation, or null when unavailable (P86)."
+        },
         "correlation_id": {
           "type": "string"
         },
@@ -704,6 +716,32 @@
         "content"
       ],
       "title": "ChatTurn",
+      "type": "object"
+    },
+    "ConversationCost": {
+      "description": "The running API cost of one conversation: every LLM call, the grounding evaluator included,\nas the provider billed it (P86). Kept server-side, so a stopped turn still counts.",
+      "properties": {
+        "by_model": {
+          "items": {
+            "$ref": "#/$defs/ModelCost"
+          },
+          "type": "array"
+        },
+        "complete": {
+          "description": "False when any call's cost was not reported (e.g. cancelled in flight).",
+          "type": "boolean"
+        },
+        "total_usd": {
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "total_usd",
+        "complete",
+        "by_model"
+      ],
+      "title": "ConversationCost",
       "type": "object"
     },
     "ConversationDeleteResponse": {
@@ -842,6 +880,30 @@
         "checks"
       ],
       "title": "EvaluationVerdict",
+      "type": "object"
+    },
+    "ModelCost": {
+      "description": "What one model's calls have cost in a conversation (P86).",
+      "properties": {
+        "calls": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "usd": {
+          "description": "Provider-reported USD cost of this model's calls.",
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "model",
+        "usd",
+        "calls"
+      ],
+      "title": "ModelCost",
       "type": "object"
     },
     "ModelsResponse": {

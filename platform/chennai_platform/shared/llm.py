@@ -11,11 +11,12 @@ import json
 from dataclasses import dataclass
 from typing import Any, Optional, TypeVar
 
-from openai import AsyncOpenAI, OpenAI
+from openai import APIStatusError, AsyncOpenAI, OpenAI
 from pydantic import BaseModel
 from pydantic import ValidationError as PydanticValidationError
 
 from .config import Config, load_config, model_call_kwargs_table
+from .usage import current_meter, reported_cost
 
 # Per-request bound on a single LLM call: `Config.timeout_seconds` (`LLM_TIMEOUT_SECONDS`, default
 # 60 in config/services.toml). The SDK's own default is 600s, which is far longer than any
@@ -136,7 +137,17 @@ async def chat_complete(client: Any, *, model: str, messages: list[dict],
     kwargs.update(model_call_kwargs(model))
     if options.extra_body:
         kwargs["extra_body"] = options.extra_body
-    resp = await client.chat.completions.create(**kwargs)
+    meter = current_meter()
+    try:
+        resp = await client.chat.completions.create(**kwargs)
+    except BaseException as exc:
+        # A call cancelled (Stop) or timed out in flight may still be billed: count it as
+        # unreported. A provider error response (4xx/5xx) is not billed, so it is not counted.
+        if meter is not None and not isinstance(exc, APIStatusError):
+            meter.record(model, None)
+        raise
+    if meter is not None:
+        meter.record(model, reported_cost(resp))  # P86 — the requested name, not the echo
     return resp.choices[0].message
 
 

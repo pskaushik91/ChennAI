@@ -111,3 +111,31 @@ test("New chat resets the conversation", async ({ page }) => {
   await page.reload();
   await expect(page.locator(".bubble")).toHaveCount(0);
 });
+
+test("P86 — the conversation's API cost grows per answer, shows a model breakdown, and resets on New chat", async ({ page }) => {
+  await page.goto("/");
+  const cost = page.getByRole("button", { name: /API cost/ });
+  await expect(cost).toHaveText(/API cost\s+—/);
+
+  const first = await ask(page, "What is the NSE utilization for Goldman Sachs?");
+  await expect(first.locator(".markdown")).toContainText(/utilization/i, { timeout: 90000 });
+  await expect(cost).toHaveText(/API cost\s+\$\d+\.\d{2,4}\+?/);
+  const value = async () => Number((await cost.textContent())!.replace(/[^0-9.]/g, ""));
+  const afterOne = await value();
+  expect(afterOne).toBeGreaterThan(0);
+
+  await cost.hover();
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toContainText("including the grounding evaluator");
+  await expect(tip.getByRole("listitem").first()).toContainText("$");
+  await cost.focus();
+  await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+
+  const second = await ask(page, "And what is its limit status?");
+  await expect(second.locator(".markdown")).not.toBeEmpty({ timeout: 90000 });
+  await expect.poll(value, { timeout: 90000 }).toBeGreaterThan(afterOne);
+
+  await page.getByRole("button", { name: /New chat/i }).click();
+  await expect(cost).toHaveText(/API cost\s+—/);
+});
