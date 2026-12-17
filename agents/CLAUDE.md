@@ -145,7 +145,8 @@ GSST stressed-P&L aggregates and Historical VaR per portfolio.
 ### `evaluator/` — the grounding audit (P58, narrowed by P60)
 Not a specialist: no MCP scope, no `AGENT_SCOPES` entry, calls no tools.
 - **Code owns every falsifiable check** (`checks.py`): `tool_called`, `entity_resolved`,
-  `claim_provenance`, `claims_trace_to_recorded_calls`, `failures_acknowledged`. These are facts,
+  `claim_provenance`, `claims_trace_to_recorded_calls`, `failures_acknowledged`,
+  `calculations_completed`. These are facts,
   so a model must not be asked to restate them (root rule 11, P46) — and they cost nothing and
   cannot be wrong. **They also bound the verdict:** any failed check caps it at
   `PARTIALLY_GROUNDED`, and no tool call at all is `UNGROUNDED`, whatever the model says. The
@@ -153,8 +154,10 @@ Not a specialist: no MCP scope, no `AGENT_SCOPES` entry, calls no tools.
 - **The model answers one question:** do the tool *arguments* reflect what the user asked? Code can
   see the arguments; it cannot judge whether `GS_001_NYC` relates to "Goldman Sachs".
 - `failures_acknowledged` covers only failures that **lose data** — gateway calls and entity
-  resolution, classified via `ledger.classify_kind`. A failed `calculate` is retried and an absent
-  Atlatica lookup costs context, not a figure (root rule 5).
+  resolution, classified via `ledger.classify_kind`. An absent Atlatica lookup costs context, not a
+  figure (root rule 5). A failed `calculate` is judged by `calculations_completed` (P87): it fails
+  when no successful calculate from the same agent follows, since any ranking or total stated from
+  that step was then the model's own arithmetic.
 - **A second provider** via `get_evaluator_client()`, so no model audits itself. Unconfigured →
   `evaluation` is null and nothing changes.
 - **Advisory and display-only.** It never edits the narrative, `data_quality`, `severity` or

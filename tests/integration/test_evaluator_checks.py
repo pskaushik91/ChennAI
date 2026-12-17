@@ -166,7 +166,65 @@ def test_a_failed_calculate_does_not_demand_a_limitation():
     c = _by_name(code_checks(r))
     assert "failures_acknowledged" not in c
     assert c["no_tool_failures"].passed
-    assert "calculate" in c["no_tool_failures"].detail
+    # Judged by its own check now (P87): this failure was never followed by a success.
+    assert not c["calculations_completed"].passed
+
+
+def _calc(ok: bool, expression: str = "sum(r['nse_usd'] for r in rows)", **over) -> ToolCallRecord:
+    return _call("calculate", ok=ok, kind="runtime", arguments={"expression": expression},
+                 error_code=None if ok else "CALC_ERROR", **over)
+
+
+def test_no_failed_calculation_adds_no_check():
+    c = _by_name(code_checks(_result(tool_calls=[_call(), _calc(True)])))
+    assert "calculations_completed" not in c
+
+
+def test_a_failed_calculation_followed_by_a_success_passes():
+    r = _result(tool_calls=[_call(), _calc(False), _calc(True)])
+    check = _by_name(code_checks(r))["calculations_completed"]
+    assert check.passed
+    assert "followed by a successful calculation" in check.detail
+
+
+def test_a_failed_last_calculation_fails_and_names_the_expression():
+    """The live case (P87): the ranking expressions failed last and were never redone."""
+    r = _result(tool_calls=[_call(), _calc(True), _calc(False, "max([(r['counterparty_id'], 1)])")])
+    check = _by_name(code_checks(r))["calculations_completed"]
+    assert not check.passed
+    assert "max([(r['counterparty_id']" in check.detail
+    assert "worked out by the model" in check.detail
+
+
+def test_one_success_does_not_cover_two_failures():
+    """Two failed ranking expressions, then one unrelated difference: the ranking never ran."""
+    r = _result(tool_calls=[_calc(True), _calc(False, "max(rise)"), _calc(False, "min(fall)"),
+                            _calc(True, "a - b")])
+    check = _by_name(code_checks(r))["calculations_completed"]
+    assert not check.passed
+    assert check.detail.startswith("1 calculation(s)")
+
+
+def test_a_later_success_from_another_agent_does_not_recover_it():
+    r = _result(tool_calls=[_calc(False, agent="nse-stress"), _calc(True, agent="limmon")])
+    assert not _by_name(code_checks(r))["calculations_completed"].passed
+
+
+@pytest.mark.anyio
+async def test_an_unrecovered_calculation_caps_the_verdict():
+    from types import SimpleNamespace
+
+    class _Optimist:
+        def __init__(self):
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._c))
+
+        async def _c(self, **kw):
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+                content='{"arguments_match_question":true,"detail":"d","reason":"all good"}'))])
+
+    r = _result(claims=[_claim()], tool_calls=[_call(), _calc(False)])
+    v = await evaluate(question="q", result=r, llm=_Optimist(), model="m")
+    assert v.status.value == "PARTIALLY_GROUNDED"
 
 
 def test_a_failed_knowledge_lookup_does_not_demand_a_limitation():

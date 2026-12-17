@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { GroundingAudit } from "./GroundingAudit";
 import { ProvenanceBlock } from "./ProvenanceBlock";
+import { readGrounding } from "../verdict";
 import type { ChatResponse } from "../types";
 
 function response(over: Partial<ChatResponse> = {}): ChatResponse {
@@ -327,5 +328,144 @@ describe("check provenance (P60)", () => {
     expect(document.querySelector(".audit-note")!.textContent).toMatch(
       /verified in code.*computed from the recorded run/is,
     );
+  });
+});
+
+describe("why it is partially grounded (P87)", () => {
+  const clean = {
+    agents_consulted: [{ agent: "nse-stress", status: "OK" as const }],
+    tool_calls: [
+      { agent: "nse-stress", tool: "credit_risk.get_nse", kind: "gateway" as const,
+        arguments: { counterparty_id: "CP-0001" }, ok: true },
+    ],
+  };
+
+  test("a retried calculation no longer lowers the label on its own", () => {
+    // The reported case: two failed calculations, every check passed, label read "Partially".
+    render(
+      <ProvenanceBlock
+        response={response({
+          ...clean,
+          tool_calls: [
+            ...clean.tool_calls,
+            { agent: "nse-stress", tool: "calculate", kind: "runtime",
+              arguments: { expression: "max(x)" }, ok: false, error_code: "CALC_ERROR" },
+            { agent: "nse-stress", tool: "calculate", kind: "runtime",
+              arguments: { expression: "max(y)" }, ok: true },
+          ],
+          evaluation: {
+            status: "GROUNDED", tool_call_made: true, reason: "Matches the question.",
+            checks: [{ name: "calculations_completed", passed: true,
+              detail: "1 calculation(s) failed, and each was followed by a successful calculation." }],
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText("Grounding checked")).toBeTruthy();
+  });
+
+  test("every partially grounded reading carries at least one reason", () => {
+    const failing = (name: string) => ({
+      status: "PARTIALLY_GROUNDED" as const, tool_call_made: true, reason: "r",
+      checks: [{ name, passed: false, detail: `${name} failed` }],
+    });
+    const cases: Partial<ChatResponse>[] = [
+      { ...clean, limitations: ["The limmon specialist did not respond."] },
+      { ...clean, data_quality: "PARTIAL" },
+      { ...clean, data_quality: "STALE" },
+      { ...clean, error_state: { code: "INTERNAL_ERROR", message: "Something failed." } },
+      { ...clean, agents_consulted: [{ agent: "limmon", status: "FAILED" }] },
+      { ...clean, evaluation: failing("calculations_completed") },
+      { ...clean, evaluation: failing("arguments_match_question") },
+      { ...clean, evaluation: failing("failures_acknowledged") },
+      { ...clean, evaluation: { status: "PARTIALLY_GROUNDED", tool_call_made: true,
+        reason: "Only the evaluator says so.", checks: [] } },
+    ];
+    for (const over of cases) {
+      const reading = readGrounding(response(over));
+      expect(reading.status).toBe("PARTIALLY_GROUNDED");
+      expect(reading.concerns.length).toBeGreaterThan(0);
+      for (const c of reading.concerns) {
+        expect(c.cause.length).toBeGreaterThan(0);
+        expect(c.recheck.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test("an answer saved before the calculation check still reads partial if a calculation was never redone", () => {
+    // The user's own turn, as stored in localStorage: evaluator GROUNDED, every old check passed,
+    // the final ranking calculations failed, and no calculations_completed check exists.
+    const calc = (ok: boolean, expression: string) => ({
+      agent: "nse-stress", tool: "calculate", kind: "runtime" as const,
+      arguments: { expression }, ok, error_code: ok ? null : "CALC_ERROR",
+    });
+    const stored = (calls: ReturnType<typeof calc>[]) =>
+      readGrounding(response({
+        ...clean,
+        tool_calls: [...clean.tool_calls, ...calls],
+        evaluation: { status: "GROUNDED", tool_call_made: true, reason: "ok",
+          checks: [{ name: "no_tool_failures", passed: true, detail: "ok" }] },
+      }));
+    const neverRedone = stored([calc(true, "sum(x)"), calc(false, "max(rise)"), calc(false, "min(fall)"),
+      calc(true, "a - b")]);
+    expect(neverRedone.status).toBe("PARTIALLY_GROUNDED");
+    expect(neverRedone.concerns[0].cause).toMatch(/^1 calculation\(s\) failed/);
+    expect(stored([calc(false, "max(x)"), calc(true, "max(y)")]).status).toBe("GROUNDED");
+  });
+
+  test("a failed specialist is listed even when another limitation exists", () => {
+    const reading = readGrounding(response({
+      ...clean,
+      limitations: ["The gsst-hvar specialist is switched off."],
+      agents_consulted: [{ agent: "nse-stress", status: "OK" }, { agent: "limmon", status: "FAILED" }],
+    }));
+    expect(reading.concerns.map((c) => c.cause)).toEqual([
+      "The answer states a limitation: The gsst-hvar specialist is switched off.",
+      "The limmon specialist did not return a result.",
+    ]);
+  });
+
+  test("a clean turn reads grounded with no reasons", () => {
+    expect(readGrounding(response(clean))).toEqual({ status: "GROUNDED", concerns: [] });
+  });
+
+  test("the audit explains the label and what to recheck", () => {
+    render(
+      <GroundingAudit
+        response={response({
+          ...clean,
+          evaluation: {
+            status: "PARTIALLY_GROUNDED", tool_call_made: true,
+            reason: "The dates queried are month-ends, not quarter-ends.",
+            checks: [{ name: "arguments_match_question", passed: false,
+              detail: "Queried 2026-04-30 and 2026-05-31, not quarter-ends." }],
+          },
+        })}
+        onClose={() => {}}
+      />,
+    );
+    const why = document.querySelector(".audit-why")!;
+    expect(why.textContent).toContain("Why it is not fully grounded (1 reason)");
+    expect(why.textContent).toContain("Queried 2026-04-30 and 2026-05-31");
+    expect(why.textContent).toContain("What to recheck:");
+    expect(why.textContent).toContain("Confirm the counterparties, dates and scenarios");
+    // The evaluator's prose is labelled as its opinion, not as the explanation of the label.
+    expect(document.querySelector(".audit-reason")!.textContent).toMatch(/^Independent model.s view:/);
+  });
+
+  test("a grounded turn says why instead of listing reasons", () => {
+    render(<GroundingAudit response={response(clean)} onClose={() => {}} />);
+    expect(document.querySelector(".audit-why")).toBeNull();
+    expect(screen.getByText(/Every check below passed/)).toBeTruthy();
+  });
+
+  test("the chip shows its first reason on hover and opens the audit, returning focus to it", async () => {
+    render(<ProvenanceBlock response={response({ ...clean, data_quality: "STALE" })} />);
+    const chip = screen.getByRole("button", { name: /Partially grounded, 1 reason/ });
+    expect(chip.getAttribute("title")).toContain("marked stale");
+    await userEvent.click(chip);
+    expect(screen.getByLabelText("Grounding audit")).toBeTruthy();
+    await userEvent.click(screen.getByLabelText("Close grounding audit"));
+    expect(document.activeElement).toBe(chip);
   });
 });

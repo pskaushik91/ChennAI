@@ -1708,6 +1708,19 @@ input:focus-visible,
   color: var(--purple-text);
   white-space: nowrap;
 }
+button.provenance-verdict {
+  background: transparent;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+button.provenance-verdict:hover {
+  background: var(--surface-2, var(--surface));
+}
+button.provenance-verdict:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
 .provenance-verdict.verdict-ungrounded,
 .provenance-verdict.verdict-unavailable {
   border-color: var(--border-strong);
@@ -1838,6 +1851,51 @@ input:focus-visible,
 }
 .audit-verdict-ungrounded,
 .audit-verdict-unavailable {
+  color: var(--muted);
+}
+/* P87: the "why" panel. Neutral surface with a full hairline border — never a single accent
+   border down one side (root rule 12), and no amber/red, which are bound to risk badges. */
+.audit-why {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.audit-why-h {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.audit-concerns {
+  margin: 0;
+  padding-left: 20px;
+}
+.audit-concerns li + li {
+  margin-top: 8px;
+}
+.audit-concern-cause,
+.audit-concern-recheck {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.audit-concern-recheck {
+  color: var(--muted);
+}
+.audit-concern-recheck strong {
+  color: var(--text);
+}
+.audit-why-ok {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.audit-reason-label {
+  font-weight: 600;
   color: var(--muted);
 }
 .audit-reason,

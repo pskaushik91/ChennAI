@@ -102,8 +102,12 @@ gradient buttons, no panels/cards with a single accent border down one side.**
    unparsed response body, or any model/provider name. Its three free-prose fields (`reason`,
    `checks[].detail`, `clarification_suggested`) are the only second-provider text in the
    product and are **length-bounded at render**. The verdict chip is clamped in code to what
-   `data_quality`/`limitations`/`agents_consulted` support, so it can never outrank a badge — the verdict chip is **purple outline**, since amber/red/gray
-   are bound by rule 5 to risk, and a process signal must not borrow a risk colour.
+   `data_quality`/`limitations`/`agents_consulted` and the failed checks support, so it can never outrank a badge — the verdict chip is **purple outline**, since amber/red/gray
+   are bound by rule 5 to risk, and a process signal must not borrow a risk colour. **The label never
+   appears without its reasons (P87):** `verdict.ts::readGrounding` returns the label and every
+   reason behind it, each with fixed "What to recheck" copy keyed by check name; the audit opens with
+   a "Why it is not fully grounded" panel, the evaluator's own prose is labelled "Independent
+   model's view", and the chip is a button that opens the audit, titled with its first reason.
 5. **Badge semantics:** amber = warning-band utilization, a clear red = hard breach, neutral gray =
    limitation (F1–F5). These must stay in sync with the agents' code-computed severity: the agent
    layer sets `AgentResult.severity` (`agents/domain/thresholds.py::severity_of_claims`) and the API

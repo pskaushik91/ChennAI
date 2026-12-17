@@ -8,7 +8,7 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P86 — Each conversation shows its running API cost, as billed by OpenRouter, with a per-model breakdown on hover.
+- **Latest recorded decision:** P87 — A "Partially grounded" label always explains itself, and a failed calculation lowers it only when no later success replaced it.
 - **Agent Canvas:** `AGENT_CANVAS_IMPLEMENTATION_PLAN.md` Phases 1–4 and final acceptance done (P80 read-only, P81 saved editing, P82 history and revert, P83 settings). Run `make agent-config-reset` before live acceptance.
 - **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. The main LLM now goes through OpenRouter, set in `.env` (P78).
 - **Open external blockers:** none. Live checks run on OpenRouter from `.env` (P78).
@@ -68,6 +68,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — Agent Canvas pre-ship review fixes | — | `P84` |
 | Post-Phase-8 — Models swapped to Muse Ember 1.1, GPT-6-Luna and DeepSeek V4.1 Flash | — | `P85` |
 | Post-Phase-8 — Per-conversation API cost | — | `P86` |
+| Post-Phase-4 — The grounding label explains itself | — | `P87` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1537,6 +1538,22 @@ Checks:
 Live on `meta/muse-ember-1.1`, with the `deepseek/deepseek-v4.1-flash-1214` evaluator: three turns
 plus one stopped stream accumulated to $0.008315, marked incomplete after the stop. Per-call costs
 matched OpenRouter's billed generation cost exactly. Details in **P86**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — The grounding label explains itself (P87)
+
+A "Partially grounded" chip shown beside an all-green check list is now explained. The evaluator
+gained a code check, `calculations_completed`, which fails when a failed calculation is never
+followed by its own successful one. The UI's clamp on any failed ledger row is gone. The chip and the
+audit share `readGrounding`, which returns every reason with fixed "What to recheck" copy. The audit
+opens with "Why it is not fully grounded (N reasons)", and the chip opens the audit. Answers saved
+before the change keep their label through a client-side fallback.
+
+Checks: `make lint`, `make typecheck-ui`, `make test-structure`, `make eval-fast`, `make gen-check`,
+`make test` and `make ui-test` pass. Verified live on `meta/muse-ember-1.1` with the
+`deepseek/deepseek-v4.1-flash-1214` evaluator, in the API and in the browser. Details in **P87**.
 
 ### External blockers
 - None.

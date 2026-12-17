@@ -94,9 +94,9 @@ def _claims_trace_to_calls(result: AgentResult) -> EvaluationCheck | None:
 
 def _failures_acknowledged(result: AgentResult) -> EvaluationCheck | None:
     """5. A tool failure that LOSES DATA must leave a visible limitation — silence is the dishonest
-    case (root rule 3). Scoped to gateway calls and entity resolution: a failed `calculate` means
-    the model wrote a bad expression and retried, and a failed Atlatica lookup costs optional context
-    (root rule 5). Demanding a limitation for those would put a false FAIL on any turn where one
+    case (root rule 3). Scoped to gateway calls and entity resolution: a failed `calculate` loses no
+    source data (whether it was redone is check 6, P87), and a failed Atlatica lookup costs optional
+    context (root rule 5). Demanding a limitation for those would put a false FAIL on any turn where one
     expression needed a second attempt — observed live. `classify_kind` derives the family from the
     tool name, so the classification cannot drift from the ledger's own."""
     calls = result.tool_calls
@@ -114,18 +114,60 @@ def _failures_acknowledged(result: AgentResult) -> EvaluationCheck | None:
         )
     if not calls:
         return None
-    other = [c for c in calls if not c.ok]
+    # Calculator failures are judged by `_calculations_completed`; only knowledge lookups are
+    # described here, because losing one costs background context, never a figure (root rule 5).
+    knowledge = [c for c in calls if not c.ok and classify_kind(c.tool) == "knowledge"]
     return EvaluationCheck(
         name="no_tool_failures", passed=True,
-        detail=("Every recorded tool call returned successfully." if not other else
-                f"No data lookup failed. {len(other)} non-data call(s) "
-                f"({_fmt([c.tool for c in other])}) failed and were retried or skipped, which costs no figure."),
+        detail=("Every data lookup returned successfully." if not knowledge else
+                f"Every data lookup returned successfully. {len(knowledge)} knowledge-graph "
+                f"lookup(s) ({_fmt([c.tool for c in knowledge])}) found nothing, which costs "
+                "background context, not figures."),
+    )
+
+
+def _calculations_completed(result: AgentResult) -> EvaluationCheck | None:
+    """6. Was every failed `calculate` followed by its own later success from the same agent (P87)?
+
+    A calculation that failed and was never followed by a successful one is the case P60 missed:
+    observed live, the expressions ranking the largest rise and fall failed as an agent's last two
+    calls, and the answer still named them — so that ranking was the model's own reading, not the
+    calculator's. The ledger cannot link a failure to the call that replaced it, so "followed by a
+    later success" is the strongest thing it proves, and the wording claims no more than that.
+    """
+    calls = [c for c in result.tool_calls if c.tool == RuntimeTool.CALCULATE]
+    failed = [c for c in calls if not c.ok]
+    if not failed:
+        return None
+    # Each failure needs its OWN later success: one success never covers two failures, so two
+    # failed ranking expressions followed by one unrelated difference still fail (P87 review).
+    pending: dict[str, list[ToolCallRecord]] = {}
+    for c in calls:
+        queue = pending.setdefault(c.agent, [])
+        if not c.ok:
+            queue.append(c)
+        elif queue:
+            queue.pop(0)
+    unrecovered = [c for queue in pending.values() for c in queue]
+    if not unrecovered:
+        return EvaluationCheck(
+            name="calculations_completed", passed=True,
+            detail=(f"{len(failed)} calculation(s) failed, and each was followed by a successful "
+                    "calculation from the same agent."),
+        )
+    first = str(unrecovered[0].arguments.get("expression", ""))[:80]
+    return EvaluationCheck(
+        name="calculations_completed", passed=False,
+        detail=(f"{len(unrecovered)} calculation(s) failed with no later successful calculation "
+                f"to replace them — the first began `{first}`. Any ranking, total or change the answer states from "
+                "that step was worked out by the model, not the calculator."),
     )
 
 
 #: One function per check, in the order a reader would ask them (display order).
 CHECKS: tuple[Callable[[AgentResult], EvaluationCheck | None], ...] = (
     _tool_called, _entity_resolved, _claim_provenance, _claims_trace_to_calls, _failures_acknowledged,
+    _calculations_completed,
 )
 
 
