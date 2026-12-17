@@ -20,9 +20,15 @@ window.META = {
   },
   "conversation": {
    "x": 233,
-   "y": 66,
+   "y": 94,
    "width": 1046,
-   "height": 544
+   "height": 516
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 72.40625,
+   "height": 22
   }
  },
  "ui-typed": {
@@ -46,9 +52,15 @@ window.META = {
   },
   "conversation": {
    "x": 233,
-   "y": 66,
+   "y": 94,
    "width": 1046,
-   "height": 544
+   "height": 516
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 72.40625,
+   "height": 22
   }
  },
  "ui-final": {
@@ -72,45 +84,57 @@ window.META = {
   },
   "conversation": {
    "x": 233,
-   "y": 66,
+   "y": 94,
    "width": 1046,
-   "height": 544
+   "height": 516
   },
   "user": {
    "x": 759.8125,
-   "y": 77,
+   "y": -8,
    "width": 497.1875,
    "height": 76.25
   },
   "assistant": {
    "x": 255,
-   "y": 173.25,
+   "y": 88.25,
    "width": 1002,
-   "height": 413.078125
+   "height": 713.828125
   },
   "provenance": {
    "x": 273,
-   "y": 533.328125,
+   "y": 749.078125,
    "width": 966,
    "height": 37
   },
   "badge": {
    "x": 273,
-   "y": 210.25,
+   "y": 125.25,
    "width": 73.25,
    "height": 24
   },
   "auditBtn": {
    "x": 1086.078125,
-   "y": 537.828125,
+   "y": 753.578125,
    "width": 139.921875,
    "height": 28
   },
   "verdict": {
    "x": 958.015625,
-   "y": 541.828125,
+   "y": 757.578125,
    "width": 118.0625,
    "height": 20
+  },
+  "table": {
+   "x": 273,
+   "y": 386.328125,
+   "width": 966,
+   "height": 234.15625
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 113.8125,
+   "height": 22
   }
  },
  "ui-prov": {
@@ -134,45 +158,57 @@ window.META = {
   },
   "conversation": {
    "x": 233,
-   "y": 66,
+   "y": 94,
    "width": 1046,
-   "height": 544
+   "height": 516
   },
   "user": {
    "x": 759.8125,
-   "y": -250,
+   "y": -664,
    "width": 497.1875,
    "height": 76.25
   },
   "assistant": {
    "x": 255,
-   "y": -153.75,
+   "y": -567.75,
    "width": 1002,
-   "height": 781.078125
+   "height": 1576.828125
   },
   "provenance": {
    "x": 273,
-   "y": 206.328125,
+   "y": 93.078125,
    "width": 966,
-   "height": 405
+   "height": 900
   },
   "badge": {
    "x": 273,
-   "y": -116.75,
+   "y": -530.75,
    "width": 73.25,
    "height": 24
   },
   "auditBtn": {
    "x": 1086.078125,
-   "y": 210.828125,
+   "y": 97.578125,
    "width": 139.921875,
    "height": 28
   },
   "verdict": {
    "x": 958.015625,
-   "y": 214.828125,
+   "y": 101.578125,
    "width": 118.0625,
    "height": 20
+  },
+  "table": {
+   "x": 273,
+   "y": -269.671875,
+   "width": 966,
+   "height": 234.15625
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 113.8125,
+   "height": 22
   }
  },
  "ui-fu-typed": {
@@ -196,45 +232,57 @@ window.META = {
   },
   "conversation": {
    "x": 233,
-   "y": 66,
+   "y": 94,
    "width": 1046,
-   "height": 544
+   "height": 516
   },
   "user": {
    "x": 759.8125,
-   "y": 92,
+   "y": -226,
    "width": 497.1875,
    "height": 76.25
   },
   "assistant": {
    "x": 255,
-   "y": 188.25,
+   "y": -129.75,
    "width": 1002,
-   "height": 413.078125
+   "height": 713.828125
   },
   "provenance": {
    "x": 273,
-   "y": 548.328125,
+   "y": 531.078125,
    "width": 966,
    "height": 37
   },
   "badge": {
    "x": 273,
-   "y": 225.25,
+   "y": -92.75,
    "width": 73.25,
    "height": 24
   },
   "auditBtn": {
    "x": 1086.078125,
-   "y": 552.828125,
+   "y": 535.578125,
    "width": 139.921875,
    "height": 28
   },
   "verdict": {
    "x": 958.015625,
-   "y": 556.828125,
+   "y": 539.578125,
    "width": 118.0625,
    "height": 20
+  },
+  "table": {
+   "x": 273,
+   "y": 168.328125,
+   "width": 966,
+   "height": 234.15625
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 113.8125,
+   "height": 22
   }
  },
  "ui-fu-final": {
@@ -258,52 +306,64 @@ window.META = {
   },
   "conversation": {
    "x": 233,
-   "y": 66,
+   "y": 94,
    "width": 1046,
-   "height": 544
+   "height": 516
   },
   "user": {
    "x": 1053.046875,
-   "y": -36.671875,
+   "y": -7.921875,
    "width": 203.953125,
    "height": 76.25
   },
   "assistant": {
    "x": 255,
-   "y": 59.578125,
+   "y": 88.328125,
    "width": 1002,
-   "height": 789.453125
+   "height": 702.828125
   },
   "provenance": {
    "x": 273,
-   "y": 796.03125,
+   "y": 738.15625,
    "width": 966,
    "height": 37
   },
   "badge": {
    "x": 273,
-   "y": 96.578125,
+   "y": 125.328125,
    "width": 73.25,
    "height": 24
   },
   "auditBtn": {
    "x": 1086.078125,
-   "y": 800.53125,
+   "y": 742.65625,
    "width": 139.921875,
    "height": 28
   },
   "verdict": {
-   "x": 962.875,
-   "y": 804.53125,
-   "width": 113.203125,
+   "x": 958.015625,
+   "y": 746.65625,
+   "width": 118.0625,
    "height": 20
+  },
+  "table": {
+   "x": 273,
+   "y": 340.109375,
+   "width": 966,
+   "height": 234.15625
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 113.8125,
+   "height": 22
   }
  },
- "ui-models": {
+ "ui-cost": {
   "topbar": {
    "x": 233,
    "y": 0,
-   "width": 782,
+   "width": 1046,
    "height": 66
   },
   "sidebar": {
@@ -315,50 +375,142 @@ window.META = {
   "composer": {
    "x": 255,
    "y": 626,
-   "width": 738,
+   "width": 1002,
    "height": 58
   },
   "conversation": {
    "x": 233,
-   "y": 66,
-   "width": 782,
-   "height": 544
+   "y": 94,
+   "width": 1046,
+   "height": 516
   },
   "user": {
-   "x": 513.625,
-   "y": 92,
-   "width": 479.375,
+   "x": 759.8125,
+   "y": -226,
+   "width": 497.1875,
    "height": 76.25
   },
   "assistant": {
    "x": 255,
-   "y": 188.25,
-   "width": 738,
-   "height": 342.375
+   "y": -129.75,
+   "width": 1002,
+   "height": 713.828125
   },
   "provenance": {
    "x": 273,
-   "y": 464.625,
-   "width": 702,
-   "height": 50
+   "y": 531.078125,
+   "width": 966,
+   "height": 37
+  },
+  "badge": {
+   "x": 273,
+   "y": -92.75,
+   "width": 73.25,
+   "height": 24
   },
   "auditBtn": {
-   "x": 822.078125,
-   "y": 475.625,
+   "x": 1086.078125,
+   "y": 535.578125,
    "width": 139.921875,
    "height": 28
   },
   "verdict": {
-   "x": 698.875,
-   "y": 479.625,
-   "width": 113.203125,
+   "x": 958.015625,
+   "y": 539.578125,
+   "width": 118.0625,
    "height": 20
   },
-  "modelPane": {
-   "x": 1015,
+  "table": {
+   "x": 273,
+   "y": 168.328125,
+   "width": 966,
+   "height": 234.15625
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 113.8125,
+   "height": 22
+  },
+  "costTip": {
+   "x": 255,
+   "y": 100,
+   "width": 320,
+   "height": 133.953125
+  }
+ },
+ "ui-end": {
+  "topbar": {
+   "x": 233,
    "y": 0,
-   "width": 264,
+   "width": 1046,
+   "height": 66
+  },
+  "sidebar": {
+   "x": 1,
+   "y": 0,
+   "width": 232,
    "height": 720
+  },
+  "composer": {
+   "x": 255,
+   "y": 626,
+   "width": 1002,
+   "height": 58
+  },
+  "conversation": {
+   "x": 233,
+   "y": 94,
+   "width": 1046,
+   "height": 516
+  },
+  "user": {
+   "x": 759.8125,
+   "y": -226,
+   "width": 497.1875,
+   "height": 76.25
+  },
+  "assistant": {
+   "x": 255,
+   "y": -129.75,
+   "width": 1002,
+   "height": 713.828125
+  },
+  "provenance": {
+   "x": 273,
+   "y": 531.078125,
+   "width": 966,
+   "height": 37
+  },
+  "badge": {
+   "x": 273,
+   "y": -92.75,
+   "width": 73.25,
+   "height": 24
+  },
+  "auditBtn": {
+   "x": 1086.078125,
+   "y": 535.578125,
+   "width": 139.921875,
+   "height": 28
+  },
+  "verdict": {
+   "x": 958.015625,
+   "y": 539.578125,
+   "width": 118.0625,
+   "height": 20
+  },
+  "table": {
+   "x": 273,
+   "y": 168.328125,
+   "width": 966,
+   "height": 234.15625
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 113.8125,
+   "height": 22
   }
  },
  "ui-light": {
@@ -382,72 +534,512 @@ window.META = {
   },
   "conversation": {
    "x": 233,
-   "y": 66,
+   "y": 94,
    "width": 1046,
-   "height": 544
+   "height": 516
   },
   "user": {
-   "x": 777.625,
-   "y": 92,
-   "width": 479.375,
+   "x": 843,
+   "y": 120,
+   "width": 414,
    "height": 76.25
   },
   "assistant": {
    "x": 255,
-   "y": 188.25,
+   "y": 216.25,
    "width": 1002,
-   "height": 280.78125
+   "height": 295.1875
   },
   "provenance": {
    "x": 273,
-   "y": 416.03125,
+   "y": 458.4375,
    "width": 966,
    "height": 37
   },
+  "badge": {
+   "x": 273,
+   "y": 253.25,
+   "width": 66.21875,
+   "height": 24
+  },
   "auditBtn": {
    "x": 1086.078125,
-   "y": 420.53125,
+   "y": 462.9375,
    "width": 139.921875,
    "height": 28
   },
   "verdict": {
-   "x": 962.875,
-   "y": 424.53125,
-   "width": 113.203125,
+   "x": 958.015625,
+   "y": 466.9375,
+   "width": 118.0625,
    "height": 20
+  },
+  "stamp": {
+   "x": 273,
+   "y": 423.4375,
+   "width": 214.21875,
+   "height": 21
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 113.8125,
+   "height": 22
+  }
+ },
+ "ui-canvas": {
+  "topbar": {
+   "x": 233,
+   "y": 0,
+   "width": 1046,
+   "height": 66
+  },
+  "sidebar": {
+   "x": 1,
+   "y": 0,
+   "width": 232,
+   "height": 720
+  },
+  "composer": {
+   "x": 255,
+   "y": 626,
+   "width": 1002,
+   "height": 58
+  },
+  "conversation": {
+   "x": 233,
+   "y": 94,
+   "width": 1046,
+   "height": 516
+  },
+  "archModal": {
+   "x": 25.59375,
+   "y": 43.203125,
+   "width": 1228.796875,
+   "height": 633.59375
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 72.40625,
+   "height": 22
+  },
+  "canvasModal": {
+   "x": 25.59375,
+   "y": 43.203125,
+   "width": 1228.796875,
+   "height": 633.59375
+  },
+  "canvasTree": {
+   "x": 26.59375,
+   "y": 141.203125,
+   "width": 806.796875,
+   "height": 534.59375
+  },
+  "inspector": {
+   "x": 833.390625,
+   "y": 141.203125,
+   "width": 420,
+   "height": 534.59375
+  }
+ },
+ "ui-canvas-draft": {
+  "topbar": {
+   "x": 233,
+   "y": 0,
+   "width": 1046,
+   "height": 66
+  },
+  "sidebar": {
+   "x": 1,
+   "y": 0,
+   "width": 232,
+   "height": 720
+  },
+  "composer": {
+   "x": 255,
+   "y": 626,
+   "width": 1002,
+   "height": 58
+  },
+  "conversation": {
+   "x": 233,
+   "y": 94,
+   "width": 1046,
+   "height": 516
+  },
+  "archModal": {
+   "x": 25.59375,
+   "y": 43.203125,
+   "width": 1228.796875,
+   "height": 633.59375
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 72.40625,
+   "height": 22
+  },
+  "canvasModal": {
+   "x": 25.59375,
+   "y": 43.203125,
+   "width": 1228.796875,
+   "height": 633.59375
+  },
+  "canvasTree": {
+   "x": 26.59375,
+   "y": 141.203125,
+   "width": 806.796875,
+   "height": 534.59375
+  },
+  "inspector": {
+   "x": 833.390625,
+   "y": 141.203125,
+   "width": 420,
+   "height": 534.59375
+  },
+  "savebar": {
+   "x": 834.390625,
+   "y": 615.796875,
+   "width": 419,
+   "height": 60
+  }
+ },
+ "ui-canvas-guard": {
+  "topbar": {
+   "x": 233,
+   "y": 0,
+   "width": 1046,
+   "height": 66
+  },
+  "sidebar": {
+   "x": 1,
+   "y": 0,
+   "width": 232,
+   "height": 720
+  },
+  "composer": {
+   "x": 255,
+   "y": 626,
+   "width": 1002,
+   "height": 58
+  },
+  "conversation": {
+   "x": 233,
+   "y": 94,
+   "width": 1046,
+   "height": 516
+  },
+  "archModal": {
+   "x": 25.59375,
+   "y": 43.203125,
+   "width": 1228.796875,
+   "height": 633.59375
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 72.40625,
+   "height": 22
+  },
+  "canvasModal": {
+   "x": 25.59375,
+   "y": 43.203125,
+   "width": 1228.796875,
+   "height": 633.59375
+  },
+  "canvasTree": {
+   "x": 26.59375,
+   "y": 141.203125,
+   "width": 806.796875,
+   "height": 534.59375
+  },
+  "inspector": {
+   "x": 833.390625,
+   "y": 141.203125,
+   "width": 420,
+   "height": 534.59375
+  },
+  "guardrails": {
+   "x": 856.390625,
+   "y": 290.609375,
+   "width": 375,
+   "height": 442.5
+  }
+ },
+ "ui-canvas-settings": {
+  "topbar": {
+   "x": 233,
+   "y": 0,
+   "width": 1046,
+   "height": 66
+  },
+  "sidebar": {
+   "x": 1,
+   "y": 0,
+   "width": 232,
+   "height": 720
+  },
+  "composer": {
+   "x": 255,
+   "y": 626,
+   "width": 1002,
+   "height": 58
+  },
+  "conversation": {
+   "x": 233,
+   "y": 94,
+   "width": 1046,
+   "height": 516
+  },
+  "archModal": {
+   "x": 25.59375,
+   "y": 43.203125,
+   "width": 1228.796875,
+   "height": 633.59375
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 72.40625,
+   "height": 22
+  },
+  "canvasModal": {
+   "x": 25.59375,
+   "y": 43.203125,
+   "width": 1228.796875,
+   "height": 633.59375
+  },
+  "canvasTree": {
+   "x": 26.59375,
+   "y": 141.203125,
+   "width": 806.796875,
+   "height": 534.59375
+  },
+  "inspector": {
+   "x": 833.390625,
+   "y": 141.203125,
+   "width": 420,
+   "height": 534.59375
+  }
+ },
+ "ui-canvas-history-top": {
+  "topbar": {
+   "x": 233,
+   "y": 0,
+   "width": 1046,
+   "height": 66
+  },
+  "sidebar": {
+   "x": 1,
+   "y": 0,
+   "width": 232,
+   "height": 720
+  },
+  "composer": {
+   "x": 255,
+   "y": 626,
+   "width": 1002,
+   "height": 58
+  },
+  "conversation": {
+   "x": 233,
+   "y": 94,
+   "width": 1046,
+   "height": 516
+  },
+  "archModal": {
+   "x": 25.59375,
+   "y": 43.203125,
+   "width": 1228.796875,
+   "height": 633.59375
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 72.40625,
+   "height": 22
+  },
+  "canvasModal": {
+   "x": 25.59375,
+   "y": 43.203125,
+   "width": 1228.796875,
+   "height": 633.59375
+  },
+  "canvasTree": {
+   "x": 26.59375,
+   "y": 141.203125,
+   "width": 806.796875,
+   "height": 534.59375
+  },
+  "inspector": {
+   "x": 833.390625,
+   "y": 141.203125,
+   "width": 420,
+   "height": 534.59375
+  }
+ },
+ "ui-canvas-history": {
+  "topbar": {
+   "x": 233,
+   "y": 0,
+   "width": 1046,
+   "height": 66
+  },
+  "sidebar": {
+   "x": 1,
+   "y": 0,
+   "width": 232,
+   "height": 720
+  },
+  "composer": {
+   "x": 255,
+   "y": 626,
+   "width": 1002,
+   "height": 58
+  },
+  "conversation": {
+   "x": 233,
+   "y": 94,
+   "width": 1046,
+   "height": 516
+  },
+  "archModal": {
+   "x": 25.59375,
+   "y": 43.203125,
+   "width": 1228.796875,
+   "height": 633.59375
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 72.40625,
+   "height": 22
+  },
+  "canvasModal": {
+   "x": 25.59375,
+   "y": 43.203125,
+   "width": 1228.796875,
+   "height": 633.59375
+  },
+  "canvasTree": {
+   "x": 26.59375,
+   "y": 141.203125,
+   "width": 806.796875,
+   "height": 534.59375
+  },
+  "inspector": {
+   "x": 833.390625,
+   "y": 141.203125,
+   "width": 420,
+   "height": 534.59375
+  }
+ },
+ "ui-edited": {
+  "topbar": {
+   "x": 233,
+   "y": 0,
+   "width": 1046,
+   "height": 66
+  },
+  "sidebar": {
+   "x": 1,
+   "y": 0,
+   "width": 232,
+   "height": 720
+  },
+  "composer": {
+   "x": 255,
+   "y": 626,
+   "width": 1002,
+   "height": 58
+  },
+  "conversation": {
+   "x": 233,
+   "y": 94,
+   "width": 1046,
+   "height": 516
+  },
+  "user": {
+   "x": 843,
+   "y": 120,
+   "width": 414,
+   "height": 76.25
+  },
+  "assistant": {
+   "x": 255,
+   "y": 216.25,
+   "width": 1002,
+   "height": 295.1875
+  },
+  "provenance": {
+   "x": 273,
+   "y": 458.4375,
+   "width": 966,
+   "height": 37
+  },
+  "badge": {
+   "x": 273,
+   "y": 253.25,
+   "width": 66.21875,
+   "height": 24
+  },
+  "auditBtn": {
+   "x": 1086.078125,
+   "y": 462.9375,
+   "width": 139.921875,
+   "height": 28
+  },
+  "verdict": {
+   "x": 958.015625,
+   "y": 466.9375,
+   "width": 118.0625,
+   "height": 20
+  },
+  "stamp": {
+   "x": 273,
+   "y": 423.4375,
+   "width": 214.21875,
+   "height": 21
+  },
+  "cost": {
+   "x": 255,
+   "y": 72,
+   "width": 113.8125,
+   "height": 22
   }
  },
  "stream": {
-  "ms": 15089,
+  "ms": 35600,
   "notes": [
    {
     "n": "q1-stream-00",
-    "t": 90,
+    "t": 85,
     "note": "Consulting source systems…"
    },
    {
     "n": "q1-stream-01",
-    "t": 174,
+    "t": 170,
     "note": "Classifying the question…"
    },
    {
     "n": "q1-stream-02",
-    "t": 1796,
+    "t": 5273,
     "note": "Consulting specialists: nse-stress…, limmon…"
    },
    {
     "n": "q1-stream-03",
-    "t": 6032,
-    "note": "Consulting specialists: nse-stress…, limmon ✓"
+    "t": 14343,
+    "note": "Consulting specialists: limmon…, nse-stress ✓"
    },
    {
     "n": "q1-stream-04",
-    "t": 11427,
+    "t": 22994,
     "note": "Synthesizing grounded answer…"
    },
    {
     "n": "q1-stream-05",
-    "t": 13508,
+    "t": 32242,
     "note": "Checking the answer is grounded…"
    }
   ]
@@ -463,27 +1055,27 @@ window.META = {
  },
  "audit": {
   "width": 880,
-  "height": 1389.28125
+  "height": 2160
  },
  "card-followup": {
   "width": 1026,
-  "height": 953
+  "height": 823.078125
  },
  "card-rank": {
   "width": 1026,
-  "height": 566
+  "height": 601.296875
  },
  "card-breach": {
   "width": 1026,
-  "height": 451.984375
+  "height": 488.28125
  },
  "card-rwa": {
   "width": 1026,
-  "height": 717.109375
+  "height": 752.328125
  },
  "card-release": {
   "width": 1026,
-  "height": 370.734375
+  "height": 563.90625
  },
  "card-ambig": {
   "width": 1026,
@@ -491,7 +1083,7 @@ window.META = {
  },
  "card-stale": {
   "width": 1026,
-  "height": 622.125
+  "height": 655.296875
  },
  "card-stress": {
   "width": 1026,
@@ -499,10 +1091,10 @@ window.META = {
  },
  "card-trend": {
   "width": 1026,
-  "height": 691.765625
+  "height": 680.765625
  },
  "card-fx": {
   "width": 1026,
-  "height": 338.4375
+  "height": 373.734375
  }
 };
