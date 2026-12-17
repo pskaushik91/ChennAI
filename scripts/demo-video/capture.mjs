@@ -24,7 +24,11 @@ const RECT_SELECTORS = {
   auditBtn: ".bubble.assistant >> nth=-1 >> .provenance-audit-btn",
   verdict: ".bubble.assistant >> nth=-1 >> .provenance-verdict",
   table: ".bubble.assistant >> nth=-1 >> .markdown table",
-  auditModal: ".audit-modal", modelPane: ".model-pane", archModal: ".arch-modal",
+  auditModal: ".audit-modal", archModal: ".arch-modal",
+  stamp: ".bubble.assistant >> nth=-1 >> .config-stamp",
+  cost: ".conv-cost", costTip: ".conv-cost-tip",
+  canvasModal: ".canvas-modal", canvasTree: ".canvas-tree", inspector: ".canvas-inspector",
+  savebar: ".canvas-savebar", guardrails: "section.canvas-section:has(.canvas-rules)",
 };
 
 async function rects(page) {
@@ -135,7 +139,10 @@ for (const [id, q, opts] of QUESTIONS) {
     }
     await askCapture(page, id, q, opts);
     if (id === "q1") {
-      // provenance expanded + grounding audit at viewport size
+      // the end of the answer (notice + provenance digest), then provenance expanded + the audit
+      await page.locator("main.conversation").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      await page.waitForTimeout(400);
+      await shot(page, "q1-end");
       const a = page.locator(".bubble.assistant").last();
       await a.locator(".provenance-toggle").click();
       await page.waitForTimeout(300);
@@ -152,31 +159,84 @@ for (const [id, q, opts] of QUESTIONS) {
       await page.keyboard.press("Escape");
       await a.locator(".provenance-toggle").click();
       await page.waitForTimeout(200);
+      await page.locator(".conv-cost-btn").hover();
+      await page.locator(".conv-cost-tip").waitFor();
+      await page.waitForTimeout(300);
+      await shot(page, "q1-cost");
+      await page.mouse.move(640, 400);
+      await page.waitForTimeout(200);
     }
   } catch (e) {
     console.log(`[${id}] FAILED: ${e.message.split("\n")[0]}`);
   }
 }
 
-// model pane, about hub, light theme
-if (!ONLY) try {
-  await page.getByRole("button", { name: /^Models$/i }).click();
-  await page.locator(".model-pane").waitFor();
+// Agent Canvas: the tree, one agent's tabs, a real save, its history, an answer under the edit,
+// then the edit is reset through the API so the shared configuration is left as it was found.
+const API = "http://localhost:8400/api/v1/agents";
+async function canvasRevision() { return (await (await page.request.get(API)).json()).revision; }
+if (!ONLY || ONLY.includes("canvas")) try {
+  const startRev = await canvasRevision();
+  await page.getByRole("button", { name: "Agent Canvas" }).click();
+  const dialog = page.getByRole("dialog", { name: "Agent Canvas" });
+  await dialog.waitFor();
+  await page.waitForTimeout(700);
+  await shot(page, "canvas");
+  await dialog.getByRole("button", { name: /^LimMon Limits, Specialist, model / }).click();
   await page.waitForTimeout(400);
-  await shot(page, "models");
-  await page.locator(".model-pane-close").click();
-  await page.getByRole("button", { name: /About/i }).first().click();
-  await page.locator(".hub-modal").waitFor();
-  const tabs = page.locator(".hub-tab");
-  for (let i = 0; i < (await tabs.count()); i++) {
-    await tabs.nth(i).click();
+  for (const tab of ["Model", "Prompt", "Settings"]) {
+    await dialog.getByRole("tab", { name: tab }).click();
     await page.waitForTimeout(400);
-    await shot(page, `about-${i}`);
+    await shot(page, `canvas-${tab.toLowerCase()}`);
   }
+  await dialog.getByRole("tab", { name: "Prompt" }).click();
+  await dialog.locator("section.canvas-section:has(.canvas-rules)").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.waitForTimeout(400);
+  await shot(page, "canvas-guardrails");
+  await dialog.getByRole("tab", { name: "Model" }).click();
+  await dialog.getByText("openai/gpt-6-luna", { exact: true }).click();
+  await page.waitForTimeout(400);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(200);
+  await shot(page, "canvas-draft");
+  await dialog.getByRole("button", { name: "Save for everyone" }).click();
+  const confirmBox = page.getByRole("alertdialog");
+  await confirmBox.waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, "canvas-confirm");
+  await confirmBox.getByRole("button", { name: "Save for everyone" }).click();
+  await dialog.getByRole("button", { name: /^LimMon Limits,.*edited$/ }).waitFor({ timeout: 15000 });
+  await page.waitForTimeout(500);
+  await shot(page, "canvas-saved");
+  await dialog.getByRole("button", { name: "History" }).click();
+  await page.waitForTimeout(800);
+  await shot(page, "canvas-history");
+  await dialog.locator(".canvas-panel li button, .canvas-panel [role=button]").nth(1).click().catch(() => {});
+  await page.waitForTimeout(700);
+  await page.mouse.move(5, 5);
+  // the newest revisions at the top of the list, the selected one's detail in view below it
+  await dialog.locator(".history-list").evaluate((el) => { el.scrollTop = 0; }).catch(() => {});
+  await dialog.locator(".history-panel .canvas-panel").evaluate((el) => { el.scrollTop = el.scrollHeight; }).catch(() => {});
+  await page.waitForTimeout(400);
+  await shot(page, "canvas-revision");
   await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  await page.getByRole("button", { name: /New chat/i }).click();
+  await page.waitForTimeout(300);
+  await askCapture(page, "q11", "Which counterparties are in breach of their limits today?", {});
+  const rev = await canvasRevision();
+  if (rev !== startRev) {
+    const r = await page.request.delete(`${API}/limmon?expected_revision=${rev}`);
+    console.log(`[canvas] reset LimMon: HTTP ${r.status()}, revision ${rev} -> ${await canvasRevision()}`);
+  }
+} catch (e) { console.log(`[canvas] FAILED: ${e.message.split("\n")[0]}`); }
+
+// light theme
+if (!ONLY) try {
   await page.getByRole("button", { name: /switch to light theme/i }).click();
   await page.waitForTimeout(400);
   await shot(page, "light");
+  await page.getByRole("button", { name: /switch to dark theme/i }).click();
 } catch (e) { console.log(`[extras] FAILED: ${e.message.split("\n")[0]}`); }
 
 fs.writeFileSync(path.join(OUT, "responses.json"), JSON.stringify(responses, null, 1));

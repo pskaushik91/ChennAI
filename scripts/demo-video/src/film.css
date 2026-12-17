@@ -225,7 +225,6 @@ h2, h3, p { margin: 0; }
 .s8-points p { margin-top: 12px; font-size: 30px; color: var(--muted); opacity: 0; }
 .s8-chips { position: absolute; left: 80px; top: 846px; display: flex; gap: 14px; }
 .s8-chips span { font-family: var(--mono); font-size: 18px; letter-spacing: 0.06em; padding: 10px 18px; border-radius: 10px; border: 1.5px solid var(--border-strong); color: var(--muted); opacity: 0; }
-.s8-shot.dark { left: 1150px; width: 520px; }
 .s8-shot { position: absolute; left: 980px; top: 150px; width: 860px; height: 740px; border-radius: 16px; overflow: hidden; border: 1.5px solid var(--border-strong); opacity: 0; box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5); }
 .s8-shot img { display: block; position: absolute; left: 0; top: 0; }
 

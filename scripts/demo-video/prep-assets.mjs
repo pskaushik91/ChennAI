@@ -23,7 +23,10 @@ function cut(src, dst, r) {
 for (const [name, dir, file] of [
   ["ui-empty", hero, "empty"], ["ui-typed", hero, "q1-typed"], ["ui-final", hero, "q1-final"],
   ["ui-prov", hero, "q1-prov"], ["ui-fu-typed", hero, "q1b-typed"], ["ui-fu-final", hero, "q1b-final"],
-  ["ui-models", gallery, "models"], ["ui-light", gallery, "light"],
+  ["ui-cost", hero, "q1-cost"], ["ui-end", hero, "q1-end"], ["ui-light", gallery, "light"],
+  ["ui-canvas", gallery, "canvas"], ["ui-canvas-draft", gallery, "canvas-draft"],
+  ["ui-canvas-guard", gallery, "canvas-guardrails"], ["ui-canvas-settings", gallery, "canvas-settings"],
+  ["ui-canvas-history-top", gallery, "canvas-history"], ["ui-canvas-history", gallery, "canvas-revision"], ["ui-edited", gallery, "q11-final"],
 ]) {
   cut(path.join(dir, `${file}.png`), `${name}.png`);
   meta[name] = rects(dir, file);

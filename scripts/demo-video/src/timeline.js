@@ -32,7 +32,7 @@
   // ── persistent chrome ───────────────────────────────────────────────────────────────────────
   T((t) => $("#gridfill").setAttribute("transform", `translate(${-((t * 3) % 48)} ${-((t * 2) % 48)})`));
   [["s1", "THE PROBLEM"], ["s3", "THE PRODUCT"], ["s4", "HOW IT WORKS"], ["s5", "WHAT IT COVERS"],
-    ["s6", "GUARDRAILS"], ["s7", "HONEST LIMITS"], ["s8", "BUILT TO FIT"]].forEach(([id, label], i) => {
+    ["s6", "GUARDRAILS"], ["s7", "HONEST LIMITS"], ["sc", "AGENT CANVAS"], ["s8", "BUILT TO FIT"]].forEach(([id, label], i) => {
     const c = el("div", "chap", `<b>0${i + 1}</b>${label}`);
     $("#chapters").appendChild(c);
     const len = LENGTHS.find((l) => l[0] === id)[1];
@@ -117,7 +117,9 @@
     add("empty", "ui-empty");
     M.stream.notes.forEach((_, i) => add(`stream${i}`, `ui-stream-${i}`));
     add("final", "ui-final");
+    add("end", "ui-end");
     add("prov", "ui-prov");
+    add("cost", "ui-cost");
     const tb = M.typing.box;
     const typeImgs = [];
     for (let i = 1; i <= M.typing.n; i++) {
@@ -135,29 +137,39 @@
       return e;
     };
 
-    const TYPE0 = 1.2, TYPE1 = 4.2, ENTER = 4.5, FINAL = ENTER + 4.8, PROV = 18.6;
+    const TYPE0 = 1.2, TYPE1 = 4.2, ENTER = 4.5, FINAL = ENTER + 4.8, ENDAT = 15.55, PROV = 18.6;
     const streamAt = [0, 0.25, 0.7, 2.0, 3.1, 4.0].map((d) => ENTER + d);
     T((t) => {
       const L = t - t0;
       let key = "empty";
-      if (L >= FINAL) key = "final";
+      if (L >= ENDAT) key = "end";
+      else if (L >= FINAL) key = "final";
       else if (L >= ENTER) key = `stream${streamAt.filter((s) => s <= L).length - 1}`;
-      for (const k in imgs) if (k !== "prov") imgs[k].style.opacity = k === key ? 1 : 0;
+      for (const k in imgs) if (k !== "prov" && k !== "cost") imgs[k].style.opacity = k === key ? 1 : 0;
       const n = L >= ENTER ? 0 : Math.max(0, Math.min(M.typing.n, Math.floor(((L - TYPE0) / (TYPE1 - TYPE0)) * M.typing.n)));
       typeImgs.forEach((im, i) => { im.style.opacity = i === n - 1 ? 1 : 0; });
     });
     fadeIn(imgs.prov, t0 + PROV + 0.25, 0.2);
+    const COST = 21.5;
+    fadeIn(imgs.cost, t0 + COST + 0.3, 0.3);
 
     // camera: bring a capture point to (960, ty) at scale s
     const at = (cx, cy, s, ty) => `translate(${960 - (OX + cx * K) * s}px, ${ty - (OY + cy * K) * s}px) scale(${s})`;
     const HOME = "translate(0px, 0px) scale(1)";
     const MACRO = at(756, 655, 1.5, 470);     // the composer, alone, centre stage
+    // the cost figure and its hovered breakdown, framed together
+    const cb = M["ui-cost"].cost, tip = M["ui-cost"].costTip || cb;
+    const cx0 = Math.min(cb.x, tip.x), cy0 = Math.min(cb.y, tip.y);
+    const cx1 = Math.max(cb.x + cb.width, tip.x + tip.width), cy1 = Math.max(cb.y + cb.height, tip.y + tip.height);
+    const costZoom = Math.min(2.4, 1500 / ((cx1 - cx0) * K), 700 / ((cy1 - cy0) * K));
+    const costView = at((cx0 + cx1) / 2, (cy0 + cy1) / 2, costZoom, 450);
     const moves = [
       [ENTER, at(756, 230, 1.5, 400), 1.0],
       [FINAL - 0.1, HOME, 0.9],
-      [11.9, at(660, 300, 1.7, 430), 1.0],
-      [15.3, at(756, 520, 1.55, 470), 1.0],
+      [11.9, at(M["ui-final"].badge.x + 390, M["ui-final"].badge.y + 150, 1.7, 430), 1.0],
+      [15.3, at(756, M["ui-end"].provenance.y - 12, 1.55, 470), 1.0],
       [PROV, at(756, 400, 1.28, 450), 0.9],
+      [COST, costView, 1.0],
     ];
     let prev = MACRO;
     for (const [L, to, dur] of moves) {
@@ -171,22 +183,25 @@
     liftOut(".s3-lead", t0 + ENTER - 0.25, 0.35);
     A("#lens", { clipPath: ["inset(400px 96px 540px 96px round 14px)", "inset(0px 0px 0px 0px round 0px)"] }, t0 + ENTER, 0.9, { ease: EASE.inOut });
     fadeIn("#s3-band", t0 + ENTER + 0.2, 0.5);
-    A(".browser", { opacity: [1, 0], transform: ["translateY(0) scale(1)", "translateY(-30px) scale(0.97)"] }, t0 + 21.4, 0.5, { ease: EASE.in });
+    A("#s3 .browser", { opacity: [1, 0], transform: ["translateY(0) scale(1)", "translateY(-30px) scale(0.97)"] }, t0 + 25.2, 0.5, { ease: EASE.in });
 
     const r1 = ring(M["ui-final"].badge);
     pop(r1, t0 + 12.7, 0.5, { from: 1.25 });
     fadeOut(r1, t0 + 15.1, 0.3);
-    const r2 = ring(M["ui-final"].provenance, 5);
+    const r2 = ring(M["ui-end"].provenance, 5);
     pop(r2, t0 + 16.2, 0.5, { from: 1.04 });
     fadeOut(r2, t0 + 18.4, 0.3);
+    const r3 = ring(cb, 6);
+    pop(r3, t0 + COST + 1.1, 0.5, { from: 1.2 });
+    fadeOut(r3, t0 + 24.9, 0.3);
 
     const caps = $$("#s3-caps .cap");
-    [[ENTER + 0.4, FINAL - 0.2], [FINAL + 0.2, 11.8], [12.1, 15.2], [15.5, 18.5], [18.8, 21.4]].forEach(([a, b], i) => {
+    [[ENTER + 0.4, FINAL - 0.2], [FINAL + 0.2, 11.8], [12.1, 15.2], [15.5, 18.5], [18.8, 21.3], [21.8, 25.2]].forEach(([a, b], i) => {
       reveal(caps[i], t0 + a, { dur: 0.7, stagger: 0.035 });
       fadeOut(caps[i], t0 + b, 0.25);
     });
     fadeIn("#s3-caps small", t0 + ENTER + 1.1, 0.5);
-    fadeOut("#s3-band", t0 + 21.5, 0.4);
+    fadeOut("#s3-band", t0 + 25.3, 0.4);
   })();
 
   // ── 4 · how it works ────────────────────────────────────────────────────────────────────────
@@ -393,8 +408,8 @@
         `<div class="row" style="top:36px"><span style="font-family:'Hanken Grotesk';font-size:30px;font-weight:600">Utilization is 88.9% (WARNING).</span></div>
          <div class="row" style="top:112px;gap:12px"><span class="cell on">madrisk-credit</span><span class="cell on">credit_risk.get_nse</span><span class="cell on">as of 2026-07-01</span><span class="cell on">COMPLETE</span></div>
          <div class="row" style="top:186px"><span class="dim">source system · tool · as-of date · data quality</span></div>`],
-      ["ADVISORY EVALUATOR", "Independent review", "A second model, on a second provider, reviews each run.",
-        `<div class="row" style="top:44px;gap:22px"><span class="box">Answering model<small>writes the answer</small></span><span class="arrow">→</span><span class="box">Evaluator<small>second provider</small></span><span class="arrow">→</span><span class="badge verdict" style="font-size:20px;padding:8px 18px">Grounding checked</span></div>
+      ["ADVISORY EVALUATOR", "Independent review", "A different model reviews each run, and cannot change it.",
+        `<div class="row" style="top:44px;gap:22px"><span class="box">Answering model<small>writes the answer</small></span><span class="arrow">→</span><span class="box">Evaluator<small>a different model</small></span><span class="arrow">→</span><span class="badge verdict" style="font-size:20px;padding:8px 18px">Grounding checked</span></div>
          <div class="row" style="top:180px"><span class="dim">Advisory: it cannot change the answer or its badges.</span></div>`],
     ];
     const FIRST = 1.6, EACH = 3.0;
@@ -469,12 +484,70 @@
     fadeOut(".s7-title, .s7-list, .s7-foot, .s7-win", t0 + 8.55, 0.4);
   })();
 
+  // ── 7b · agent canvas ───────────────────────────────────────────────────────────────────────
+  (() => {
+    const t0 = S.sc;
+    const K = 1440 / 1280, OX = 241.5, OY = 107.5;
+    const view = $("#sc-view");
+    const shots = ["ui-canvas", "ui-canvas-draft", "ui-canvas-guard", "ui-canvas-settings", "ui-canvas-history-top",
+      "ui-canvas-history", "ui-edited"];
+    const imgs = shots.map((src) => {
+      const i = el("img");
+      i.src = `../assets/${src}.png`;
+      i.style.opacity = 0;
+      view.appendChild(i);
+      return i;
+    });
+    const at = (cx, cy, s, ty) => `translate(${960 - (OX + cx * K) * s}px, ${ty - (OY + cy * K) * s}px) scale(${s})`;
+    /** Frame a capture rectangle in the area above the caption band. */
+    const frame = (r, maxZoom = 2.2) => {
+      const z = Math.min(maxZoom, 1600 / (r.width * K), 780 / (r.height * K));
+      return at(r.x + r.width / 2, r.y + r.height / 2, z, 455);
+    };
+    const insp0 = M["ui-canvas-draft"].inspector;
+    // the inspector with the selected agent's card beside it, so the frame is never half empty
+    const insp = { x: insp0.x - 330, y: insp0.y, width: insp0.width + 330, height: insp0.height };
+    const top = (r, h) => ({ x: r.x, y: r.y, width: r.width, height: h });
+    const HOME = "translate(0px, 0px) scale(1)";
+    const g = M["ui-canvas-guard"].guardrails || insp;
+    const visibleGuard = { x: g.x - 330, y: Math.max(g.y, insp.y), width: g.width + 330, height: Math.min(g.height, insp.y + insp.height - Math.max(g.y, insp.y)) };
+    const stamp = M["ui-edited"].stamp, edited = M["ui-edited"].assistant;
+    // [start (s from scene start), image index, camera]
+    const beats = [
+      [0, 0, HOME],
+      [3.7, 1, frame(top(insp, 330), 2.0)],
+      [7.7, 2, frame(visibleGuard, 2.0)],
+      [11.1, 3, frame(top(insp, 330), 2.0)],
+      [14.5, 4, frame(top(insp, 330), 2.0)],
+      [16.2, 5, frame({ x: insp.x, y: insp.y + insp.height - 340, width: insp.width, height: 340 }, 2.0)],
+      [17.9, 6, frame({ x: edited.x, y: stamp.y - 150, width: edited.width, height: stamp.height + 220 }, 1.7)],
+    ];
+    T((t) => {
+      const L = t - t0;
+      let k = 0;
+      beats.forEach(([s], i) => { if (L >= s + 0.35) k = i; });
+      imgs.forEach((im, i) => { im.style.opacity = i === k ? 1 : 0; });
+    });
+    let prev = HOME;
+    beats.slice(1).forEach(([s, , cam]) => {
+      A("#sc-cam", { transform: [prev, cam] }, t0 + s, 0.9, { ease: EASE.inOut });
+      prev = cam;
+    });
+    A("#sc-lens", { opacity: [0, 1], transform: ["translateY(40px) scale(0.97)", "translateY(0) scale(1)"] }, t0 + 0.1, 0.8);
+    fadeIn("#sc-band", t0 + 0.3, 0.5);
+    const caps = $$("#sc-caps .cap");
+    [[0.5, 3.5], [4.0, 7.5], [8.0, 10.9], [11.4, 14.3], [14.8, 17.7], [18.2, 21.2]].forEach(([a, b], i) => {
+      reveal(caps[i], t0 + a, { dur: 0.7, stagger: 0.035 });
+      fadeOut(caps[i], t0 + b, 0.25);
+    });
+    A("#sc-lens", { opacity: [1, 0], transform: ["translateY(0)", "translateY(-30px)"] }, t0 + 21.2, 0.5, { ease: EASE.in });
+    fadeOut("#sc-band", t0 + 21.3, 0.4);
+  })();
+
   // ── 8 · built to fit ────────────────────────────────────────────────────────────────────────
   (() => {
     const t0 = S.s8;
-    const dark = $(".s8-shot.dark img"), light = $(".s8-shot.light img");
-    const pane = M["ui-models"].modelPane, pk = 520 / pane.width;      // the model pane, alone
-    Object.assign(dark.style, { width: 1280 * pk + "px", left: -pane.x * pk + "px" });
+    const light = $(".s8-shot.light img");
     const ls = 860 / 1047;
     Object.assign(light.style, { width: 1280 * ls + "px", left: -233 * ls + "px" });
     Object.assign($(".s8-shot.light").style, { height: 720 * ls + "px", top: 150 + (740 - 720 * ls) / 2 + "px" });
@@ -482,10 +555,7 @@
       reveal($("h3", p), t0 + 0.2 + i * 2.0);
       fadeUp($("p", p), t0 + 0.7 + i * 2.0, 0.5, { y: 12 });
     });
-    A(".s8-shot.dark", { opacity: [0, 1], transform: ["translateY(50px)", "translateY(0)"] }, t0 + 0.5, 0.8);
-    A(dark, { transform: ["translateY(0)", "translateY(-330px)"] }, t0 + 1.6, 4.2, { ease: EASE.inOut });
-    fadeOut(".s8-shot.dark", t0 + 6.2, 0.4);
-    A(".s8-shot.light", { opacity: [0, 1], transform: ["scale(0.97)", "scale(1)"] }, t0 + 6.4, 0.6);
+    A(".s8-shot.light", { opacity: [0, 1], transform: ["translateY(50px)", "translateY(0)"] }, t0 + 0.5, 0.8);
     fadeUp(".s8-chips span", t0 + 6.0, 0.45, { stagger: 0.14, y: 12 });
     fadeOut(".s8-points, .s8-chips, .s8-shot.light", t0 + 8.75, 0.4);
   })();

@@ -2,7 +2,7 @@
 > Part of **ChennAI** · map: [root CLAUDE.md](../../CLAUDE.md) · records: [docs](../../docs/CLAUDE.md) · [decisions](../../docs/architecture/decisions.md)
 
 A motion-graphic demo of ChennAI for prospective business customers, built as a deterministic HTML
-timeline and rendered to MP4: a full film (2:16) and a short cut (1:13), each with and without a
+timeline and rendered to MP4: a full film (2:42) and a short cut (1:25), each with and without a
 synthesized soundtrack. It is presentation material: nothing here is imported by, or changes, the
 platform.
 
@@ -12,13 +12,14 @@ platform.
 |---|---|---|
 | 1 | The problem | One question, six systems; a generic assistant cannot reach them and guesses |
 | 2 | Title | ChennAI: ask counterparty credit risk in plain English |
-| 3 | The product | A real question typed, streamed, answered; the WARNING badge; provenance |
+| 3 | The product | A real question typed, streamed, answered; the WARNING badge; provenance; the conversation's running API cost |
 | 4 | How it works | Orchestrator, six specialists, one MCP gateway, Atlatica, the evaluator |
 | 5 | What it covers | Real answers from each specialist, plus a follow-up that keeps context |
 | 6 | Guardrails | Seven controls, then the grounding audit as the product shows it |
 | 7 | Honest limits | Ambiguous names, stale data, unavailable systems, malformed responses |
-| 8 | Built to fit | Model choice per agent, modular and open, read-only |
-| 9 | Close | Tagline and the fictional-data notice |
+| 8 | Agent Canvas | Every agent's model, prompt and tools; a real saved edit; locked safety rules; tool budget and on/off; history and revert; the marked answer |
+| 9 | Built to fit | Models are configuration, not code; modular and open; read-only |
+| 10 | Close | Tagline and the fictional-data notice |
 
 ## Where the content comes from
 
@@ -32,6 +33,11 @@ Two illustrations are schematic rather than captured, and are drawn as diagrams,
 UI: the "generic AI" guess in scene 1 and the malformed-response example in scene 6. The scene 4
 diagram follows the run of "Is Northwind within its limits, and what is its NSE utilization?",
 which called `credit_risk.get_nse` and `limits.get_status`.
+
+The Agent Canvas scene shows a real edit: `capture.mjs` switches LimMon Limits to the second
+selectable model, saves it, opens the history, asks one question under the edit, then resets
+LimMon through the API. Each capture run therefore appends two revisions to the shared, append-only
+configuration history, and leaves the configuration as it found it.
 
 The film follows the platform's own position ([docs/CLAUDE.md](../../docs/CLAUDE.md), "Safety
 boundaries"): controls are described as controls, never as guarantees; tool scoping and the demo
@@ -62,8 +68,8 @@ sign-in are not presented as security; the fictional-data notice stays on screen
 | `chennai-demo-short-silent.mp4` | Short cut, no audio |
 
 The short cut is an edit of the same frames: the ranges listed in `finish.mjs` (`SHORT`), joined by
-0.2-second dissolves. It leaves out the knowledge-graph step, part of the answer montage, four of
-the seven guardrails and the "Built to fit" scene.
+0.2-second dissolves. It leaves out the knowledge-graph step, most of the answer montage, four of
+the seven guardrails, half of the Agent Canvas scene and the "Built to fit" scene.
 
 The soundtrack is generated, not licensed: every note is diatonic to D major and is cued from the
 scene clock, so it follows any re-timing. It is mixed to -18 LUFS. It was checked by measurement

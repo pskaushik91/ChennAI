@@ -33,17 +33,20 @@ for (const [id, len] of globalThis.SCENES) { START[id] = total; total += len; }
 const SHORT = [
   ["s1", 2.2, 10.35],    // the question, six systems, the guess
   ["s2", 0, 3.7],        // title
-  ["s3", 0.2, 5.5],      // ask in plain English
+  ["s3", 1.0, 5.5],      // ask in plain English
   ["s3", 7.8, 18.5],     // progress, answer, WARNING badge, provenance
+  ["s3", 21.4, 25.3],    // the running API cost
   ["s4", 4.0, 11.8],     // orchestrator routes; specialists fetch through the gateway
   ["s4", 19.5, 22.1],    // the whole platform
-  ["s5", 0.2, 3.0],      // rankings
-  ["s5", 9.3, 13.0],     // breaches, RWA
-  ["s5", 17.3, 19.0],    // follow-up
+  ["s5", 1.3, 3.2],      // rankings
+  ["s5", 9.3, 13.2],     // breaches, RWA
   ["s6", 0.2, 4.3],      // guardrails: tool-first
   ["s6", 13.6, 19.3],    // code-computed severity, provenance
   ["s6", 22.8, 27.9],    // the grounding audit
-  ["s7", 0.2, 6.5],      // honest limits
+  ["s7", 0.2, 5.0],      // honest limits
+  ["sc", 0.3, 7.4],      // agent canvas: the tree, changing a model
+  ["sc", 7.7, 10.9],     // locked safety rules
+  ["sc", 14.5, 17.7],    // history and revert
   ["s9", 0.2, 8.2],      // close
 ];
 // how busy the music is in each scene
@@ -52,6 +55,7 @@ const MOOD = {
   s4: { pluck: "eighth", pulse: true }, s5: { pluck: "eighth", pulse: true },
   s6: { pluck: "eighth", pulse: true }, s7: { pluck: "quarter", pulse: false },
   s8: { pluck: "eighth", pulse: true },
+  sc: { pluck: "eighth", pulse: true },
 };
 
 const COLOUR = "scale=out_color_matrix=bt709:out_range=tv,setparams=colorspace=bt709:color_primaries=bt709:color_trc=iec61966-2-1:range=tv";
