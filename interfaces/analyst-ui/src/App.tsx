@@ -7,6 +7,7 @@ import { MessageList } from "./components/MessageList";
 import { Sidebar } from "./components/Sidebar";
 import { AboutHub } from "./components/AboutHub";
 import { AgentCanvas } from "./components/canvas/AgentCanvas";
+import { ConversationCost, latestCost } from "./components/ConversationCost";
 import { TopBar } from "./components/TopBar";
 import type { Theme } from "./components/ThemeToggle";
 
@@ -96,6 +97,9 @@ export function App({
           onOpenCanvas={() => setCanvasOpen(true)}
           onSignOut={onSignOut}
         />
+        <div className="conv-bar">
+          <ConversationCost cost={latestCost(conv.active?.messages ?? [])} />
+        </div>
         <MessageList
           messages={conv.active?.messages ?? []}
           scrollKey={conv.conversations}

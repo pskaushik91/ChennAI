@@ -7,14 +7,19 @@ claim-derived ("tools that grounded a claim"); the complete ledger travels separ
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from chennai_platform.contracts import (
     AgentConfigStamp,
     ChatResponse,
+    ConversationCost,
     DataQuality,
     ErrorState,
+    ModelCost,
     ProvenanceItem,
 )
 from chennai_platform.contracts.agent_result import AgentResult, AgentStatus
+from chennai_platform.shared.usage import ModelTally
 
 _CONTEXT_SOURCE = "atlatica"  # the knowledge layer's source_system on context claims
 _QUALITY_ORDER = {DataQuality.STALE: 0, DataQuality.PARTIAL: 1, DataQuality.COMPLETE: 2}
@@ -90,3 +95,15 @@ def internal_error(correlation_id: str) -> ChatResponse:
         correlation_id=correlation_id,
         error_state=ErrorState(code="INTERNAL_ERROR", message="Internal error; see server logs."),
     )
+
+
+def conversation_cost(tallies: Mapping[str, ModelTally]) -> ConversationCost | None:
+    """Per-model tallies as the chat contract's cost: the total, whether every call was priced,
+    and the models by cost, highest first (P86). None when nothing was ever called."""
+    if not tallies:
+        return None
+    by_model = sorted((ModelCost(model=m, usd=t.usd, calls=t.calls) for m, t in tallies.items()),
+                      key=lambda c: (-c.usd, c.model))
+    return ConversationCost(total_usd=sum(t.usd for t in tallies.values()),
+                            complete=all(t.unreported == 0 for t in tallies.values()),
+                            by_model=by_model)

@@ -19,6 +19,9 @@ empty.
 - **`nodes`**(id, conversation_id, kind ∈ {conversation, turn, entity, fact}, key, label, data JSON,
   seq) with `UNIQUE(conversation_id, kind, key)` for upserts.
 - **`edges`**(id, conversation_id, src, dst, rel ∈ {has_turn, mentions, knows}).
+- **`costs`**(conversation_id, model, usd, calls, unreported), PK `(conversation_id, model)`: the
+  running API cost per conversation (P86). A table of its own, never a graph node — accounting is not
+  context — updated by atomic `usd = usd + excluded.usd` increments.
 - `context()` walks from the conversation node with a depth-bounded **recursive CTE**, gathers the
   reachable entity/fact nodes, and formats a compact summary — the user's name, interests, and the
   most-recently mentioned counterparties, which is what lets "it"/"that counterparty" resolve. Each
@@ -44,8 +47,10 @@ empty.
 `ConversationMemory`, consumed by import — and **only** by [interfaces/api](../interfaces/CLAUDE.md):
 - `add_turn(conversation_id, role, content, entities=[{counterparty_id, display_name}], facts=[{key, value}])`
 - `context(conversation_id) -> str` (empty string when there is nothing yet)
-- `delete_conversation(conversation_id) -> int` — purges every node and edge for that id, returning
-  how many nodes were removed (P49)
+- `delete_conversation(conversation_id) -> int` — purges every node, edge and cost row for that id,
+  returning how many nodes were removed (P49)
+- `add_costs(conversation_id, {model: ModelTally})` and `costs(conversation_id) -> {model: ModelTally}`
+  — the per-conversation API cost (P86); `ModelTally` is `chennai_platform.shared.usage`'s
 - `close()`
 
 ## Verification

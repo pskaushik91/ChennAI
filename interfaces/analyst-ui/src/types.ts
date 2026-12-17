@@ -18,6 +18,8 @@ export type {
   ToolInfo,
   ChatResponse,
   ChatTurn,
+  ConversationCost,
+  ModelCost,
   DataQuality,
   ErrorState,
   EvaluationCheck,

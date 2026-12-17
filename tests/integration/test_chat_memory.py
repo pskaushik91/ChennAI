@@ -11,6 +11,7 @@ so every test closes in a finally.
 from __future__ import annotations
 
 import pytest
+from chennai_platform.shared.usage import ModelTally
 
 from memory import ConversationMemory
 
@@ -153,3 +154,39 @@ def test_env_db_is_used_when_no_path_is_given(monkeypatch, tmp_path):
     monkeypatch.setenv("CHAT_MEMORY_DB", str(env_db))
     ConversationMemory().close()
     assert env_db.exists()
+
+
+# --- per-conversation API cost (P86) -------------------------------------------------------------
+
+
+def test_costs_accumulate_per_model_across_turns(mem):
+    mem.add_costs("c1", {"m-a": ModelTally(0.001, 3, 0), "m-b": ModelTally(0.0005, 1, 0)})
+    mem.add_costs("c1", {"m-a": ModelTally(0.002, 2, 1)})
+    got = mem.costs("c1")
+    assert got["m-a"].calls == 5 and got["m-a"].unreported == 1
+    assert got["m-a"].usd == pytest.approx(0.003)
+    assert got["m-b"] == ModelTally(pytest.approx(0.0005), 1, 0)
+
+
+def test_costs_are_isolated_per_conversation_and_unknown_is_empty(mem):
+    mem.add_costs("c1", {"m": ModelTally(0.01, 1, 0)})
+    assert mem.costs("c2") == {}
+    assert mem.costs("never-written") == {}
+
+
+def test_delete_conversation_purges_its_costs_only(mem):
+    mem.add_costs("c1", {"m": ModelTally(0.01, 1, 0)})
+    mem.add_costs("c2", {"m": ModelTally(0.02, 1, 0)})
+    mem.delete_conversation("c1")
+    assert mem.costs("c1") == {}
+    assert mem.costs("c2")["m"].usd == pytest.approx(0.02)
+
+
+def test_an_empty_turn_adds_nothing(mem):
+    mem.add_costs("c1", {})
+    assert mem.costs("c1") == {}
+
+
+def test_costs_never_enter_the_memory_context(mem):
+    mem.add_costs("c1", {"m": ModelTally(0.01, 1, 0)})
+    assert mem.context("c1") == ""

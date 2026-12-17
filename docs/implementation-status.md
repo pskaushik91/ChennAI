@@ -8,7 +8,7 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P85 — Agents default to `meta/muse-ember-1.1` with `openai/gpt-6-luna` selectable; the evaluator moves to `deepseek/deepseek-v4.1-flash-1214`.
+- **Latest recorded decision:** P86 — Each conversation shows its running API cost, as billed by OpenRouter, with a per-model breakdown on hover.
 - **Agent Canvas:** `AGENT_CANVAS_IMPLEMENTATION_PLAN.md` Phases 1–4 and final acceptance done (P80 read-only, P81 saved editing, P82 history and revert, P83 settings). Run `make agent-config-reset` before live acceptance.
 - **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. The main LLM now goes through OpenRouter, set in `.env` (P78).
 - **Open external blockers:** none. Live checks run on OpenRouter from `.env` (P78).
@@ -67,6 +67,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — Agent Canvas settings: max tool iterations and on/off | — | `P83` |
 | Post-Phase-4 — Agent Canvas pre-ship review fixes | — | `P84` |
 | Post-Phase-8 — Models swapped to Muse Ember 1.1, GPT-6-Luna and DeepSeek V4.1 Flash | — | `P85` |
+| Post-Phase-8 — Per-conversation API cost | — | `P86` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1517,6 +1518,25 @@ Checks:
 
 Models actually used: `meta/muse-ember-1.1` and `openai/gpt-6-luna`, with the DeepSeek evaluator.
 Details in **P85**.
+
+### External blockers
+- None.
+
+## Post-Phase-8 — Per-conversation API cost (P86)
+
+Each conversation now shows a small `API cost $0.0184` figure at the top-left, with a per-model
+breakdown on hover. The figure is the provider-billed cost (OpenRouter's `usage.cost`) of every
+model call in the conversation, the grounding evaluator included. `chat_complete` meters each call.
+`handle_chat` adds every turn, stopped ones included, to a `costs` table in the chat-memory store and
+returns the running total as `ChatResponse.conversation_cost`. Delete and Clear all purge it.
+
+Checks:
+- `make lint`, `make gen-check`, `make typecheck-ui` and `make test-structure` clean;
+- `make test` 794 passed / 1 skipped; `make ui-test` 180; Playwright 60/60.
+
+Live on `meta/muse-ember-1.1`, with the `deepseek/deepseek-v4.1-flash-1214` evaluator: three turns
+plus one stopped stream accumulated to $0.008315, marked incomplete after the stop. Per-call costs
+matched OpenRouter's billed generation cost exactly. Details in **P86**.
 
 ### External blockers
 - None.

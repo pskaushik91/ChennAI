@@ -87,6 +87,25 @@ class ErrorState(BaseModel):
     message: str
 
 
+class ModelCost(BaseModel):
+    """What one model's calls have cost in a conversation (P86)."""
+
+    model: str
+    usd: float = Field(..., ge=0, description="Provider-reported USD cost of this model's calls.")
+    calls: int = Field(..., ge=0)
+
+
+class ConversationCost(BaseModel):
+    """The running API cost of one conversation: every LLM call, the grounding evaluator included,
+    as the provider billed it (P86). Kept server-side, so a stopped turn still counts."""
+
+    total_usd: float = Field(..., ge=0)
+    complete: bool = Field(
+        ..., description="False when any call's cost was not reported (e.g. cancelled in flight)."
+    )
+    by_model: list[ModelCost] = Field(default_factory=list)
+
+
 class ChatResponse(BaseModel):
     message_markdown: str
     provenance: list[ProvenanceItem] = Field(default_factory=list)
@@ -113,6 +132,9 @@ class ChatResponse(BaseModel):
     )
     agent_config: Optional[AgentConfigStamp] = Field(
         None, description="Saved agent edits this answer ran under, or null when none applied."
+    )
+    conversation_cost: Optional[ConversationCost] = Field(
+        None, description="Running API cost of this conversation, or null when unavailable (P86)."
     )
 
 

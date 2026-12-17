@@ -381,6 +381,10 @@ export interface ChatResponse {
   agent_config?: AgentConfigStamp | null;
   agents_consulted: AgentConsulted[];
   as_of_date?: string | null;
+  /**
+   * Running API cost of this conversation, or null when unavailable (P86).
+   */
+  conversation_cost?: ConversationCost | null;
   correlation_id: string;
   data_quality?: DataQuality | null;
   error_state?: ErrorState | null;
@@ -426,6 +430,35 @@ export interface AgentConfigStamp {
 export interface AgentConsulted {
   agent: string;
   status: AgentStatus;
+}
+/**
+ * The running API cost of one conversation: every LLM call, the grounding evaluator included,
+ * as the provider billed it (P86). Kept server-side, so a stopped turn still counts.
+ *
+ * This interface was referenced by `ChatContract`'s JSON-Schema
+ * via the `definition` "ConversationCost".
+ */
+export interface ConversationCost {
+  by_model: ModelCost[];
+  /**
+   * False when any call's cost was not reported (e.g. cancelled in flight).
+   */
+  complete: boolean;
+  total_usd: number;
+}
+/**
+ * What one model's calls have cost in a conversation (P86).
+ *
+ * This interface was referenced by `ChatContract`'s JSON-Schema
+ * via the `definition` "ModelCost".
+ */
+export interface ModelCost {
+  calls: number;
+  model: string;
+  /**
+   * Provider-reported USD cost of this model's calls.
+   */
+  usd: number;
 }
 /**
  * This interface was referenced by `ChatContract`'s JSON-Schema
