@@ -69,7 +69,7 @@ const AGENTS_TECH: ArchBlock = {
       title: "Shared runtime & techniques",
       items: [
         "ReAct-style tool-first loop (Python)",
-        "OpenAI-compatible client (per-agent nano/Luna)",
+        "OpenAI-compatible client (per-agent model)",
         "MCP tools via stdio (HTTP fallback)",
         "simpleeval `calculate` tool (exact math)",
         "Code-computed WARNING/BREACH thresholds",

@@ -27,28 +27,21 @@ from .config import Config, load_config, model_call_kwargs_table
 
 # Per-model provider quirks, applied by ``chat_complete`` to every request (P50; one call site since T4.2).
 #
-# ``gpt-5.6-luna`` refuses function tools on /v1/chat/completions unless reasoning is explicitly
-# switched off. The provider's own words:
+# The table is ``[selectable.call_kwargs]`` in ``config/models.toml`` (P61), read per call (T1.2).
+# It holds facts about an endpoint, never preferences, and is EMPTY today: both selectable models
+# (``meta/muse-ember-1.1``, ``openai/gpt-6-luna``) drive function tools on OpenRouter with no
+# extra parameter (P85). Why the mechanism stays:
 #
-#   "Function tools with reasoning_effort are not supported for gpt-5.6-luna in
-#    /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort
-#    to 'none'."
+#   * P50's ``gpt-5.6-luna`` refused function tools on /v1/chat/completions unless
+#     ``reasoning_effort="none"`` was sent — even when the parameter was omitted — and nothing
+#     offline could catch it, because every deterministic test uses a doubled LLM;
+#   * the opposite failure exists too: ``meta/muse-ember-1.1`` makes reasoning mandatory and
+#     refuses ``"none"`` with a 400, so a quirk must never be applied as a blanket default.
 #
-# Three details worth keeping written down, because none of them are guessable:
-#   * the error fires even when ``reasoning_effort`` is NOT sent — Luna's default effort is
-#     non-none, so the plain call the rest of this repo makes is already rejected;
-#   * ``"low"`` is rejected too; only ``"none"`` is accepted;
-#   * every deterministic test here uses a doubled LLM, so nothing catches this offline. The
-#     guard rails are ``tests/integration/test_model_selection_luna.py`` (kwargs are actually
-#     sent) and ``make model-check`` (the provider still behaves this way).
-#
-# Applied unconditionally for Luna rather than only on tool-bearing calls: verified safe both ways,
-# and one call site (``orchestrator._enrich``) passes tools only sometimes, so a tools-conditional
-# rule would make a single function behave two different ways.
-#
+# The guard rails are ``tests/integration/test_model_selection.py`` (kwargs are actually sent, via
+# an injected table) and ``make model-check`` (the provider still behaves as the table says).
 # This is an allow-list-scoped capability fact, the same sanctioned category as allowed_models() —
 # NOT a model default, which still comes only from OPENAI_MODEL. Keep it out of any config dump.
-#: The table is `[selectable.call_kwargs]` in `config/models.toml` (P61), read per call (T1.2).
 
 
 def model_call_kwargs(model: str) -> dict[str, object]:

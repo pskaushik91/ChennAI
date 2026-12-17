@@ -8,7 +8,7 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P84 — Agent Canvas pre-ship review: invisible characters refused, no-op writes append no revision, a dropped saved model is not re-sent.
+- **Latest recorded decision:** P85 — Agents default to `meta/muse-ember-1.1` with `openai/gpt-6-luna` selectable; the evaluator moves to `deepseek/deepseek-v4.1-flash-1214`.
 - **Agent Canvas:** `AGENT_CANVAS_IMPLEMENTATION_PLAN.md` Phases 1–4 and final acceptance done (P80 read-only, P81 saved editing, P82 history and revert, P83 settings). Run `make agent-config-reset` before live acceptance.
 - **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. The main LLM now goes through OpenRouter, set in `.env` (P78).
 - **Open external blockers:** none. Live checks run on OpenRouter from `.env` (P78).
@@ -66,6 +66,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-4 — Agent Canvas revision history and revert | — | `P82` |
 | Post-Phase-4 — Agent Canvas settings: max tool iterations and on/off | — | `P83` |
 | Post-Phase-4 — Agent Canvas pre-ship review fixes | — | `P84` |
+| Post-Phase-8 — Models swapped to Muse Ember 1.1, GPT-6-Luna and DeepSeek V4.1 Flash | — | `P85` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1492,6 +1493,30 @@ max-tool-iterations hint. Verified with the stack up and the API restarted: `mak
 Playwright `agent-canvas`, `a11y`, `keyboard` 16/16 and `agent-settings` 2/2. Live on
 `gpt-5.4-nano` on an empty configuration (revision 98): `make gate` 7/7. `make eval` and
 `make eval-live` were not re-run. Details in **P84**.
+
+### External blockers
+- None.
+
+## Post-Phase-8 — Models swapped to Muse Ember 1.1, GPT-6-Luna and DeepSeek V4.1 Flash (P85)
+
+At the product owner's request, `gpt-5.4-nano`, `gpt-5.6-luna` and `z-ai/glm-5.3-flash` were retired.
+`config/models.toml` now makes `meta/muse-ember-1.1` every agent's default, with `openai/gpt-6-luna`
+also selectable, and the evaluator runs on `deepseek/deepseek-v4.1-flash-1214`. All three go
+through OpenRouter, as before; `.env` was not touched. Live probes showed neither selectable model
+needs a call-kwargs quirk, and that Muse Ember refuses `reasoning_effort="none"`, so the table is
+empty. The tests now exercise the quirk mechanism with an injected table, and the gate's final turn
+reads the non-default model from config. Muse Ember's "Risk-Weighted" tripped the unanchored `sk-`
+secret pattern and failed live S8. Both redaction patterns now start at a word boundary.
+
+Checks:
+- `make lint`, `make gen-check` and `make typecheck-ui` clean;
+- `make test` 775 passed / 1 skipped; `make ui-test` 173;
+- `make model-check` passed; `make gate` 7/7; `make eval-live` 3/3;
+- Playwright 59/59;
+- two chat turns GROUNDED 6/6 by the DeepSeek evaluator.
+
+Models actually used: `meta/muse-ember-1.1` and `openai/gpt-6-luna`, with the DeepSeek evaluator.
+Details in **P85**.
 
 ### External blockers
 - None.

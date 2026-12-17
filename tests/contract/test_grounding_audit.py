@@ -153,7 +153,7 @@ def test_no_evaluator_secret_appears_in_a_serialized_response(monkeypatch):
     from chennai_platform.shared.config import load_config
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-primary-key")
-    monkeypatch.setenv("OPENAI_MODEL", "gpt-5.4-nano")
+    monkeypatch.setenv("OPENAI_MODEL", "fixture-answering-model")
     monkeypatch.setenv("EVALUATOR_API_KEY", "sk-or-v1-evaluator-secret")
     # Deliberately NOT the real evaluator model or provider: P58 records that the model is named
     # in the decision record and the acceptance report, nowhere else. A fixture that happened to

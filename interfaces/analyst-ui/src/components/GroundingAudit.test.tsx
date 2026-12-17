@@ -85,16 +85,16 @@ describe("GroundingAudit", () => {
     render(
       <GroundingAudit
         response={response({
-          evaluation: { ...response().evaluation!, model: "z-ai/glm-5.3-flash" },
+          evaluation: { ...response().evaluation!, model: "deepseek/deepseek-v4.1-flash-1214" },
         })}
         onClose={() => {}}
       />,
     );
-    expect(screen.getByText("z-ai/glm-5.3-flash")).toBeTruthy();
+    expect(screen.getByText("deepseek/deepseek-v4.1-flash-1214")).toBeTruthy();
     expect(screen.getByText(/different provider/i)).toBeTruthy();
 
     const html = document.body.innerHTML.toLowerCase();
-    for (const forbidden of ["gpt-5", "sk-or-", "sk-proj", "api_key", "bearer ", "openrouter.ai"]) {
+    for (const forbidden of ["muse-ember", "gpt-6", "sk-or-", "sk-proj", "api_key", "bearer ", "openrouter.ai"]) {
       expect(html).not.toContain(forbidden);
     }
   });
@@ -307,7 +307,7 @@ describe("check provenance (P60)", () => {
             status: "GROUNDED",
             tool_call_made: true,
             reason: "ok",
-            model: "z-ai/glm-5.3-flash",
+            model: "deepseek/deepseek-v4.1-flash-1214",
             checks: [
               { name: "tool_called", passed: true, detail: "1 tool call recorded." },
               { name: "claim_provenance", passed: true, detail: "All claims attributed." },

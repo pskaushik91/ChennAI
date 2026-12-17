@@ -12,10 +12,11 @@ provenance: source system, tool, as-of date, and data-quality state on every cla
 Requires Python 3.14+ and Node 20+.
 
 Configuration is split by what it is (**P61**). **Secrets and provider endpoints** go in
-`ChennAI/.env`, which is git-ignored — only `OPENAI_API_KEY` is required:
+`ChennAI/.env`, which is git-ignored — `OPENAI_API_KEY` and `OPENAI_BASE_URL` are required:
 
 ```
-OPENAI_API_KEY=...
+OPENAI_API_KEY=...          # an OpenRouter key: the configured models are OpenRouter ids (P78, P85)
+OPENAI_BASE_URL=...         # https://openrouter.ai/api/v1
 OPENROUTER_API_KEY=...      # optional: the independent grounding evaluator
 EVALUATOR_BASE_URL=...      # its OpenAI-compatible endpoint, e.g. .../api/v1
 ```

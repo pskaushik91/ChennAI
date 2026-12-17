@@ -47,8 +47,8 @@ class ModelsFile:
 
     default_model: Optional[str]
     #: P29/P81: the fixed set of models an agent may run on, chosen in the Agent Canvas, enforced at the API
-    #: boundary. Any model added here must be checked against `model_call_kwargs()` in .llm —
-    #: Luna, for one, cannot call tools without a per-model parameter (P50).
+    #: boundary. Any model added here must be checked with `make model-check` — P50's Luna could
+    #: not call tools without a per-model parameter, and Muse Ember refuses that same one (P85).
     selectable: frozenset[str]
     #: Provider capability quirks by model name, consumed by `.llm.model_call_kwargs` (P50, P61).
     call_kwargs: Mapping[str, Mapping[str, object]]

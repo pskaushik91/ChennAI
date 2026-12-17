@@ -20,7 +20,7 @@ from chennai_platform.shared.llm import (
 )
 from pydantic import BaseModel
 
-LUNA, NANO = "gpt-5.6-luna", "gpt-5.4-nano"
+QUIRKED, PLAIN = "quirked-test-model", "meta/muse-ember-1.1"
 MESSAGES = [{"role": "user", "content": "hi"}]
 TOOLS = [{"type": "function", "function": {"name": "calculate", "parameters": {"type": "object"}}}]
 
@@ -47,40 +47,44 @@ def _call(model: str, options: CallOptions | None = None, content: str = "ok") -
 
 def test_the_message_is_returned() -> None:
     rec = _Recorder("hello")
-    msg = asyncio.run(chat_complete(rec, model=NANO, messages=MESSAGES))
+    msg = asyncio.run(chat_complete(rec, model=PLAIN, messages=MESSAGES))
     assert msg.content == "hello"
 
 
-def test_a_listed_models_kwargs_are_forwarded() -> None:
-    assert model_call_kwargs(LUNA), "config/models.toml must still list Luna's quirk"
-    sent = _call(LUNA, CallOptions(tools=TOOLS))
-    for key, value in model_call_kwargs(LUNA).items():
+def test_a_listed_models_kwargs_are_forwarded(monkeypatch) -> None:
+    # No committed model has a quirk today (P85), so the table is injected.
+    from chennai_platform.shared import llm as llm_module
+    monkeypatch.setattr(llm_module, "model_call_kwargs_table",
+                        lambda: {QUIRKED: {"reasoning_effort": "none"}})
+    sent = _call(QUIRKED, CallOptions(tools=TOOLS))
+    for key, value in model_call_kwargs(QUIRKED).items():
         assert sent[key] == value
+    assert sent["reasoning_effort"] == "none"
 
 
 def test_an_unlisted_model_gets_exactly_the_base_kwargs() -> None:
-    assert _call(NANO) == {"model": NANO, "temperature": 0, "messages": MESSAGES}
+    assert _call(PLAIN) == {"model": PLAIN, "temperature": 0, "messages": MESSAGES}
 
 
 def test_no_tools_sends_no_tool_choice_and_tools_send_auto() -> None:
-    assert "tools" not in _call(NANO) and "tool_choice" not in _call(NANO)
-    sent = _call(NANO, CallOptions(tools=TOOLS))
+    assert "tools" not in _call(PLAIN) and "tool_choice" not in _call(PLAIN)
+    sent = _call(PLAIN, CallOptions(tools=TOOLS))
     assert sent["tools"] == TOOLS and sent["tool_choice"] == "auto"
 
 
 def test_json_mode_and_extra_body() -> None:
-    sent = _call(NANO, CallOptions(json_mode=True, extra_body={"reasoning": {"effort": "low"}},
+    sent = _call(PLAIN, CallOptions(json_mode=True, extra_body={"reasoning": {"effort": "low"}},
                                    temperature=0.3))
     assert sent["response_format"] == {"type": "json_object"}
     assert sent["extra_body"] == {"reasoning": {"effort": "low"}}
     assert sent["temperature"] == 0.3
-    assert "response_format" not in _call(NANO) and "extra_body" not in _call(NANO)
+    assert "response_format" not in _call(PLAIN) and "extra_body" not in _call(PLAIN)
 
 
 def test_cancellation_propagates() -> None:
     """Review focus 5: a client Stop must surface as CancelledError, never as a fake answer."""
     async def run():
-        task = asyncio.create_task(chat_complete(_Recorder(hang=True), model=NANO, messages=MESSAGES))
+        task = asyncio.create_task(chat_complete(_Recorder(hang=True), model=PLAIN, messages=MESSAGES))
         await asyncio.sleep(0.01)
         task.cancel()
         await task

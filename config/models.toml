@@ -13,25 +13,25 @@
 
 [defaults]
 # The model every agent runs on unless the request selects otherwise.  Override: OPENAI_MODEL
-model = "gpt-5.4-nano"
+model = "meta/muse-ember-1.1"
 
 [selectable]
 # The fixed set the UI offers per agent (P29). The API rejects anything outside it at its boundary,
 # which is what keeps the chat contract transport-neutral.
-models = ["gpt-5.4-nano", "gpt-5.6-luna"]
+models = ["meta/muse-ember-1.1", "openai/gpt-6-luna"]
 
 [selectable.call_kwargs]
-# Provider capability quirks, applied at every `chat.completions.create()` call site.
-# `gpt-5.6-luna` refuses function tools on /v1/chat/completions unless reasoning_effort is sent
-# explicitly, and rejects "low" as well as omission (P50) — this is a fact about the endpoint, not
-# a preference.
-"gpt-5.6-luna" = { reasoning_effort = "none" }
+# Provider capability quirks, applied at every `chat.completions.create()` call site (P50).
+# Neither selectable model needs one: both drive function tools on OpenRouter with no extra
+# parameter (probed live, P85). Do NOT add `reasoning_effort = "none"` for
+# `meta/muse-ember-1.1` — reasoning is mandatory on it and that value is refused with a 400.
+# An entry here is a fact about the endpoint, never a preference; `make model-check` verifies it.
 
 [evaluator]
 # The independent grounding evaluator (P58-P60). It runs on a SECOND provider so that no model
 # audits its own answer; its key and base URL are in .env.
 # Overrides: EVALUATOR_MODEL, EVALUATOR_REASONING_EFFORT
-model = "z-ai/glm-5.3-flash"
-# Reasoning is mandatory on this endpoint and cannot be disabled; "low" is ~3x faster than the
-# default and keeps the check inside its timeout (P59).
+model = "deepseek/deepseek-v4.1-flash-1214"
+# Sent as OpenRouter's `reasoning.effort` extension (P59). Kept at "low": DeepSeek V4.1 Flash
+# accepts it in JSON mode and stays well inside EVALUATOR_TIMEOUT_SECONDS (measured, P85).
 reasoning_effort = "low"
