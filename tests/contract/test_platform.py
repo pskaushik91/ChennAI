@@ -19,7 +19,12 @@ from chennai_platform.contracts import (
 )
 from chennai_platform.security import redact_config, redact_text
 from chennai_platform.shared import format_pct, format_usd_billions, new_correlation_id
-from chennai_platform.shared.config import allowed_models, load_config, model_call_kwargs_table
+from chennai_platform.shared.config import (
+    allowed_models,
+    load_config,
+    load_models_file,
+    model_call_kwargs_table,
+)
 from chennai_platform.shared.llm import model_call_kwargs
 from pydantic import ValidationError as PydanticValidationError
 
@@ -38,6 +43,21 @@ def test_redaction_masks_secrets():
     cfg = redact_config({"OPENAI_API_KEY": "sk-secretvalue", "port": 8101})
     assert cfg["OPENAI_API_KEY"] == "***REDACTED***"
     assert cfg["port"] == 8101
+
+
+@pytest.mark.parametrize("text", [
+    "key=sk-proj-abcdefgh12345", "(sk-or-v1-abcdef123456)", "\"sk-abcdefgh12345\"",
+    "Authorization: Bearer abcdefgh.1234",
+])
+def test_redaction_masks_keys_after_any_separator(text):
+    assert redact_text(text) != text
+
+
+def test_redaction_leaves_prose_containing_sk_dash_alone():
+    # P85: Muse Ember narrates "Risk-Weighted Assets"; the unanchored pattern read `sk-Weighted`
+    # as a key and failed live S8 on a correct answer.
+    for prose in ("RWA is Risk-Weighted Assets", "desk-level-limits-breached", "a task-specific note"):
+        assert redact_text(prose) == prose
 
 
 def test_load_config_missing_var_names_but_does_not_leak(monkeypatch):
@@ -150,20 +170,27 @@ def test_error_response_shape():
 
 
 def test_allowed_models_is_the_fixed_ui_selectable_set():
-    # The UI mirrors this in interfaces/analyst-ui/src/types.ts — change both together.
-    assert allowed_models() == frozenset({"gpt-5.4-nano", "gpt-5.6-luna"})
+    # The UI reads this set from GET /api/v1/models; nothing in the UI names a model.
+    assert allowed_models() == frozenset({"meta/muse-ember-1.1", "openai/gpt-6-luna"})
 
 
-def test_luna_requires_reasoning_effort_none_for_tool_calls():
-    # gpt-5.6-luna rejects function tools on /v1/chat/completions unless reasoning is switched
-    # off explicitly — even when the parameter is omitted entirely (P50). Every specialist would
-    # fail the moment a user selected Luna if this stopped being applied.
-    assert model_call_kwargs("gpt-5.6-luna") == {"reasoning_effort": "none"}
+def test_the_default_model_is_selectable():
+    assert load_models_file().default_model in allowed_models()
 
 
-def test_models_without_quirks_get_no_extra_kwargs():
-    # Keeps the change additive: nano and any configured OPENAI_MODEL call exactly as before.
-    assert model_call_kwargs("gpt-5.4-nano") == {}
+def test_no_selectable_model_carries_a_quirk_today():
+    # Both drive function tools bare on OpenRouter (P85). In particular Muse Ember refuses
+    # reasoning_effort="none" with a 400 — P50's Luna fix would break it.
+    assert model_call_kwargs_table() == {}
+    assert model_call_kwargs("meta/muse-ember-1.1") == {}
+    assert model_call_kwargs("openai/gpt-6-luna") == {}
+
+
+def test_a_quirk_in_the_table_is_returned_and_others_get_none(monkeypatch):
+    from chennai_platform.shared import llm as llm_module
+    monkeypatch.setattr(llm_module, "model_call_kwargs_table",
+                        lambda: {"quirked-test-model": {"reasoning_effort": "none"}})
+    assert model_call_kwargs("quirked-test-model") == {"reasoning_effort": "none"}
     assert model_call_kwargs("some-future-model") == {}
 
 
@@ -172,11 +199,14 @@ def test_every_quirked_model_is_allow_listed():
     assert set(model_call_kwargs_table()) <= set(allowed_models())
 
 
-def test_model_call_kwargs_returns_a_copy_callers_cannot_corrupt():
-    first = model_call_kwargs("gpt-5.6-luna")
+def test_model_call_kwargs_returns_a_copy_callers_cannot_corrupt(monkeypatch):
+    from chennai_platform.shared import llm as llm_module
+    table = {"quirked-test-model": {"reasoning_effort": "none"}}
+    monkeypatch.setattr(llm_module, "model_call_kwargs_table", lambda: table)
+    first = model_call_kwargs("quirked-test-model")
     first["reasoning_effort"] = "high"
     first["injected"] = True
-    assert model_call_kwargs("gpt-5.6-luna") == {"reasoning_effort": "none"}
+    assert model_call_kwargs("quirked-test-model") == {"reasoning_effort": "none"}
 
 
 # --- T1.2 / BUG-9: no import-time model state, and no silent default model ---------------------

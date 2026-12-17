@@ -24,10 +24,11 @@ SECRET_ENV_KEYS = frozenset(
 
 _REDACTED = "***REDACTED***"
 
-# Common secret token shapes (OpenAI-style keys, bearer tokens).
+# Common secret token shapes (OpenAI-style keys, bearer tokens). Each starts at a word boundary:
+# without it, ordinary prose such as "Risk-Weighted Assets" matched as `sk-Weighted…` (P85).
 _SECRET_PATTERNS = [
-    re.compile(r"sk-[A-Za-z0-9_\-]{8,}"),
-    re.compile(r"Bearer\s+[A-Za-z0-9._\-]{8,}", re.IGNORECASE),
+    re.compile(r"\bsk-[A-Za-z0-9_\-]{8,}"),
+    re.compile(r"\bBearer\s+[A-Za-z0-9._\-]{8,}", re.IGNORECASE),
 ]
 
 

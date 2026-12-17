@@ -157,8 +157,8 @@ async def test_progress_events_fire_in_order(fake_agents):
 async def test_per_agent_models_applied(fake_agents):
     llm = OrchestratorLLM(route={"kind": "data", "agents": ["nse-stress", "limmon"]})
     await _run("Show NSE and limit status for Thames Energy", llm,
-         agent_models={"nse-stress": "gpt-5.6-luna"})
-    assert dict(fake_agents) == {"nse-stress": "gpt-5.6-luna", "limmon": "default-model"}
+         agent_models={"nse-stress": "openai/gpt-6-luna"})
+    assert dict(fake_agents) == {"nse-stress": "openai/gpt-6-luna", "limmon": "default-model"}
 
 
 async def test_f2_clarification_unchanged(fake_agents):
@@ -309,7 +309,7 @@ def test_disallowed_model_rejected_on_both_endpoints():
     # Unknown AGENT name — the model here is allow-listed on purpose, so this isolates the
     # agent-name check rather than passing for the wrong reason.
     r = client.post("/api/v1/chat", json={"message": "hello",
-                                          "agent_models": {"not-an-agent": "gpt-5.6-luna"}})
+                                          "agent_models": {"not-an-agent": "openai/gpt-6-luna"}})
     assert r.status_code == 422
 
     # P50 regression: the model gpt-5.4-mini replaced is now itself rejected at the boundary.
@@ -333,7 +333,7 @@ def test_agent_models_reach_orchestrator(monkeypatch):
     monkeypatch.setattr(client.app.state.chennai.runtime, "run_turn", fake_run_turn)
     r = client.post("/api/v1/chat", json={
         "message": "What is our Goldman Sachs NSE utilization?",
-        "agent_models": {"nse-stress": "gpt-5.6-luna", "orchestrator": "gpt-5.4-nano"},
+        "agent_models": {"nse-stress": "openai/gpt-6-luna", "orchestrator": "meta/muse-ember-1.1"},
     })
     assert r.status_code == 200
-    assert captured["agent_models"] == {"nse-stress": "gpt-5.6-luna", "orchestrator": "gpt-5.4-nano"}
+    assert captured["agent_models"] == {"nse-stress": "openai/gpt-6-luna", "orchestrator": "meta/muse-ember-1.1"}

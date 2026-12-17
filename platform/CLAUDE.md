@@ -84,9 +84,10 @@ and in `scripts/live_model_check.py` only.
 `model_call_kwargs(model)` lives here too, beside the factories: provider **capability quirks** for
 allow-listed models, applied by `chat_complete` to every request. It returns a
 fresh dict, and `{}` for any model not in its table — so unlisted models behave exactly as before.
-Its table is `[selectable.call_kwargs]` in `config/models.toml` (P61); it exists because
-`gpt-5.6-luna` rejects function tools on `/v1/chat/completions` unless `reasoning_effort="none"` is
-sent explicitly (P50). These are facts about an endpoint, not preferences. `OPENAI_MODEL` remains in
+Its table is `[selectable.call_kwargs]` in `config/models.toml` (P61); it exists because P50's
+`gpt-5.6-luna` rejected function tools unless `reasoning_effort="none"` was sent. It is empty today:
+both selectable models run tools bare, and Muse Ember refuses `"none"` (P85). These are facts about
+an endpoint, not preferences — `make model-check` verifies them. `OPENAI_MODEL` remains in
 `SECRET_ENV_KEYS`, so keep the table out of `redact_config()` payloads and logs. Model names reach
 the UI only on purpose: the **evaluator's**, which the audit popup names (P59), and each agent's
 answering model in the Agent Canvas payload, `GET /api/v1/agents` (P80).

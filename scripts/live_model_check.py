@@ -13,8 +13,8 @@ For each model in allowed_models() it asserts:
      fail. That is what keeps `model_call_kwargs` load-bearing rather than decorative, and it is the
      canary if a provider ever stops needing it.
 
-The echo is matched by PREFIX, not equality: nano echoes a dated alias (gpt-5.4-nano-2026-03-17)
-while Luna echoes gpt-5.6-luna exactly.
+The echo is matched by PREFIX, not equality: a provider may echo a dated alias of the requested
+name (P50's gpt-5.4-nano did); OpenRouter echoes today's models exactly (P85).
 
 No endpoint or key is hard-coded — the client comes from the one platform factory. Model names are
 printed on purpose: the root LLM/secrets and acceptance rules require acceptance to name the model
