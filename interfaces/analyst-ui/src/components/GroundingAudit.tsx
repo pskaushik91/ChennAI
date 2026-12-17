@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import type { ChatResponse, EvaluationStatus, ToolCallRecord } from "../types";
-import { displayedVerdict } from "../verdict";
+import { readGrounding } from "../verdict";
 
 /**
  * The evaluator's prose is the only text in the product written by a second, deliberately
@@ -62,7 +62,7 @@ export function GroundingAudit({
 
   const verdict = response.evaluation;
   // Clamped the same way as the chip, so the modal and the badge cannot disagree.
-  const shown = displayedVerdict(response);
+  const { status: shown, concerns } = readGrounding(response);
   const calls = response.tool_calls ?? [];
   const consulted = response.agents_consulted ?? [];
   const failed = calls.filter((c) => !c.ok).length;
@@ -101,7 +101,35 @@ export function GroundingAudit({
               <p className={`audit-verdict audit-verdict-${(shown ?? verdict.status).toLowerCase()}`}>
                 {VERDICT_LABEL[shown ?? verdict.status]}
               </p>
-              <p className="audit-reason">{bounded(verdict.reason, 600)}</p>
+              {concerns.length > 0 ? (
+                <div className="audit-why">
+                  <h4 className="audit-why-h">
+                    {shown === "PARTIALLY_GROUNDED"
+                      ? `Why it is not fully grounded (${concerns.length} reason${concerns.length === 1 ? "" : "s"})`
+                      : "What to be aware of"}
+                  </h4>
+                  <ol className="audit-concerns">
+                    {concerns.map((c, i) => (
+                      <li key={i}>
+                        <p className="audit-concern-cause">{c.cause}</p>
+                        <p className="audit-concern-recheck">
+                          <strong>What to recheck:</strong> {c.recheck}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ) : (
+                shown === "GROUNDED" && (
+                  <p className="audit-why-ok">
+                    Every check below passed. Every failed calculation, if any, was followed by its own successful one.
+                  </p>
+                )
+              )}
+              <p className="audit-reason">
+                <span className="audit-reason-label">Independent model&rsquo;s view:</span>{" "}
+                {bounded(verdict.reason, 600)}
+              </p>
               {verdict.checks.length > 0 && (
                 <ul className="audit-checks">
                   {verdict.checks.map((c, i) => {

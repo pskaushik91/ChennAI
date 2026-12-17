@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { GroundingAudit } from "./GroundingAudit";
-import { VERDICT_CHIP_LABEL, displayedVerdict } from "../verdict";
+import { VERDICT_CHIP_LABEL, readGrounding } from "../verdict";
 import type { ChatResponse } from "../types";
 
 export function ProvenanceBlock({ response }: { response: ChatResponse }) {
@@ -13,8 +13,20 @@ export function ProvenanceBlock({ response }: { response: ChatResponse }) {
   // toggle, and overloading it would break both the collapse and its a11y contract.
   const [auditOpen, setAuditOpen] = useState(false);
   const auditBtnRef = useRef<HTMLButtonElement>(null);
+  // Either the chip or the audit button opens the audit; focus returns to whichever did.
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const openAudit = (opener: HTMLButtonElement) => {
+    openerRef.current = opener;
+    setAuditOpen(true);
+  };
   // Clamped to what the code-computed state supports — never a claim stronger than the badges.
-  const verdict = displayedVerdict(response);
+  const { status: verdict, concerns } = readGrounding(response);
+  // The chip says why on hover, and opens the audit's full explanation on click (P87) — it used
+  // to show the evaluator's own reason, which never explained a label the code had lowered.
+  const chipWhy =
+    concerns.length > 0
+      ? `${concerns[0].cause}${concerns.length > 1 ? ` (+${concerns.length - 1} more)` : ""}`
+      : (response.evaluation?.reason ?? "");
   // A FAILED data turn has no claims, no source systems and no as-of date — but it DID call
   // tools, and showing that the system tried and the tool failed is the whole point of the audit.
   // Without `tool_calls` here the block never rendered on exactly the turn the evaluator exists
@@ -51,16 +63,22 @@ export function ProvenanceBlock({ response }: { response: ChatResponse }) {
           <span className="provenance-expand">{open ? "Hide details ▾" : "Show details ▸"}</span>
         </button>
         {verdict && (
-          <span
+          <button
+            type="button"
             className={`provenance-verdict verdict-${verdict.toLowerCase()}`}
-            title={response.evaluation?.reason}
+            title={chipWhy.length > 300 ? `${chipWhy.slice(0, 300)}…` : chipWhy}
+            aria-label={`${VERDICT_CHIP_LABEL[verdict]}${
+              concerns.length > 0 ? `, ${concerns.length} reason${concerns.length === 1 ? "" : "s"}` : ""
+            }. Open the grounding audit for why.`}
+            aria-haspopup="dialog"
+            onClick={(e) => openAudit(e.currentTarget)}
           >
             {VERDICT_CHIP_LABEL[verdict]}
-          </span>
+          </button>
         )}
         <button
           className="provenance-audit-btn"
-          onClick={() => setAuditOpen(true)}
+          onClick={(e) => openAudit(e.currentTarget)}
           aria-haspopup="dialog"
           ref={auditBtnRef}
         >
@@ -102,7 +120,7 @@ export function ProvenanceBlock({ response }: { response: ChatResponse }) {
             setAuditOpen(false);
             // Closing unmounts the focused close button; without this focus falls to <body>
             // and a keyboard user loses their place (rule 9, and the hook's own contract).
-            auditBtnRef.current?.focus();
+            (openerRef.current ?? auditBtnRef.current)?.focus();
           }}
         />
       )}
