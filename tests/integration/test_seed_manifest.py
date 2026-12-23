@@ -223,6 +223,17 @@ def test_regeneration_is_byte_identical():
     assert _hashes() == before
 
 
+def test_every_metric_synonym_names_exactly_one_metric():
+    """P88: a synonym two metrics shared would silently pick one of them."""
+    attrs = _load("atlas_lineage.json")["attributes"]
+    owner: dict[str, str] = {}
+    for a in attrs:
+        for term in {t.lower().replace("-", " ") for t in (a["name"], *a["aliases"])}:
+            assert owner.setdefault(term, a["attribute_id"]) == a["attribute_id"], term
+    rwa = next(a for a in attrs if a["attribute_id"] == "ATTR-RWA")
+    assert "Risk-Weighted Assets" in rwa["aliases"]
+
+
 def test_atlas_variance_anomalies_present():
     art = _load("atlas_lineage.json")
     attrs = {a["attribute_id"]: a for a in art["attributes"]}

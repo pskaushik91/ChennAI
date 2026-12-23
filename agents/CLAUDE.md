@@ -188,6 +188,9 @@ the one emitter) and `prompts.py`.
   over on `TurnRequest.resolved_entities`; the harness seeds its resolutions from them and states
   them in the system message (P74). The tool stays for names the scan missed. `AMBIGUOUS` → return a clarification listing candidates and **never auto-pick**
   (F2). `NOT_FOUND` → honest limitation.
+- **Lineage answers name only the metric asked about (P88).** The canonical default anchor serves only
+  FX-rate questions. Any other unrecognised subject falls through to the specialists, or becomes a
+  `FAILED` limitation when it asks for an origin and matches no specialist's keywords.
 - **Parallel fan-out (P45, implemented):** `fanout.run_specialists` — `asyncio.gather` bounded by
   `ctx.settings.max_concurrent_specialists` (4), each task wrapped in `asyncio.wait_for` of
   `ctx.settings.timeouts.specialist` (90 s; both from `config/services.toml`). A task that times

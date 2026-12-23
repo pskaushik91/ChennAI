@@ -8,7 +8,7 @@ entry here is recorded in [architecture/decisions.md](architecture/decisions.md)
 
 - **Phases 1–4 complete and accepted**; Phase 4 closed 2026-07-20. Post-Phase-4 work continues as
   individually recorded increments (P39 onward).
-- **Latest recorded decision:** P87 — A "Partially grounded" label always explains itself, and a failed calculation lowers it only when no later success replaced it.
+- **Latest recorded decision:** P88 — Metrics carry seeded synonyms, and a lineage question about an unrecognised metric is never answered with NSE's chain.
 - **Agent Canvas:** `AGENT_CANVAS_IMPLEMENTATION_PLAN.md` Phases 1–4 and final acceptance done (P80 read-only, P81 saved editing, P82 history and revert, P83 settings). Run `make agent-config-reset` before live acceptance.
 - **Refactor:** `CODE_REFACTOR_IMPLEMENTATION_PLAN.md` Phases 0–8 implemented and live-accepted (P64–P77): deterministic tiers, `make gate`, `make eval-live` and Playwright 50/50 pass. The main LLM now goes through OpenRouter, set in `.env` (P78).
 - **Open external blockers:** none. Live checks run on OpenRouter from `.env` (P78).
@@ -69,6 +69,7 @@ The record is append-only and chronological; the newest work is at the **bottom*
 | Post-Phase-8 — Models swapped to Muse Ember 1.1, GPT-6-Luna and DeepSeek V4.1 Flash | — | `P85` |
 | Post-Phase-8 — Per-conversation API cost | — | `P86` |
 | Post-Phase-4 — The grounding label explains itself | — | `P87` |
+| Post-Phase-4 — Metric synonyms and honest lineage answers | — | `P88` |
 
 <!-- END GENERATED: status-index -->
 
@@ -1554,6 +1555,21 @@ before the change keep their label through a client-side fallback.
 Checks: `make lint`, `make typecheck-ui`, `make test-structure`, `make eval-fast`, `make gen-check`,
 `make test` and `make ui-test` pass. Verified live on `meta/muse-ember-1.1` with the
 `deepseek/deepseek-v4.1-flash-1214` evaluator, in the API and in the browser. Details in **P87**.
+
+### External blockers
+- None.
+
+## Post-Phase-4 — Metric synonyms and honest lineage answers (P88)
+
+A lineage question about a metric Atlatica did not recognise was answered with NSE's chain. It now goes
+to a specialist, or is reported as a limitation when none covers it. The 14 metrics gained seeded
+synonyms through atlas-lineage, and concept search matches whole words and prefers the most specific
+name. `lineage.get_metadata` for "RWA" no longer returns Desk RWA. Existing checkouts need `make seeds`
+and a stack restart.
+
+Checks: `make lint`, `make typecheck-ui`, `make eval-fast` and `make gen-check` clean; all of `tests/`
+825 passed / 1 skipped. Four live questions on `meta/muse-ember-1.1` answered as intended. `make gate`,
+`make eval-live` and Playwright were not run. Details in **P88**.
 
 ### External blockers
 - None.

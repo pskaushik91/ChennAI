@@ -155,11 +155,12 @@ def _domain_nodes(export: dict[str, Any], g: _Graph) -> None:
 
 
 def _attribute_nodes(export: dict[str, Any], g: _Graph) -> None:
-    """Attributes (+ owner nodes + domain CONTAINS edges + quality inputs)."""
+    """Attributes with their synonyms (+ owner nodes + domain CONTAINS edges + quality inputs)."""
     quality_by_attr = {q["attribute_id"]: q for q in export.get("quality", [])}
     for a in export["attributes"]:
         q = quality_by_attr.get(a["attribute_id"], {})
-        g.put(a["attribute_id"], "Attribute", a["name"], definition=a["definition"],
+        g.put(a["attribute_id"], "Attribute", a["name"], aliases=a.get("aliases") or None,
+              definition=a["definition"],
               domain_id=a["domain_id"], owner=a["owner"], data_quality=a["data_quality"],
               physical_name=a["physical_name"], completeness_pct=q.get("completeness_pct"),
               timeliness=q.get("timeliness"), source_ref=a["attribute_id"])

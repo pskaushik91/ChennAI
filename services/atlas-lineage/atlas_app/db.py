@@ -10,7 +10,7 @@ from typing import Optional
 from .settings import db_path
 
 _ATTR_COLS = ("attribute_id, name, physical_name, type, definition, domain_id, owner, "
-              "data_quality, completeness_pct, timeliness")
+              "data_quality, completeness_pct, timeliness, aliases")
 
 
 def connect(path: Optional[Path] = None) -> sqlite3.Connection:
@@ -58,10 +58,13 @@ def find_attribute(conn, term: Optional[str], attribute_id: Optional[str]):
         ).fetchall()
     if term:
         t = term.strip().lower()
+        # An attribute the term names outright precedes one whose name merely contains it, so "RWA"
+        # is RWA and not "Desk RWA" (P88).
         return conn.execute(
-            f"SELECT {_ATTR_COLS} FROM attributes WHERE lower(name)=? OR lower(name) LIKE ? "
-            "OR lower(physical_name)=? ORDER BY name",
-            (t, f"%{t}%", t),
+            f"SELECT {_ATTR_COLS}, (lower(name) = :t OR lower(physical_name) = :t OR EXISTS ("
+            "  SELECT 1 FROM json_each(attributes.aliases) WHERE lower(value) = :t)) AS exact "
+            "FROM attributes WHERE exact OR lower(name) LIKE :like ORDER BY exact DESC, name",
+            {"t": t, "like": f"%{t}%"},
         ).fetchall()
     return []
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from typing import Any, Optional
 
 from data.canonical import lookup_keys, normalize_name
@@ -27,7 +28,19 @@ def ingested_at(conn) -> str:
 
 
 def _norm(s: str) -> str:
-    return " ".join(s.strip().lower().split())
+    """Case, spacing and hyphens never distinguish two concepts ("risk-weighted" / "risk weighted")."""
+    return " ".join(s.lower().replace("-", " ").split())
+
+
+def _names(term: str, q: str) -> bool:
+    """``q`` names ``term`` as whole words, singular or plural: "expense" does not name "NSE" (P88)."""
+    return bool(term) and re.search(rf"(?<!\w){re.escape(term)}s?(?!\w)", q) is not None
+
+
+def _named_score(base: float, term: str) -> float:
+    """A longer name is a more specific match: "Stressed NSE" outranks "NSE" when both are named.
+    The bonus stays under 0.05, so it only ever orders matches of the same kind."""
+    return base + min(len(term), 49) / 1000
 
 
 def lexical_search(conn, q: str, limit: int = 10) -> list[dict[str, Any]]:
@@ -45,15 +58,16 @@ def lexical_search(conn, q: str, limit: int = 10) -> list[dict[str, Any]]:
         if name_n == qn:
             matched.append("name")
             score = max(score, 1.0)
-        elif qn in name_n or name_n in qn:
+        elif qn in name_n or _names(name_n, qn):
             matched.append("name")
-            score = max(score, 0.7)
+            score = max(score, 0.7 if qn in name_n else _named_score(0.7, name_n))
         if qn in alias_ns:
             matched.append("alias")
             score = max(score, 0.9)
-        elif any(qn in a or a in qn for a in alias_ns):
+        elif any(qn in a or _names(a, qn) for a in alias_ns):
             matched.append("alias")
-            score = max(score, 0.6)
+            named = [_named_score(0.6, a) for a in alias_ns if _names(a, qn)]
+            score = max([score, 0.6, *named])
         if definition and qn in _norm(definition):
             matched.append("definition")
             score = max(score, 0.5)
