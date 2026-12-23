@@ -37,6 +37,8 @@ class AttributeRecord(BaseModel):
     domain_id: str
     owner: str
     data_quality: str = Field(..., description="COMPLETE | PARTIAL | STALE (per attribute).")
+    aliases: list[str] = Field(default_factory=list,
+                               description="Business synonyms; each names exactly one attribute (P88).")
 
 
 class AttributesResponse(Envelope):

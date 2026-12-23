@@ -13,7 +13,8 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE domains (domain_id TEXT PRIMARY KEY, name TEXT, type TEXT, owning_system TEXT);
 CREATE TABLE attributes (
     attribute_id TEXT PRIMARY KEY, name TEXT, physical_name TEXT, type TEXT, definition TEXT,
-    domain_id TEXT, owner TEXT, data_quality TEXT, completeness_pct REAL, timeliness TEXT
+    domain_id TEXT, owner TEXT, data_quality TEXT, completeness_pct REAL, timeliness TEXT,
+    aliases TEXT NOT NULL
 );
 CREATE TABLE entity_mappings (alias TEXT, counterparty_id TEXT, display_name TEXT);
 CREATE TABLE lineage_edges (
@@ -49,9 +50,10 @@ def load(db_path: Path | None = None, artifact_path: Path | None = None) -> int:
         conn.executemany("INSERT INTO domains VALUES (?, ?, ?, ?)",
                          [(d["domain_id"], d["name"], d["type"], d["owning_system"]) for d in art["domains"]])
         conn.executemany(
-            "INSERT INTO attributes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO attributes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [(a["attribute_id"], a["name"], a["physical_name"], a["type"], a["definition"],
-              a["domain_id"], a["owner"], a["data_quality"], a["completeness_pct"], a["timeliness"])
+              a["domain_id"], a["owner"], a["data_quality"], a["completeness_pct"], a["timeliness"],
+              json.dumps(a["aliases"]))
              for a in art["attributes"]],
         )
         conn.executemany("INSERT INTO entity_mappings VALUES (?, ?, ?)",

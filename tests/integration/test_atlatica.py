@@ -101,6 +101,46 @@ def test_search_nse_returns_definition(retrieval_client):
     assert body["provenance"]["ingested_at"]
 
 
+def _top_attribute(client, q: str) -> str | None:
+    items = client.get("/api/v1/concepts/search", params={"q": q}).json()["items"]
+    return next((m["concept_id"] for m in items if m["kind"] == "Attribute"), None)
+
+
+@pytest.mark.parametrize("q,expected", [
+    ("risk-weighted assets", "ATTR-RWA"),
+    ("Where do risk weighted assets come from?", "ATTR-RWA"),
+    ("Where does potential future exposure come from?", "ATTR-PFE"),
+    ("Where does the value at risk figure come from?", "ATTR-HVAR"),
+    ("Where does VaR come from?", "ATTR-HVAR"),
+    ("Where does net stress exposure come from?", "ATTR-NSE"),
+])
+def test_a_metric_is_found_by_its_synonym(retrieval_client, q, expected):
+    """P88: synonyms are seeded in atlas-lineage and matched lexically, with embeddings off."""
+    client, _, _ = retrieval_client
+    assert _top_attribute(client, q) == expected
+
+
+@pytest.mark.parametrize("q", [
+    "Where does the expense figure come from?",        # contains the letters "nse"
+    "Where does the variance come from?",              # contains the letters "var"
+    "Trace where the leverage ratio is sourced",
+])
+def test_a_metric_name_inside_another_word_is_not_a_match(retrieval_client, q):
+    client, _, _ = retrieval_client
+    assert _top_attribute(client, q) is None
+
+
+@pytest.mark.parametrize("q,expected", [
+    ("Where does Stressed NSE come from?", "ATTR-STRESSED-NSE"),
+    ("Where does stressed net stress exposure come from?", "ATTR-STRESSED-NSE"),
+    ("Where does desk RWA come from?", "ATTR-DESK-RWA"),
+    ("Where do the credit limits come from?", "ATTR-LIMIT"),
+])
+def test_the_most_specific_metric_named_wins(retrieval_client, q, expected):
+    client, _, _ = retrieval_client
+    assert _top_attribute(client, q) == expected
+
+
 def test_resolve_outcomes(retrieval_client):
     client, _, _ = retrieval_client
     r = client.get("/api/v1/entities/resolve", params={"name": "Goldman"}).json()

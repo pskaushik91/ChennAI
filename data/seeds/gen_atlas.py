@@ -70,6 +70,25 @@ _ATTRIBUTES = [
      "DOM-RETIRED", "Valuation Adjustments (legacy)", "COMPLETE"),
 ]
 
+# Business synonyms per metric (P88): what a user may call it. Each term names exactly one metric.
+# Case and hyphens do not matter to the matcher, so "risk weighted assets" needs no entry of its own.
+_SYNONYMS: dict[str, list[str]] = {
+    "ATTR-NSE": ["Net Stress Exposure"],
+    "ATTR-LIMIT": ["Approved Limit", "Approved Credit Limit"],
+    "ATTR-UTIL": ["Utilization", "Utilisation", "Limit Utilization", "Limit Utilisation"],
+    "ATTR-COLL": ["Posted Collateral"],
+    "ATTR-STRESSED-NSE": ["Stressed Net Stress Exposure", "Stressed Exposure"],
+    "ATTR-LIMIT-BREACH": ["Breach Status"],
+    "ATTR-HVAR": ["Historical Value-at-Risk", "Historical VaR", "Value-at-Risk", "VaR"],
+    "ATTR-GSST": ["Global Stress Scenario Testing"],
+    "ATTR-RWA": ["Risk-Weighted Assets"],
+    "ATTR-CET1": ["CET1", "Common Equity Tier 1", "Common Equity Tier 1 Ratio"],
+    "ATTR-PFE": ["Potential Future Exposure"],
+    "ATTR-MTM": ["MtM"],
+    "ATTR-DESK-RWA": ["Desk Risk-Weighted Assets", "Desk-Level RWA"],
+    "ATTR-XVA": ["Valuation Adjustments"],
+}
+
 # Explicit completeness overrides for variance-seeded attributes (V1).
 _COMPLETENESS_OVERRIDES = {"ATTR-MTM": 61.5, "ATTR-DESK-RWA": 97.2, "ATTR-XVA": 88.0}
 
@@ -234,7 +253,8 @@ def generate_atlas(
          "definition": a[4], "domain_id": a[5], "owner": a[6], "data_quality": a[7],
          "completeness_pct": _COMPLETENESS_OVERRIDES.get(
              a[0], 99.8 if a[7] == "COMPLETE" else (91.0 if a[7] == "PARTIAL" else 84.5)),
-         "timeliness": "T+0" if a[7] == "COMPLETE" else "T+1"}
+         "timeliness": "T+0" if a[7] == "COMPLETE" else "T+1",
+         "aliases": _SYNONYMS[a[0]]}
         for a in _ATTRIBUTES
     ]
 

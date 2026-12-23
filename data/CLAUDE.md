@@ -33,6 +33,9 @@ identify a counterparty — its ID, its display name and each alias, with and wi
 "(demo)" marker, compared case- and whitespace-insensitively. `Registry.resolve` and Atlatica's
 `/entities/resolve` both match against it. A name two entities share is `ambiguous`, never picked.
 
+**Metric synonyms (P88):** `seeds/gen_atlas.py::_SYNONYMS`. Each term names exactly one metric; the
+seed-consistency suite fails on a shared one.
+
 ### Seed generation
 - **Deterministic.** Fixed random seed; regeneration is byte-identical run-to-run. The determinism
   test generates twice and diffs.

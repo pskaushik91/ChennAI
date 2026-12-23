@@ -3,6 +3,9 @@
 Before T5.3 the lineage claim always ended with a sentence about the FX Conversion step and the FX
 Rates Feed, whatever Atlatica returned — an ungrounded assertion (root rule 3). It is now emitted
 only when both nodes are in the returned edges.
+
+It also states only the lineage of the metric that was asked about (P88): a metric Atlatica does not
+recognise is a limitation or a normal data turn, never the default metric's chain.
 """
 
 from __future__ import annotations
@@ -23,12 +26,19 @@ _QUESTION = "Where does the NSE figure come from?"
 _FX_SENTENCE = "The FX rate is applied at the FX Conversion step and sourced from the FX Rates Feed."
 
 
+_NSE_MATCH = {"concept_id": "ATTR-NSE", "kind": "Attribute", "name": "NSE", "definition": "d"}
+
+
 class _Retrieval:
+    """Finds the NSE attribute exactly when the question names it, as the real search does."""
+
     def __init__(self, edges):
         self._edges = edges
         self.lineage_calls: list[str] = []
 
     async def search_concepts(self, query):
+        if "nse" in query.lower().split():
+            return retrieval_models.search([_NSE_MATCH], query=query)
         return retrieval_models.search([], status="NOT_FOUND", query=query)
 
     async def lineage(self, concept_id, direction="upstream"):
@@ -58,10 +68,48 @@ async def test_fx_sentence_when_the_chain_contains_both_nodes():
     assert r.claims[0].text.endswith(_FX_SENTENCE)
 
 
-async def test_default_anchor_comes_from_the_canonical_model():
-    retrieval = _Retrieval(_NO_FX)
-    await lineage.lineage_context_reply(_QUESTION, retrieval, "c")
+@pytest.mark.parametrize("question", [
+    "Where does the FX rate come from?",
+    "Trace where the exchange rates are sourced",
+    "Which desk covers the FX conversion?",
+])
+async def test_an_fx_question_uses_the_canonical_anchor_because_its_chain_holds_the_fx_steps(question):
+    retrieval = _Retrieval(_WITH_FX)
+    r = await lineage.lineage_context_reply(question, retrieval, "c")
     assert retrieval.lineage_calls == [default_lineage_anchor()]
+    assert r is not None and r.claims[0].text.endswith(_FX_SENTENCE)
+
+
+# ---- a metric Atlatica does not recognise (P88) ------------------------------------------------
+
+async def test_an_unrecognised_metric_is_a_limitation_not_another_metrics_lineage():
+    retrieval = _Retrieval(_WITH_FX)
+    r = await lineage.lineage_context_reply("Trace where the leverage ratio is sourced", retrieval, "c")
+    assert retrieval.lineage_calls == []
+    assert r is not None and r.status is AgentStatus.FAILED and r.claims == []
+    assert len(r.limitations) == 1 and "Atlatica" in r.limitations[0]
+    assert [(t.tool, t.ok) for t in r.tool_calls] == [(KnowledgeTool.SEARCH, False)]
+
+
+@pytest.mark.parametrize("question", [
+    "Where did the limit breach come from?",             # a specialist's keyword: its data answers it
+    "Which desk is the largest?",                        # asks for a desk, not for an origin
+    "Which document describes the release process?",
+])
+async def test_an_unrecognised_subject_a_specialist_can_answer_falls_through(question):
+    retrieval, ledger = _Retrieval(_WITH_FX), []
+    assert await lineage.lineage_context_reply(question, retrieval, "c", ledger) is None
+    assert retrieval.lineage_calls == []
+    assert [(t.tool, t.ok) for t in ledger] == [(KnowledgeTool.SEARCH, False)]
+
+
+async def test_an_unreachable_atlatica_is_not_reported_as_an_unknown_metric():
+    class _Down(_Retrieval):
+        async def search_concepts(self, query):
+            return None
+
+    r = await lineage.lineage_context_reply("Trace where the leverage ratio is sourced", _Down([]), "c")
+    assert r is None
 
 
 # ---- the prelude ledger survives a fall-through to the specialists (P58, P70 follow-up) --------
@@ -99,7 +147,7 @@ async def test_lineage_lookups_that_found_nothing_stay_in_the_ledger(monkeypatch
                               model="m", correlation_id="c", gateway=SimpleNamespace(),
                               retrieval=_FallThroughRetrieval())
     assert [(t.tool, t.ok) for t in r.tool_calls] == [
-        (KnowledgeTool.SEARCH, False), (KnowledgeTool.LINEAGE, False),
+        (KnowledgeTool.SEARCH, True), (KnowledgeTool.LINEAGE, False),
         # T7.3 (P74): the orchestrator resolves "Goldman" in code before fan-out, and records it.
         ("resolve_counterparty", True), ("credit_risk.get_nse", True)]
 

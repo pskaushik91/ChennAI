@@ -223,6 +223,22 @@ def test_atlas_variance_inputs_retrievable():
     assert attrs[orphan["attribute_id"]]["domain_id"] not in domains
 
 
+@pytest.mark.parametrize("term,expected", [
+    ("RWA", "ATTR-RWA"),                      # not "Desk RWA", which merely contains it
+    ("risk-weighted assets", "ATTR-RWA"),     # a seeded synonym (P88)
+    ("Potential Future Exposure", "ATTR-PFE"),
+])
+def test_atlas_metadata_finds_the_metric_named(term, expected):
+    body = atlas.get("/api/v1/metadata", params={"term": term}).json()
+    assert body["definition"] and body["definition"]["attribute_id"] == expected
+
+
+def test_atlas_attribute_export_carries_synonyms():
+    attrs = {i["attribute_id"]: i for i in
+             atlas.get("/api/v1/attributes", params={"limit": 500}).json()["items"]}
+    assert "Risk-Weighted Assets" in attrs["ATTR-RWA"]["aliases"]
+
+
 # ---- work: documents + comments (S14) --------------------------------------
 def test_work_documents_and_detail():
     s14 = _man("S14")

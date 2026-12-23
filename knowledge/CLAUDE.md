@@ -31,7 +31,8 @@ nothing outside `knowledge/` may open it.
 - **Lexical retrieval is the deterministic baseline; semantic is additive.** RAGi embeddings and
   similarity ranking (P26) layer *on top of* normalized exact + alias + token-overlap matching, which
   stays the fallback whenever embeddings are unconfigured or unavailable. Ranking stays explainable —
-  responses return the matched-on fields. Embedding calls go through the one shared client; there is
+  responses return the matched-on fields. A name inside a question matches as whole words, ignoring
+  case and hyphens, and the most specific name wins (P88). Embedding calls go through the one shared client; there is
   no other LLM call anywhere in this layer. The embedder lives in **`atlatica/embedding.py`**
   (`Embedder`, `default_embedder()`), imported by both halves — retrieval never imports the
   ingestion CLI (T2.5); a fallback to lexical-only is logged with the exception type (BUG-12).
@@ -43,8 +44,8 @@ nothing outside `knowledge/` may open it.
   `UPSTREAM_UNAVAILABLE`, so the agent reports a limitation rather than guessing.
 
 ## Graph model
-Nodes are **concepts**: `Domain` (Core/FEED/API/REPORT/CALCULATION…), `Attribute` (name, physical
-name, definition, data-quality state), `System`, `Report`, `Owner`, `RiskBoundary`, `Entity`
+Nodes are **concepts**: `Domain` (Core/FEED/API/REPORT/CALCULATION…), `Attribute` (name, synonyms,
+physical name, definition, data-quality state), `System`, `Report`, `Owner`, `RiskBoundary`, `Entity`
 (canonical counterparties with alias properties), `Scenario`, plus the Phase-4 enriched types (desks,
 documents, currencies, the FX feed). Relationships: `CONTAINS`, `SOURCED_FROM`, `DERIVED_FROM`,
 `USED_IN`, `REPORTED_IN`, `OWNED_BY`, `MAPS_TO` (alias→entity), `IN_BOUNDARY`.

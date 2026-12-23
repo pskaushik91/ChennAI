@@ -6,6 +6,7 @@ state (AMBIGUOUS), never an error.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from typing import Annotated
 
@@ -35,7 +36,7 @@ def _attr(r) -> AttributeRecord:
     return AttributeRecord(
         attribute_id=r["attribute_id"], name=r["name"], physical_name=r["physical_name"],
         type=r["type"], definition=r["definition"], domain_id=r["domain_id"], owner=r["owner"],
-        data_quality=r["data_quality"],
+        data_quality=r["data_quality"], aliases=json.loads(r["aliases"]),
     )
 
 
@@ -139,11 +140,10 @@ async def catalog_entity_mappings(request: Request, conn: Conn, limit: int = Que
 async def graph_nodes(request: Request, conn: Conn, limit: int = Query(500, ge=1, le=1000),
                       offset: int = Query(0, ge=0)):
     """Enriched-universe graph nodes (Phase 4 WS2) for Atlatica ingestion; aliases as a JSON list."""
-    import json as _json
     rows, total = db.graph_nodes(conn, limit, offset)
     return {
         "items": [{"node_id": r["node_id"], "kind": r["kind"], "name": r["name"],
-                   "aliases": _json.loads(r["aliases"]) if r["aliases"] else [],
+                   "aliases": json.loads(r["aliases"]) if r["aliases"] else [],
                    "definition": r["definition"], "domain_id": r["domain_id"],
                    "owner": r["owner"], "data_quality": r["data_quality"],
                    "physical_name": r["physical_name"]} for r in rows],

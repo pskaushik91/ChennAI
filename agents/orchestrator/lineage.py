@@ -5,16 +5,21 @@ is answered from Atlatica's knowledge graph — the upstream chain, the owning d
 document — never from live figures. Every claim is tagged to ``atlatica`` and carries no value.
 
 Grounding (BUG-6): the FX sentence on the chain claim is emitted only when both FX nodes appear in
-the returned edges; the anchor defaults to the canonical reported metric, never a literal here.
+the returned edges. The chain shown is the one asked about (P88): the canonical reported metric stands
+in only for an FX-rate question, whose steps sit inside its chain. A metric Atlatica does not
+recognise goes to the specialists, or is reported as a limitation when none covers it.
 """
 
 from __future__ import annotations
+
+import re
 
 from chennai_platform.contracts import (
     AgentErrorCode,
     AgentResult,
     AgentStatus,
     Claim,
+    ConceptSearchResponse,
     DataQuality,
     LineageTraversalResponse,
     ToolCallRecord,
@@ -22,22 +27,29 @@ from chennai_platform.contracts import (
 
 from agents._runtime.retrieval_client import RetrievalClient
 from agents.domain.tool_names import KnowledgeTool
+from agents.orchestrator.routing import classify
 from data.canonical import default_lineage_anchor
 
 _FX_STEP = "FX Conversion"
 _FX_FEED = "FX Rates Feed"
 _FX_SENTENCE = (f" The FX rate is applied at the {_FX_STEP} step and sourced from the {_FX_FEED}.")
 _DOC_CUES = ("nse", "refresh", "runbook", "reporting")
+_COVERAGE_CUES = ("which desk", "what desk", "which document", "what document")
+_ORIGIN_CUES = ("come from", "comes from", "sourced", "originate")
+_FX_RATE = re.compile(r"\b(fx|exchange)\s+(mid[- ]?)?rates?\b|\bfx\s+(conversion|feed)\b", re.IGNORECASE)
+_UNKNOWN_METRIC = (
+    "I couldn't match the metric in your question to anything in the Atlatica catalogue, so I have no "
+    "lineage to show for it. Try the metric's name or abbreviation, for example NSE or RWA.")
+
+
+def _asks_for_origin(question: str) -> bool:
+    q = question.lower()
+    return "lineage" in q or (("where" in q or "trace" in q) and any(c in q for c in _ORIGIN_CUES))
 
 
 def is_lineage_context(question: str) -> bool:
     """A provenance/lineage question — answered from Atlatica's knowledge graph, not live figures."""
-    q = question.lower()
-    if "lineage" in q or "which desk" in q or "what desk" in q or "which document" in q \
-            or "what document" in q:
-        return True
-    return ("where" in q or "trace" in q) and any(c in q for c in
-                                                  ("come from", "comes from", "sourced", "originate"))
+    return _asks_for_origin(question) or any(c in question.lower() for c in _COVERAGE_CUES)
 
 
 class _Ledger:
@@ -55,12 +67,12 @@ class _Ledger:
             error_code=None if ok else AgentErrorCode.RETRIEVAL_NO_RESULT))
 
 
-async def _find_anchor(question: str, retrieval: RetrievalClient, ledger: _Ledger) -> str:
-    """The Attribute the question is about, else the canonical reported metric."""
-    search = await retrieval.search_concepts(question)
-    ledger.add(KnowledgeTool.SEARCH, {"query": question}, bool(search and search.items))
-    attr = next((m for m in search.items if m.kind == "Attribute"), None) if search else None
-    return attr.concept_id if attr else default_lineage_anchor()
+def _find_anchor(question: str, search: ConceptSearchResponse) -> str | None:
+    """The Attribute the question names; the canonical metric for an FX-rate question; else None."""
+    attr = next((m for m in search.items if m.kind == "Attribute"), None)
+    if attr:
+        return attr.concept_id
+    return default_lineage_anchor() if _FX_RATE.search(question) else None
 
 
 def _chain_claim(lin: LineageTraversalResponse) -> Claim:
@@ -110,14 +122,24 @@ async def lineage_context_reply(question: str, retrieval: RetrievalClient | None
     """Answer a lineage-grounded question from the retrieval API (chain + owning desk + document).
 
     None when retrieval is absent or cannot ground it, so the caller falls back to normal routing.
+    A FAILED limitation when the question asks for the origin of something neither Atlatica nor any
+    specialist's keywords recognise (P88).
     """
     if retrieval is None:
         return None
     ledger = _Ledger()
-    anchor = await _find_anchor(question, retrieval, ledger)
-    lin = await retrieval.lineage(anchor, "upstream")
-    ledger.add(KnowledgeTool.LINEAGE, {"concept_id": anchor, "direction": "upstream"},
-               bool(lin and lin.edges))
+    search = await retrieval.search_concepts(question)
+    ledger.add(KnowledgeTool.SEARCH, {"query": question}, bool(search and search.items))
+    anchor = _find_anchor(question, search) if search else None
+    if search and anchor is None and _asks_for_origin(question) and not classify(question):
+        return AgentResult(agent="orchestrator", status=AgentStatus.FAILED, claims=[], warnings=[],
+                           limitations=[_UNKNOWN_METRIC], correlation_id=correlation_id,
+                           tool_calls=ledger.records)
+    lin = None
+    if anchor:
+        lin = await retrieval.lineage(anchor, "upstream")
+        ledger.add(KnowledgeTool.LINEAGE, {"concept_id": anchor, "direction": "upstream"},
+                   bool(lin and lin.edges))
     if not lin or not lin.edges:
         # These calls really executed. Falling through to normal routing must not erase them, or
         # the ledger under-reports on exactly the turns where a lookup came back with nothing.
